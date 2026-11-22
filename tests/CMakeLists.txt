@@ -11,11 +11,13 @@ add_executable(commons_tests
     commons_tests.cpp
     sound_system_tests.cpp
     renderer_instance_tests.cpp
+    foliage_tests.cpp
 )
 
 target_link_libraries(commons_tests
     PRIVATE
         GTest::gtest_main
+        bengine_audio_backend
         commons
 )
 
@@ -61,7 +63,7 @@ target_compile_features(editor_persistence_tests PRIVATE cxx_std_20)
 
 gtest_discover_tests(editor_persistence_tests)
 
-add_executable(editor_interaction_tests editor_interaction_tests.cpp editor_lua_properties_tests.cpp)
+add_executable(editor_interaction_tests editor_interaction_tests.cpp editor_lua_properties_tests.cpp gizmo_tests.cpp)
 target_link_libraries(editor_interaction_tests PRIVATE GTest::gtest_main project_persistence editor_services)
 target_include_directories(editor_interaction_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/apps/editor/core
@@ -163,7 +165,8 @@ target_link_libraries(text_editor_tests PRIVATE GTest::gtest_main bgui)
 gtest_discover_tests(text_editor_tests)
 
 add_executable(lua_completion_tests lua_completion_tests.cpp)
-target_include_directories(lua_completion_tests PRIVATE ${CMAKE_SOURCE_DIR}/apps/editor/panels)
+target_include_directories(lua_completion_tests PRIVATE ${CMAKE_SOURCE_DIR}/apps/editor/panels ${CMAKE_SOURCE_DIR}/external/rapidjson/include)
+target_compile_definitions(lua_completion_tests PRIVATE COMMONS_ASSET_DIR="${CMAKE_SOURCE_DIR}/commons/assets")
 target_link_libraries(lua_completion_tests PRIVATE GTest::gtest_main bgui)
 gtest_discover_tests(lua_completion_tests)
 
@@ -172,7 +175,7 @@ target_include_directories(editor_document_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/apps/editor/core
     ${CMAKE_SOURCE_DIR}/apps/editor/panels
 )
-target_link_libraries(editor_document_tests PRIVATE GTest::gtest_main project_persistence)
+target_link_libraries(editor_document_tests PRIVATE GTest::gtest_main project_persistence editor_services)
 gtest_discover_tests(editor_document_tests)
 
 add_executable(editor_persistence_transaction_tests
@@ -350,3 +353,13 @@ gtest_discover_tests(profiler_tests)
 add_executable(profiler_gpu_tests profiler_gpu_tests.cpp)
 target_link_libraries(profiler_gpu_tests PRIVATE GTest::gtest_main commons)
 gtest_discover_tests(profiler_gpu_tests)
+add_executable(profiler_panel_tests profiler_panel_tests.cpp
+    ${CMAKE_SOURCE_DIR}/apps/editor/panels/runtime_tools_view.cpp)
+target_include_directories(profiler_panel_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/apps/editor/core
+    ${CMAKE_SOURCE_DIR}/apps/editor/panels)
+target_link_libraries(profiler_panel_tests PRIVATE GTest::gtest_main project_persistence)
+gtest_discover_tests(profiler_panel_tests)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME profiler_analysis COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/profiler_analysis_tests.py)
+endif()

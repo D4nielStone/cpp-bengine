@@ -5,6 +5,7 @@
 #include "files_view.hpp"
 #include "panel_manager.hpp"
 #include "scene_workflow.hpp"
+#include "../apps/editor/services/git_status.hpp"
 #include <chrono>
 #include <array>
 #include <elem/combo_box.hpp>
@@ -44,7 +45,7 @@ TEST_F(SceneWorkflowTest, SharedTextBufferConflictDetectionAndDraftSession) {
     EXPECT_EQ(editor::ui::project_files::read(path),source);
     EXPECT_THROW(files.edit_script_source(path,source,"lost update"),std::runtime_error);
     auto* document=find<bgui::window>(dock,[](auto& w){return w.get_title().get_buffer()=="enemy.lua*";});
-    ASSERT_TRUE(document); dock.remove_window(document); files.update();
+    ASSERT_TRUE(document); EXPECT_TRUE(files.close_document_tab(document));
     EXPECT_TRUE(files.save_session(root/"session"));
     EXPECT_NE(editor::ui::project_files::read(root/"session").find("visual draft"),std::string::npos);
     std::ofstream(path)<<"-- external change\n";
@@ -278,6 +279,17 @@ TEST_F(SceneWorkflowTest, SceneOutlinesKeepSeparateRecoverableDraftsAndDetectDis
     EXPECT_EQ(input->get_buffer(),"Objetivo: abrir a porta.\n");
     ASSERT_TRUE(files.save_session(root/"outline-session"));
     EXPECT_NE(editor::ui::project_files::read(root/"outline-session").find("abrir a porta"),std::string::npos);
+    auto* new_name = find<bgui::inputbox>(*outline, [](auto& e) { return e.type == "scene-outline-name"; });
+    ASSERT_TRUE(new_name);
+    new_name->set_buffer("dialogos");
+    click("Criar roteiro");
+    input->set_buffer("Diálogo da chave.");
+    bgui::on_update();
+    click("Salvar roteiro");
+    EXPECT_EQ(editor::ui::project_files::read(root/"a.scene.roteiro-dialogos.txt"),"Diálogo da chave.");
+    choose(2);
+    choose(1);
+    EXPECT_EQ(input->get_buffer(),"Objetivo: abrir a porta.\n");
     std::ofstream(root/"a.scene.roteiro.txt") << "Edição externa";
     click("Salvar roteiro");
     EXPECT_EQ(editor::ui::project_files::read(root/"a.scene.roteiro.txt"),"Edição externa");
@@ -365,9 +377,6 @@ TEST_F(SceneWorkflowTest, RightClickInBlocksCreatesAppliesAndRemovesScripts) {
         io.m_input_map[bgui::input_key::mouse_right]=bgui::input_action::release;bgui::on_update();
         io.m_input_map[bgui::input_key::mouse_right]=bgui::input_action::press;bgui::on_update();bgui::on_update();
         io.m_input_map[bgui::input_key::mouse_right]=bgui::input_action::release;bgui::on_update();
-        std::cerr << "input " << input.processed_x() << "," << input.processed_y() << " " << input.processed_width() << "x" << input.processed_height() << " target ";
-        for(auto* e=bgui::get_mouse_target();e;e=e->get_parent()) std::cerr << e->type << ":" << e->processed_x() << "," << e->processed_y() << " ";
-        std::cerr << "\n";
     };
     const auto click=[&](const std::string& label) {
         auto* button=find<bgui::button>(bgui::get_layout(),[&](auto& b){return b.get_label().get_buffer()==label;});
@@ -385,7 +394,12 @@ TEST_F(SceneWorkflowTest, RightClickInBlocksCreatesAppliesAndRemovesScripts) {
     EXPECT_TRUE(context->undo());
     menu();click("Novo script Lua...");
     auto* name=find<bgui::inputbox>(bgui::get_layout(),[](auto& b){return b.has_class("new-script-name");});
-    ASSERT_TRUE(name);name->set_buffer("GeneralFpp");click(editor::ui::tr("Criar"));
+    auto* preset=find<bgui::combo_box>(bgui::get_layout(),[](auto& b){return b.has_class("new-script-template");});
+    ASSERT_TRUE(name);
+    ASSERT_TRUE(preset);
+    name->set_buffer("GeneralFpp");
+    preset->set_selected_index(static_cast<std::size_t>(editor::ui::lua_script_preset::fpp_controller));
+    click(editor::ui::tr("Criar"));
     EXPECT_TRUE(std::filesystem::is_regular_file(root/"GeneralFpp.lua"));
     EXPECT_NE(files.script_source(root/"GeneralFpp.lua").find("properties.player"),std::string::npos);
     auto* row=find<editor::ui::context_action_button>(dock,[](auto& b){return b.get_label().get_buffer()=="GeneralFpp.lua";});
@@ -395,4 +409,49 @@ TEST_F(SceneWorkflowTest, RightClickInBlocksCreatesAppliesAndRemovesScripts) {
     click(editor::ui::tr("Excluir definitivamente"));
     EXPECT_FALSE(std::filesystem::exists(root/"GeneralFpp.lua"));
     EXPECT_TRUE(find<bgui::text>(dock,[](auto& t){return t.get_buffer()=="Selecione um script no painel de scripts";}));
+}
+
+TEST(GitSourceControl, ReadsProjectScopedStatusAndDiffWithoutChangingTheIndex) {
+    namespace git = editor::ui::git;
+    namespace fs = std::filesystem;
+    const auto repository = fs::temp_directory_path() /
+        ("bengine-git-ui-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    struct cleanup {
+        fs::path path;
+        ~cleanup() { std::error_code error; fs::remove_all(path, error); }
+    } cleanup{repository};
+    const auto project = repository / "project";
+    fs::create_directories(project);
+    const auto init = git::run(repository, {"init", "--quiet"});
+    if (init.code == -1) GTEST_SKIP() << "Git is unavailable.";
+    ASSERT_EQ(init.code, 0) << init.output;
+    std::ofstream(repository / "outside.lua") << "outside";
+    const auto scene = project / "sample [v2].scene";
+    std::ofstream(scene) << "first";
+    ASSERT_EQ(git::run(repository, {"add", "--", "project/sample [v2].scene"}).code, 0);
+    std::ofstream(scene) << "second";
+    const auto args = std::vector<std::string>{"status", "--porcelain=v1", "-z", "--branch", "--", "."};
+    const auto report = git::run(project, args);
+    ASSERT_EQ(report.code, 0) << report.output;
+    const auto status = git::parse_status(report.output);
+    ASSERT_EQ(status.files.size(), 1);
+    EXPECT_FALSE(status.branch.empty());
+    EXPECT_EQ(status.files.front().path, "project/sample [v2].scene");
+    EXPECT_EQ(status.files.front().index, 'A');
+    EXPECT_EQ(status.files.front().working, 'M');
+    const auto diff = git::run(repository, {"diff", "--no-ext-diff", "--no-textconv", "--", status.files.front().path});
+    EXPECT_EQ(diff.code, 0);
+    EXPECT_NE(diff.output.find("+second"), std::string::npos);
+    EXPECT_EQ(git::run(project, args).output, report.output);
+}
+
+TEST_F(SceneWorkflowTest, TerrainToolBakesMatchingGridAndRejectsInvalidHeights) {
+    const auto folder=editor::generate_terrain(root,"x + z",2,2);
+    const auto obj=editor::ui::project_files::read(folder/"terrain.obj");
+    EXPECT_NE(obj.find("v -1 -2 -1"),std::string::npos);
+    EXPECT_NE(obj.find("f 1/1 4/4 2/2"),std::string::npos);
+    const auto grass=editor::ui::project_files::read(folder/"grass.lua");
+    EXPECT_NE(grass.find("[-2,-1,0,-1,0,1,0,1,2]"),std::string::npos);
+    EXPECT_NE(editor::generate_terrain(root,"3*perlin(x/12,z/12)+0.45*perlin(x/3,z/3)",32,32),folder);
+    EXPECT_THROW(editor::generate_terrain(root,"0/0",2,2),std::runtime_error);
 }

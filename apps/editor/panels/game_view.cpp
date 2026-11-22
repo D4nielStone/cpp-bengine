@@ -280,6 +280,12 @@ public:
                         if(left) x+=width-widget->width;
                         if(top) y+=height-widget->height;
                     }
+                    if (before.absolute) {
+                        x += (widget->width-width)*before.anchor_x*.5f;
+                        y += (widget->height-height)*before.anchor_y*.5f;
+                    } else {
+                        widget->anchor_x = widget->anchor_y = 0;
+                    }
                     widget->position.x=x;
                     widget->position.y=y;
                     if(!pressed) {
@@ -326,6 +332,7 @@ game_view::game_view(std::shared_ptr<editor_context> context)
 
 void game_view::build(bgui::dock& dock) {
     auto state = std::make_shared<game_view_state>();
+    state->renderer.set_profile_view("Game");
     state->context = m_context;
     m_state = state;
 

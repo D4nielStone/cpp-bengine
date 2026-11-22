@@ -48,7 +48,10 @@ TEST(EditorDocuments, DockTabsPreserveBuffersAndSaveWithShortcut) {
     ASSERT_NE(first, nullptr);
     auto* editor = find<editor::ui::lua_inputbox>(*first, [](auto&) { return true; });
     ASSERT_NE(editor, nullptr);
-    EXPECT_NE(find<bgui::button>(first->get_context(), [](auto& button) {
+    EXPECT_NE(find<bgui::button>(dock, [](auto& button) {
+        return button.get_label().get_buffer() == editor::ui::tr("Documentation");
+    }), nullptr);
+    EXPECT_EQ(find<bgui::button>(first->get_context(), [](auto& button) {
         return button.get_label().get_buffer() == editor::ui::tr("API Reference");
     }), nullptr);
     EXPECT_EQ(editor->processed_x(), first->get_context().processed_x());
@@ -205,4 +208,37 @@ TEST(EditorDocuments, SessionRestoresOpenFilesDirtyBuffersAndScale) {
         EXPECT_EQ(find<editor::ui::lua_inputbox>(dock, [](auto&) { return true; }), nullptr);
         bgui::set_global_scale(1.f);
     }
+}
+
+TEST(EditorDocuments, CompletesUnopenedProjectScriptAndKeepsDraftOnClose) {
+    bgui::scoped_interface ui_scope;
+    const auto directory = std::filesystem::temp_directory_path() /
+        ("bengine-completion-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    std::filesystem::create_directories(directory / "scripts");
+    struct cleanup {
+        std::filesystem::path path;
+        ~cleanup() { std::filesystem::remove_all(path); }
+    } cleanup{directory};
+    std::ofstream(directory / "scripts" / "shared.lua")
+        << "local secret = 20\n-- Restore player health\nfunction heal(amount) end\n";
+    const auto path = directory / "player.lua";
+    std::ofstream(path) << "hea";
+    auto& dock = bgui::get_layout().add<bgui::dock>();
+    editor::ui::files_view files(directory);
+    files.build(dock);
+    files.open_text_document(path);
+    auto* window = find<bgui::window>(dock, [](auto& w) { return w.get_title().get_buffer() == "player.lua"; });
+    ASSERT_TRUE(window);
+    auto* input = find<editor::ui::lua_inputbox>(*window, [](auto&) { return true; });
+    ASSERT_TRUE(input);
+    bgui::focus_keyboard(*input);
+    input->on_update();
+    auto* suggestion = find<bgui::button>(*input, [](auto& b) { return b.get_tooltip() == "heal"; });
+    ASSERT_TRUE(suggestion);
+    EXPECT_EQ(suggestion->get_tooltip_description(), "Restore player health");
+    input->set_buffer("heal(3)");
+    EXPECT_TRUE(files.close_document_tab(window));
+    EXPECT_EQ(files.document_contents(path), "heal(3)");
+    files.open_text_document(path);
+    EXPECT_EQ(files.text_source(path), "heal(3)");
 }

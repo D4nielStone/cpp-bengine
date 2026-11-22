@@ -5,6 +5,8 @@
 #include "panel_manager.hpp"
 #include "files_view.hpp"
 #include "../services/scene_graph.hpp"
+#include "../services/git_status.hpp"
+#include <future>
 #include "../services/visual_lua.hpp"
 #include <cmath>
 #include <optional>
@@ -32,6 +34,10 @@ struct workflow_state {
     std::uint64_t selected{};
     std::size_t revision{}, graph_revision{}, scripts_revision{};
     std::shared_ptr<editor_context> context;
+    fs::path git_repository;
+    std::optional<git::file_status> git_selection;
+    std::size_t git_revision{};
+    std::function<void()> show_diff;
     void open(const fs::path& path,bool flush=true) {
         try {
             if(flush && before_open && !before_open()) return;
@@ -280,6 +286,7 @@ class graph_canvas final : public bgui::layout {
     std::vector<node_button*> buttons;
     bgui::vec2i pan_start;
     bgui::vec2 original_pan;
+    bool fit_pending{};
 public:
     scene_graph graph;
     float zoom{1.f};
@@ -308,7 +315,27 @@ public:
         }
         mark_layout_dirty();
     }
+    void request_fit() { fit_pending = true; mark_layout_dirty(); }
+    void on_update() override {
+        auto& scroll = bgui::get_context().m_scroll_delta_y;
+        for (auto* target = bgui::get_mouse_target(); scroll != 0.f && target; target = target->get_parent()) {
+            if (target != this) continue;
+            const float next = std::clamp(zoom * std::pow(1.15f, scroll), .1f, 2.f);
+            const auto mouse = bgui::get_mouse_position();
+            const bgui::vec2 offset{mouse.x - processed_x() - processed_width() * .5f,
+                mouse.y - processed_y() - processed_height() * .5f};
+            pan = offset - (offset - pan) * (next / zoom);
+            zoom = next;
+            scroll = 0.f;
+            mark_layout_dirty();
+        }
+        bgui::layout::on_update();
+    }
     void arrange() override {
+        if (fit_pending && processed_width() > 0 && processed_height() > 0) {
+            fit_pending = false;
+            fit_view();
+        }
         clear_layout_dirty();
         for(std::size_t i=0;i<buttons.size();++i) {
             const auto p=screen(graph.nodes[i].x,graph.nodes[i].y);
@@ -359,6 +386,8 @@ public:
 class scene_outline_panel final : public workflow_panel {
     bgui::linear* selector{};
     bgui::inputbox* editor{};
+    bgui::inputbox* outline_name{};
+    bgui::linear* outlines{};
     bgui::text* identity{};
     bgui::text* status{};
     bgui::button* create{};
@@ -385,21 +414,67 @@ class scene_outline_panel final : public workflow_panel {
             return false;
         }
     }
-    void select(const fs::path& path) {
-        if(!sync()) return;
-        scene=path; document=fs::path(path.string()+".roteiro.txt");
-        loaded=false; buffer.clear(); editor->set_buffer("");
-        identity->set_buffer(scene.lexically_relative(root).generic_string());
+    void open_document(const fs::path& path) {
+        if (!sync()) return;
+        document = path;
+        loaded = false;
+        buffer.clear();
+        editor->set_buffer("");
         try {
-            (void)scene_files::checked_scene(root,scene);
-            if(fs::exists(fs::symlink_status(document))) {
-                buffer=state->files.text_source(document);
-                loaded=true; editor->set_buffer(buffer);
-                status->set_buffer("Objetivos, sequência de eventos e tarefas de desenvolvimento.");
-            } else status->set_buffer("Esta cena ainda não tem roteiro. Use Criar roteiro.");
-        } catch(const std::exception& error) {status->set_buffer(error.what());}
-        create->set_enable(!loaded);
+            buffer = state->files.text_source(document);
+            loaded = true;
+            editor->set_buffer(buffer);
+            status->set_buffer("");
+        } catch (const std::exception& error) { status->set_buffer(error.what()); }
         editor->receives_input(loaded && state->editable());
+    }
+
+    void select(const fs::path& path, const fs::path& preferred = {}) {
+        if (!sync()) return;
+        scene = path;
+        document.clear();
+        loaded = false;
+        buffer.clear();
+        editor->set_buffer("");
+        editor->receives_input(false);
+        identity->set_buffer(scene.lexically_relative(root).generic_string());
+        for (auto& [layer, children] : outlines->get_elements())
+            while (!children.empty()) outlines->remove(children.back().get());
+        try {
+            (void)scene_files::checked_scene(root, scene);
+            const auto legacy = fs::path(scene.string() + ".roteiro.txt");
+            const auto prefix = scene.filename().string() + ".roteiro-";
+            std::vector<std::pair<std::string, fs::path>> documents;
+            if (fs::is_regular_file(legacy)) documents.emplace_back("Roteiro principal", legacy);
+            for (const auto& item : fs::directory_iterator(scene.parent_path())) {
+                const auto name = item.path().filename().string();
+                if (name.starts_with(prefix) && name.ends_with(".txt") && name.size() > prefix.size() + 4 &&
+                    !item.is_symlink() && item.is_regular_file())
+                    documents.emplace_back(name.substr(prefix.size(), name.size() - prefix.size() - 4), item.path());
+            }
+            if (documents.empty()) {
+                status->set_buffer("Crie o roteiro principal ou digite um nome para criar um roteiro adicional.");
+            } else {
+                std::sort(documents.begin(), documents.end());
+                std::size_t index{};
+                std::vector<std::string> labels;
+                for (std::size_t i = 0; i < documents.size(); ++i) {
+                    labels.push_back(documents[i].first);
+                    if (documents[i].second == preferred || (preferred.empty() && documents[i].second == legacy))
+                        index = i;
+                }
+                auto& choice = outlines->add<bgui::combo_box>(labels, .30f, index);
+                choice.style.layout.require_width(bgui::mode::match_parent);
+                choice.set_on_change([this, documents](std::size_t i, const std::string&) {
+                    if (i < documents.size()) open_document(documents[i].second);
+                });
+                open_document(documents[index].second);
+            }
+            create->set_enable(true);
+        } catch (const std::exception& error) {
+            status->set_buffer(error.what());
+            create->set_enable(false);
+        }
     }
 public:
     using workflow_panel::workflow_panel;
@@ -407,23 +482,35 @@ public:
         bgui::panel_facade facade(d,"Roteiro da cena",bgui::dock_area::right,.30f);
         init(d,facade);
         auto body=facade.content(); body.native().set_scrollable(false);
-        body.label("Roteiro de desenvolvimento",.36f);
         selector=&body.add<bgui::linear>(bgui::orientation::vertical);
         selector->style.layout.require_mode(bgui::mode::match_parent,bgui::mode::wrap_content);
-        identity=&body.label("Selecione uma cena no grafo ou na lista acima.",.28f);
+        identity=&body.label("Selecione uma cena.",.28f);
+        outlines=&body.add<bgui::linear>(bgui::orientation::vertical);
+        outlines->style.layout.require_mode(bgui::mode::match_parent,bgui::mode::wrap_content);
+        outline_name=&body.add<bgui::inputbox>("","Nome do novo roteiro",.30f);
+        outline_name->type = "scene-outline-name";
+        outline_name->style.layout.require_width(bgui::mode::match_parent);
         auto actions=body.row();
         create=&actions.action("Criar roteiro",[this]{
-            if(scene.empty() || root!=state->root() || !state->editable()) return;
+            if(scene.empty() || root!=state->root() || !state->editable() || !sync()) return;
             try {
                 (void)scene_files::checked_scene(root,scene);
-                if(fs::exists(fs::symlink_status(document)))
-                    throw std::runtime_error("O roteiro já existe. Selecione novamente a cena para abri-lo.");
-                if(!scene_files::inside(fs::weakly_canonical(document),fs::canonical(root)))
-                    throw std::runtime_error("Roteiro fora do projeto.");
+                const auto& name = outline_name->get_buffer();
+                if (name.size() > 48 ||
+                    !std::all_of(name.begin(), name.end(), [](unsigned char c) {
+                        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                            (c >= '0' && c <= '9') || c == '-' || c == '_';
+                    }))
+                    throw std::runtime_error("Use até 48 letras sem acentos, números, hífens ou sublinhados.");
+                const auto target = fs::path(scene.string() +
+                    (name.empty() ? ".roteiro.txt" : ".roteiro-" + name + ".txt"));
+                if(fs::exists(fs::symlink_status(target)))
+                    throw std::runtime_error("Já existe um roteiro com esse nome.");
                 std::string error;
-                if(!project_files::save(document,{{document,""}},error)) throw std::runtime_error(error);
+                if(!project_files::save(target,{{target,""}},error)) throw std::runtime_error(error);
                 state->files.refresh_files();
-                select(scene);
+                outline_name->set_buffer("");
+                select(scene, target);
             } catch(const std::exception& error) {status->set_buffer(error.what());}
         });
         actions.action("Salvar roteiro",[this]{
@@ -442,7 +529,7 @@ public:
         editor->set_scrollable(true); editor->set_wrap(true);
         editor->receives_input(false);
         seen=~std::size_t{}; root.clear(); loaded=false;
-        state->open_outline=[this](const fs::path& path){show();update();select(path);};
+        state->open_outline=[this](const fs::path& path){show();dock->focus_window(window);update();select(path);};
     }
     ~scene_outline_panel() override {state->open_outline={};}
     void update() override {
@@ -456,6 +543,9 @@ public:
                 loaded=false; scene.clear(); document.clear(); buffer.clear(); editor->set_buffer("");
                 identity->set_buffer("Selecione uma cena.");
                 status->set_buffer(""); create->set_enable(false);
+                outline_name->set_buffer("");
+                for (auto& [layer, children] : outlines->get_elements())
+                    while (!children.empty()) outlines->remove(children.back().get());
             }
             for(auto& [layer,children]:selector->get_elements())
                 while(!children.empty()) selector->remove(children.back().get());
@@ -484,54 +574,267 @@ public:
     }
 };
 class source_control_panel final : public workflow_panel {
-    bgui::text* project{};
+    struct snapshot {
+        fs::path requested, repository;
+        git::status changes;
+        std::string message;
+    };
+    bgui::text* branch{};
+    bgui::text* action_status{};
+    bgui::inputbox* commit_message{};
+    bgui::linear* list{};
     fs::path root;
-public:
-    using workflow_panel::workflow_panel;
-    void build(bgui::dock& d) override {
-        bgui::panel_facade facade(d,"Source Control",bgui::dock_area::left,.30f); init(d,facade);
-        auto body=facade.content();
-        body.label("Source Control · Git",.36f);
-        project=&body.label("Nenhum projeto aberto",.27f);
-        body.label("Integração Git ainda não disponível.",.30f);
-        body.label("Branch · indisponível",.28f);
-        body.label("Alterações preparadas",.32f);
-        body.label("Nenhum status consultado.",.28f);
-        body.label("Alterações no projeto",.32f);
-        body.label("A lista de arquivos será exibida após a integração Git.",.28f);
-        body.label("Commit",.32f);
-        auto& message=body.add<bgui::inputbox>("","Mensagem do commit",.30f);
-        message.style.layout.require_mode(bgui::mode::match_parent,bgui::mode::wrap_content);
-        message.receives_input(false);
-        body.label("Preparar, descartar e criar commits estarão disponíveis em uma próxima etapa.",.27f);
-        root.clear();
+    std::future<snapshot> pending;
+    std::future<git::result> mutation;
+    fs::path mutation_root;
+    bool committing{};
+    bool refresh{true};
+
+    void change_index(bool stage) {
+        if (!state->editable() || mutation.valid() || root != state->root() ||
+            state->git_repository.empty() || !state->git_selection) return;
+        const auto file = *state->git_selection;
+        if (stage && file.working == ' ') return;
+        if (!stage && (file.index == ' ' || file.index == '?')) return;
+        std::error_code error;
+        const auto project = fs::weakly_canonical(root, error);
+        const auto belongs_to_project = [&](const auto& path) {
+            return !error && scene_files::inside(
+                (state->git_repository / git::path_from_git(path)).lexically_normal(), project);
+        };
+        if (!belongs_to_project(file.path) || (!file.previous_path.empty() && !belongs_to_project(file.previous_path))) {
+            action_status->set_buffer("A alteração inclui um caminho fora deste projeto.");
+            return;
+        }
+        mutation_root = root;
+        committing = false;
+        action_status->set_buffer(stage ? "Preparando arquivo…" : "Removendo arquivo do índice…");
+        mutation = std::async(std::launch::async,
+            [repository = state->git_repository, file, stage] {
+                std::vector<std::string> args = stage
+                    ? std::vector<std::string>{"add", "--", file.path}
+                    : std::vector<std::string>{"reset", "--quiet", "--", file.path};
+                if (!file.previous_path.empty()) args.push_back(file.previous_path);
+                if (!stage && git::run(repository, {"rev-parse", "--verify", "HEAD"}).code != 0) {
+                    args = {"rm", "--cached", "--force", "--", file.path};
+                    if (!file.previous_path.empty()) args.push_back(file.previous_path);
+                }
+                return git::run(repository, args);
+            });
     }
-    void update() override {
-        if(!attached()) return;
-        const auto next=state->root();
-        if(next!=root) {root=next;project->set_buffer(root.empty()?"Nenhum projeto aberto":root.filename().string());}
+
+    void commit() {
+        if (!state->editable() || mutation.valid() || root != state->root() || state->git_repository.empty())
+            return;
+        std::error_code error;
+        if (!fs::equivalent(root, state->git_repository, error)) {
+            action_status->set_buffer("Abra um projeto na raiz do repositório para criar commits pelo editor.");
+            return;
+        }
+        const auto message = commit_message->get_buffer();
+        if (message.find_first_not_of(" \t\r\n") == std::string::npos) {
+            action_status->set_buffer("Digite a mensagem do commit.");
+            return;
+        }
+        mutation_root = root;
+        committing = true;
+        action_status->set_buffer("Criando commit com os arquivos preparados…");
+        mutation = std::async(std::launch::async,
+            [directory = root, message] { return git::run(directory, {"commit", "-m", message}); });
     }
-};
-class diff_panel final : public workflow_panel {
-public:
-    using workflow_panel::workflow_panel;
-    void build(bgui::dock& d) override {
-        bgui::panel_facade facade(d,"Diff",bgui::dock_area::bottom,.30f); init(d,facade);
-        auto body=facade.content(); body.native().set_scrollable(false);
-        body.label("Comparação de alterações",.36f);
-        body.label("Aguardando integração Git e seleção de um arquivo no Source Control.",.28f);
-        auto columns=body.row();
-        columns.native().style.layout.require_height(bgui::mode::stretch);
-        for(const auto* title:{"Original · HEAD","Versão de trabalho"}) {
-            auto column=columns.column();
-            column.native().style.layout.require_mode(bgui::mode::stretch,bgui::mode::match_parent);
-            column.label(title,.30f);
-            auto& content=column.add<bgui::inputbox>("","Nenhum arquivo selecionado",.30f,nullptr,bgui::input_mode::multiline);
-            content.style.layout.require_mode(bgui::mode::match_parent,bgui::mode::stretch);
-            content.set_scrollable(true); content.receives_input(false);
+
+    void read_status() {
+        pending = std::async(std::launch::async, [directory = root] {
+            snapshot view;
+            view.requested = directory;
+            auto repository = git::run(directory, {"rev-parse", "--show-toplevel"});
+            if (repository.code == -1) {
+                view.message = "Git indisponível. Verifique se git está no PATH.";
+                return view;
+            }
+            if (repository.code != 0) {
+                view.message = "Não foi possível abrir o repositório Git. " + repository.output;
+                return view;
+            }
+            if (repository.output.ends_with('\n')) repository.output.pop_back();
+#ifdef _WIN32
+            if (repository.output.ends_with('\r')) repository.output.pop_back();
+#endif
+            view.repository = git::path_from_git(repository.output);
+            auto changes = git::run(directory, {"status", "--porcelain=v1", "-z", "--branch",
+                                                "--untracked-files=all", "--", "."});
+            if (changes.code != 0) view.message = changes.output;
+            else {
+                view.changes = git::parse_status(changes.output);
+                if (changes.truncated) view.message = "A lista de alterações foi truncada.";
+            }
+            return view;
+        });
+    }
+
+    void apply(snapshot view) {
+        for (auto& [layer, children] : list->get_elements())
+            while (!children.empty()) list->remove(children.back().get());
+        state->git_repository = view.repository;
+        branch->set_buffer(view.changes.branch.empty() ? view.message : view.changes.branch);
+        if (state->git_selection) {
+            const auto current = std::find_if(view.changes.files.begin(), view.changes.files.end(),
+                [this](const auto& file) { return file.path == state->git_selection->path; });
+            if (current != view.changes.files.end()) state->git_selection = *current;
+            else state->git_selection.reset();
+            ++state->git_revision;
+        }
+        if (!view.message.empty() && !view.changes.branch.empty())
+            list->add<bgui::text>(view.message, .27f);
+        if (view.message.empty() && view.changes.files.empty())
+            list->add<bgui::text>("Diretório de trabalho limpo.", .27f);
+        if (view.changes.files.size() > 300)
+            list->add<bgui::text>("Mostrando os primeiros 300 arquivos alterados.", .27f);
+        for (auto& file : view.changes.files | std::views::take(300)) {
+            const auto label = std::string{file.index, file.working} + "  " + file.path;
+            auto& button = list->add<bgui::button>(label, .27f, [s = state, file] {
+                s->git_selection = file;
+                ++s->git_revision;
+                if (s->show_diff) s->show_diff();
+            });
+            button.style.layout.require_width(bgui::mode::match_parent);
         }
     }
-    void update() override {}
+
+public:
+    using workflow_panel::workflow_panel;
+    void build(bgui::dock& d) override {
+        bgui::panel_facade facade(d, "Source Control", bgui::dock_area::left, .30f);
+        init(d, facade);
+        auto body = facade.content();
+        body.native().set_scrollable(false);
+        branch = &body.label("Nenhum projeto aberto", .29f);
+        auto controls = body.row();
+        controls.action("Atualizar", [this] { refresh = true; });
+        controls.action("Preparar", [this] { change_index(true); });
+        controls.action("Retirar", [this] { change_index(false); });
+        action_status = &body.label("", .26f);
+        commit_message = &body.add<bgui::inputbox>("", "Mensagem do commit", .28f);
+        commit_message->style.layout.require_width(bgui::mode::match_parent);
+        body.action("Criar commit", [this] { commit(); });
+        list = &body.add<bgui::linear>(bgui::orientation::vertical);
+        list->style.layout.require_mode(bgui::mode::match_parent, bgui::mode::stretch);
+        list->set_scrollable(true);
+        refresh = true;
+    }
+    void update() override {
+        if (!attached() || !window->is_enabled()) return;
+        const auto next = state->root();
+        if (next != root) {
+            root = next;
+            state->git_selection.reset();
+            ++state->git_revision;
+            apply({root, {}, {}, root.empty() ? "Nenhum projeto aberto" : "Consultando Git…"});
+            action_status->set_buffer("");
+            commit_message->set_buffer("");
+            refresh = true;
+        }
+        if (pending.valid() && pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+            try {
+                auto view = pending.get();
+                if (view.requested == root) apply(std::move(view));
+            } catch (const std::exception& error) { branch->set_buffer(error.what()); }
+        }
+        if (mutation.valid() && mutation.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+            try {
+                auto result = mutation.get();
+                if (mutation_root == root) {
+                    action_status->set_buffer(result.code == 0 ? (committing ? "Commit criado." : "Índice atualizado.")
+                        : (result.output.empty() ? "O Git não concluiu a operação." : result.output));
+                    if (result.code == 0 && committing) commit_message->set_buffer("");
+                    refresh = true;
+                }
+            } catch (const std::exception& error) { action_status->set_buffer(error.what()); }
+        }
+        if (refresh && !root.empty() && !pending.valid() && !mutation.valid()) {
+            refresh = false;
+            read_status();
+        }
+    }
+};
+
+class diff_panel final : public workflow_panel {
+    bgui::text* title{};
+    std::array<bgui::inputbox*, 2> columns{};
+    std::size_t revision{};
+    std::future<std::array<std::string, 2>> pending;
+    fs::path project;
+public:
+    using workflow_panel::workflow_panel;
+    ~diff_panel() override { state->show_diff = {}; }
+
+    void build(bgui::dock& d) override {
+        bgui::panel_facade facade(d, "Diff", bgui::dock_area::bottom, .30f);
+        init(d, facade);
+        auto body = facade.content();
+        body.native().set_scrollable(false);
+        title = &body.label("Selecione um arquivo no Source Control.", .29f);
+        auto row = body.row();
+        row.native().style.layout.require_height(bgui::mode::stretch);
+        const std::array headings{"Preparado · HEAD → índice", "Local · índice → arquivo"};
+        for (std::size_t i = 0; i < headings.size(); ++i) {
+            auto column = row.column();
+            column.native().style.layout.require_mode(bgui::mode::stretch, bgui::mode::match_parent);
+            column.label(headings[i], .28f);
+            columns[i] = &column.add<bgui::inputbox>("", "", .27f, nullptr, bgui::input_mode::multiline);
+            columns[i]->style.layout.require_mode(bgui::mode::match_parent, bgui::mode::stretch);
+            columns[i]->set_scrollable(true);
+            columns[i]->receives_input(false);
+        }
+        revision = ~std::size_t{};
+        state->show_diff = [this] { show(); dock->focus_window(window); };
+    }
+
+    void update() override {
+        if (!attached() || !window->is_enabled()) return;
+        if (pending.valid()) {
+            if (pending.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+            try {
+                auto values = pending.get();
+                if (revision == state->git_revision && project == state->root())
+                    for (std::size_t i = 0; i < columns.size(); ++i) columns[i]->set_buffer(values[i]);
+            } catch (const std::exception& error) { title->set_buffer(error.what()); }
+        }
+        if (revision == state->git_revision && project == state->root()) return;
+        revision = state->git_revision;
+        project = state->root();
+        const auto file = state->git_selection;
+        for (auto* column : columns) column->set_buffer("");
+        if (!file || state->git_repository.empty()) {
+            title->set_buffer("Selecione um arquivo no Source Control.");
+            return;
+        }
+        title->set_buffer(file->path);
+        pending = std::async(std::launch::async, [root = state->git_repository, file = *file] {
+            std::array<std::string, 2> values;
+            for (std::size_t i = 0; i < values.size(); ++i) {
+                std::vector<std::string> args{"diff", "--no-ext-diff", "--no-textconv"};
+                if (i == 0) args.push_back("--cached");
+                if (i == 1 && file.index == '?' && file.working == '?') {
+                    args.insert(args.end(), {"--no-index", "--",
+#ifdef _WIN32
+                        "NUL",
+#else
+                        "/dev/null",
+#endif
+                        file.path});
+                } else {
+                    args.insert(args.end(), {"--", file.path});
+                    if (!file.previous_path.empty()) args.push_back(file.previous_path);
+                }
+                auto diff = git::run(root, args);
+                values[i] = diff.output.empty() ? (diff.code < 0 ? "Git indisponível." : "Sem alterações.") :
+                    std::move(diff.output);
+                if (diff.truncated) values[i] += "\n… Diff truncado.";
+            }
+            return values;
+        });
+    }
 };
 
 class graph_panel final : public workflow_panel {
@@ -540,7 +843,7 @@ class graph_panel final : public workflow_panel {
     bgui::linear* details{};
     fs::path root;
     std::size_t seen=~std::size_t{};
-    std::optional<std::size_t> selected;
+    fs::path selected;
     void store() {
         try {
             rapidjson::Document doc; doc.SetObject(); auto& a=doc.GetAllocator();
@@ -557,7 +860,7 @@ class graph_panel final : public workflow_panel {
     }
     void inspect(std::size_t i) {
         if(i>=canvas->graph.nodes.size()) return;
-        selected=i;
+        selected=canvas->graph.nodes[i].path;
         for (auto& [layer, children] : canvas->get_elements()) for (std::size_t n=0; n<children.size(); ++n) {
             children[n]->style.visual.border.normal = n == i
                 ? bgui::color{.50f,.50f,.50f,1.f} : bgui::color{.28f,.28f,.28f,1.f};
@@ -577,7 +880,7 @@ class graph_panel final : public workflow_panel {
 public:
     using workflow_panel::workflow_panel;
     void build(bgui::dock& d) override {
-        root.clear(); selected.reset();
+        root.clear(); selected.clear();
         bgui::panel_facade facade(d,"Conexões entre cenas",bgui::dock_area::center,.30f); init(d,facade);
         auto body=facade.content(); body.native().set_scrollable(false);
         auto& controls=body.add<bgui::grid>(bgui::vec2i{105,28},bgui::vec2i{4,4});
@@ -588,18 +891,11 @@ public:
         action("+",[this]{canvas->zoom=std::min(2.f,canvas->zoom*1.2f); canvas->mark_layout_dirty();});
         action("Enquadrar",[this]{canvas->fit_view();});
         action("Origem (0, 0)",[this]{canvas->pan={0,0}; canvas->zoom=1; canvas->mark_layout_dirty();});
-        body.label("X → / Y ↑ · arraste cenas; arraste o fundo para navegar",.26f);
+        body.label("Arraste o fundo para navegar. Use a roda para aproximar.",.26f);
         status=&body.label("",.25f);
         canvas=&body.add<graph_canvas>(); canvas->select=[this](std::size_t i){inspect(i);}; canvas->store=[this]{store();};
         details=&body.add<bgui::linear>(bgui::orientation::vertical);
         details->style.layout.require_mode(bgui::mode::match_parent,bgui::mode::pixel); details->style.layout.require_height(bgui::mode::pixel,140); details->set_scrollable(true);
-        auto config=d.get_configuration(); config.left_ratio=.18f; config.right_ratio=.44f; d.apply_configuration(config);
-        for(const auto& [layer,children]:d.get_elements())
-            for(const auto& child:children)
-                if(auto* list=dynamic_cast<bgui::window*>(child.get());list && list!=window && list->get_title().get_buffer()==tr("Cenas")) {
-                    d.merge_window_as_tab(*list,*window);
-                    break;
-                }
         seen=~std::size_t{};
     }
     void update() override {
@@ -607,6 +903,7 @@ public:
         const auto next=state->root();
         if(root==next && seen==state->graph_revision) return;
         const bool same=root==next; root=next; seen=state->graph_revision;
+        if (!same) selected.clear();
         if(root.empty()) { canvas->populate({}); return; }
         try {
             auto graph=read_scene_graph(root,[s=state](const auto& p){return s->files.document_contents(p);});
@@ -626,7 +923,15 @@ public:
             const auto warnings=graph.diagnostics.size()+std::count_if(graph.edges.begin(),graph.edges.end(),[](const auto& e){return e.unresolved;});
             status->set_buffer(std::to_string(graph.nodes.size())+" cenas · "+std::to_string(graph.edges.size())+" conexões · "+std::to_string(warnings)+" pendências"+(graph.diagnostics.empty()?"":" · "+graph.diagnostics.front()));
             canvas->populate(std::move(graph));
-            if(selected && *selected<canvas->graph.nodes.size()) inspect(*selected);
+            const auto node = std::find_if(canvas->graph.nodes.begin(), canvas->graph.nodes.end(),
+                [this](const auto& item) { return item.path == selected; });
+            if (node != canvas->graph.nodes.end()) inspect(static_cast<std::size_t>(node - canvas->graph.nodes.begin()));
+            else {
+                selected.clear();
+                for (auto& [layer, children] : details->get_elements())
+                    while (!children.empty()) details->remove(children.back().get());
+            }
+            if (!same && positions.empty()) canvas->request_fit();
         } catch(const std::exception& error) { status->set_buffer(error.what()); }
     }
 };

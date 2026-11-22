@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "systems/system.hpp"
+#include "profiling/gpu_timer.hpp"
 
 namespace COMMONS_NS {
     class ui_system final : public system {
@@ -13,6 +14,7 @@ namespace COMMONS_NS {
         void update(const std::shared_ptr<ecs>&) override;
 
     private:
+        Bubble::gpu_timer m_profile_gpu{"BGUI"};
         bool m_initialized{false};
     };
 }

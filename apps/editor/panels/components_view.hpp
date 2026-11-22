@@ -23,7 +23,10 @@
 #include "components/spot_light.hpp"
 #include "components/sound_listener.hpp"
 #include "components/sound_player.hpp"
+#include "stereo_pan_editor.hpp"
 #include "components/hud.hpp"
+#include "../systems/system_fonts.hpp"
+#include "../systems/asset_import.hpp"
 #include "util/pbr_material.hpp"
 #include "util/texture.hpp"
 #include "script_tools.hpp"
@@ -190,7 +193,6 @@ private:
     bgui::window* m_window{nullptr};
     detail::refreshing_layout* m_root{nullptr};
     bgui::linear* m_toolbar{nullptr};
-    bgui::linear* m_component_options{nullptr};
     bgui::tree* m_entity_tree{nullptr};
     std::optional<entity_id> m_rendered_selection;
     std::filesystem::path m_rendered_image;
@@ -449,8 +451,54 @@ private:
                 [this, id]() { remove_component<commons::hud>(id); });
             add_toggle(section.children(), "Enabled", h, &commons::hud::enabled);
             auto e=m_context->selected_hud_widget.lock();
+            std::vector<std::string> widgets{tr("Elements")};
+            size_t selected = 0;
+            for (const auto& widget : h->elements) {
+                widgets.push_back(widget->id + " (" + widget->kind + ")");
+                if (widget == e) selected = widgets.size()-1;
+            }
+            auto& elements = section.children().add<bgui::combo_box>(widgets,.30f,selected);
+            elements.set_on_change([this,h](size_t i,const std::string&) {
+                m_context->selected_hud_widget = i ? h->elements.at(i-1) : nullptr;
+                refresh();
+            });
+            auto& create = section.children().add<bgui::combo_box>(
+                std::vector<std::string>{tr("Add element"),"text","image","button","row","column"},.30f);
+            create.set_on_change([this,h,selected](size_t i,const std::string& kind) {
+                if (!i || selected>h->elements.size() || h->elements.size() >= 1024) return;
+                auto widget = h->add(kind,kind=="text" || kind=="button" ? kind : "",int(selected)-1);
+                m_context->selected_hud_widget=widget;
+                m_context->record_action([h,widget]{std::erase(h->elements,widget);},
+                    [h,widget]{h->elements.push_back(widget);});
+                refresh();
+            });
             if(e && std::find(h->elements.begin(),h->elements.end(),e)!=h->elements.end()) {
-                auto& content=section.children();
+                auto remove = [this,h,e] {
+                    const auto original = h->elements;
+                    std::vector<int> parents;
+                    for (auto& element : original) parents.push_back(element->parent);
+                    auto erase = [h,e] {
+                        std::vector<int> remap(h->elements.size(),-1);
+                        size_t kept = 0;
+                        for (size_t i=0;i<h->elements.size();++i) {
+                            auto element = h->elements[i];
+                            const int parent = element->parent;
+                            if (element == e || (parent >= 0 && remap[parent] < 0)) continue;
+                            element->parent = parent < 0 ? -1 : remap[parent];
+                            remap[i]=int(kept);
+                            h->elements[kept++]=element;
+                        }
+                        h->elements.resize(kept);
+                    };
+                    erase();
+                    m_context->selected_hud_widget.reset();
+                    m_context->record_action([h,original,parents] {
+                        h->elements=original;
+                        for(size_t i=0;i<original.size();++i) original[i]->parent=parents[i];
+                    },erase);
+                    refresh();
+                };
+                auto& content=add_section(e->kind + " / " + e->id,true,remove).children();
                 auto string_field=[&](const std::string& label, std::string commons::hud_element::* member) {
                     content.add<bgui::text>(label,.30f);
                     auto& input=content.add<bgui::inputbox>(e.get()->*member,"",.30f);
@@ -463,10 +511,35 @@ private:
                         const auto old=e.get()->*member; e.get()->*member=next;
                         m_context->record_action([e,member,old]{e.get()->*member=old;},[e,member,next]{e.get()->*member=next;});
                     };
+                    if(member==&commons::hud_element::image || member==&commons::hud_element::font ||
+                            member==&commons::hud_element::shader) {
+                        m_asset_targets.push_back({&input,[this,apply=input.m_enter_func](const auto& path) {
+                            try {
+                                const auto& root=m_context->project_root;
+                                apply(std::filesystem::relative(import_asset(path,root,false),root).generic_string());
+                                refresh();
+                            } catch(const std::exception& error) { m_edit_status->set_buffer(error.what()); }
+                        }});
+                    }
                 };
                 string_field("Widget ID",&commons::hud_element::id);
-                string_field("Title",&commons::hud_element::text);
-                string_field(tr("Font (.ttf / .otf)"),&commons::hud_element::font);
+                if(e->kind=="text" || e->kind=="button") string_field("Title",&commons::hud_element::text);
+                if(e->kind=="text" || e->kind=="button") {
+                    string_field(tr("Font (.ttf / .otf)"),&commons::hud_element::font);
+                    std::vector<std::string> names{tr("Choose system font")};
+                    for(const auto& path:editor::system_fonts()) names.push_back(path.filename().string());
+                    content.add<bgui::combo_box>(names,.30f).set_on_change([this,e](size_t i,const std::string&) {
+                        if(!i) return;
+                        try {
+                            const auto& root=m_context->project_root;
+                            const auto file=import_asset(editor::system_fonts().at(i-1),root,false);
+                            const auto old=e->font,next=std::filesystem::relative(file,root).generic_string();
+                            e->font=next;
+                            m_context->record_action([e,old]{e->font=old;},[e,next]{e->font=next;});
+                            refresh();
+                        } catch(const std::exception& error) {m_edit_status->set_buffer(error.what());}
+                    });
+                }
                 if(e->kind=="image" || e->kind=="button") string_field(tr("Image"),&commons::hud_element::image);
                 string_field(tr("Fragment shader"),&commons::hud_element::shader);
                 auto toggle=[&](const std::string& title,bool commons::hud_element::*member) {
@@ -475,6 +548,7 @@ private:
                     input.set_tooltip(title);
                     input.set_on_change([this,e,member](size_t n,const std::string&){const auto old=e.get()->*member;const bool next=n!=0;e.get()->*member=next;m_context->record_action([e,member,old]{e.get()->*member=old;},[e,member,next]{e.get()->*member=next;});});
                 };
+                toggle("Visible",&commons::hud_element::visible);
                 toggle("Free positioning",&commons::hud_element::absolute);
                 toggle("Relative to parent",&commons::hud_element::relative);
                 content.add<bgui::text>(tr("Parent"),.30f);
@@ -503,6 +577,17 @@ private:
                 add_vec_field(content,"Position",e->position,[e]{return e->position;},[e](size_t axis,float n){e->position[axis]=n;});
                 auto& color=panel::add_color(content,e->color);
                 color.set_on_change([this,e](const bgui::color& n){auto old=e->color;e->color=n;m_context->record_action([e,old]{e->color=old;},[e,n]{e->color=n;});});
+                for (auto [label, field] : {std::pair{"Horizontal anchor",&commons::hud_element::anchor_x},
+                        {"Vertical anchor",&commons::hud_element::anchor_y}}) {
+                    content.add<bgui::text>(tr(label),.30f);
+                    auto& picker=content.add<bgui::combo_box>(std::vector<std::string>{tr("Start"),tr("Center"),tr("End")},.30f,e.get()->*field);
+                    picker.set_on_change([this,e,field](size_t i,const std::string&) {
+                        const int old=e.get()->*field;
+                        e.get()->*field=int(i);
+                        m_context->record_action([e,field,old]{e.get()->*field=old;},[e,field,i]{e.get()->*field=int(i);});
+                    });
+                }
+                content.add<bgui::text>(tr("Content alignment"),.30f);
                 auto& align=content.add<bgui::combo_box>(std::vector<std::string>{"Start","Center","End"},.30f,size_t(e->alignment));
                 align.set_on_change([this,e](size_t n,const std::string&){auto old=e->alignment;e->alignment=int(n);m_context->record_action([e,old]{e->alignment=old;},[e,n]{e->alignment=int(n);});});
             } else section.children().add<bgui::text>(tr("Select a widget in Game to edit it."),.30f);
@@ -669,7 +754,6 @@ private:
     void clear_toolbar() {
         if (!m_toolbar)
             return;
-        m_component_options = nullptr;
         m_edit_status = nullptr;
         for (auto& [layer, elements] : m_toolbar->get_elements()) {
             (void)layer;
@@ -774,89 +858,31 @@ private:
 
     void build_add_component(const entity_id id) {
         const auto registry = m_context->registry;
-        auto& add_component_button = m_root->add<bgui::button>(
-            tr("Add Component"),
-            .30f,
-            [this]() {
-                if (m_component_options)
-                    m_component_options->set_enable(
-                        !m_component_options->is_enabled()
-                    );
-            }
-        );
-        add_component_button.add_class("editor-input");
-        add_component_button.style.layout.require_mode(
-            bgui::mode::match_parent,
-            bgui::mode::wrap_content
-        );
-        add_component_button.style.layout.align = {bgui::alignment::center, bgui::alignment::center};
-
-        const bool can_add_camera = !registry->get<commons::camera>(id);
-        const bool can_add_directional_light =
-            !registry->get<commons::directional_light>(id);
-        const bool can_add_spot_light = !registry->get<commons::spot_light>(id);
-        const bool can_add_sound_listener = !registry->get<commons::sound_listener>(id);
-        const bool can_add_sound_player = !registry->get<commons::sound_player>(id);
-        m_component_options = &m_root->add<bgui::linear>(
-            bgui::orientation::vertical
-        );
-        m_component_options->add_class("editor-surface");
-        m_component_options->style.layout.require_mode(
-            bgui::mode::match_parent,
-            bgui::mode::wrap_content
-        );
-        m_component_options->set_enable(false);
-        if (!registry->get<commons::transform>(id))
-            m_component_options->add<bgui::button>(tr("Transform"), .30f,
-                [this, id]() { add_component<commons::transform>(id); });
-        if (!registry->get<commons::renderer>(id))
-            m_component_options->add<bgui::button>(tr("Renderer"), .30f,
-                [this, id]() { add_component<commons::renderer>(id); });
-        if (!registry->get<commons::pathfinder>(id))
-            m_component_options->add<bgui::button>("Pathfinder", .30f,
-                [this,id] { add_component<commons::pathfinder>(id); });
-        if (!registry->get<commons::animation>(id))
-            m_component_options->add<bgui::button>(tr("Animation"), .30f,
-                [this,id] { add_component<commons::animation>(id); });
-        if (can_add_camera) {
-            auto& camera_button = m_component_options->add<bgui::button>(
-                tr("Camera"),
-                .30f,
-                [this, id]() { add_component<commons::camera>(id); }
-            );
-            camera_button.add_class("editor-input");
-        }
-        if (can_add_directional_light) {
-            auto& light_button = m_component_options->add<bgui::button>(
-                tr("Directional Light"),
-                .30f,
-                [this, id]() {
-                    add_component<commons::directional_light>(id);
-                }
-            );
-            light_button.add_class("editor-input");
-        }
-        if (can_add_spot_light) {
-            auto& light_button = m_component_options->add<bgui::button>(
-                tr("Spot Light"),
-                .30f,
-                [this, id]() { add_component<commons::spot_light>(id); }
-            );
-            light_button.add_class("editor-input");
-        }
-        if (can_add_sound_listener)
-            m_component_options->add<bgui::button>(tr("Sound Listener"), .30f,
-                [this, id]() { add_component<commons::sound_listener>(id); });
-        if (!registry->get<commons::hud>(id))
-            m_component_options->add<bgui::button>("HUD", .30f,
-                [this, id]() { add_component<commons::hud>(id); });
-        if (can_add_sound_player)
-            m_component_options->add<bgui::button>(tr("Sound Player"), .30f,
-                [this, id]() { add_component<commons::sound_player>(id); });
-        if (!registry->get<commons::physics>(id))
-            m_component_options->add<bgui::button>(tr("Physics"), .30f,
-                [this, id]() { add_component<commons::physics>(id); });
-        auto& script_input = panel::add_input(*m_component_options,
+        std::vector<std::string> labels{tr("Add Component")};
+        std::vector<std::function<void()>> actions;
+        auto option = [&]<typename T>(std::type_identity<T>, const char* label) {
+            if (registry->get<T>(id)) return;
+            labels.push_back(tr(label));
+            actions.emplace_back([this,id] { add_component<T>(id); });
+        };
+        option(std::type_identity<commons::transform>{}, "Transform");
+        option(std::type_identity<commons::renderer>{}, "Renderer");
+        option(std::type_identity<commons::pathfinder>{}, "Pathfinder");
+        option(std::type_identity<commons::animation>{}, "Animation");
+        option(std::type_identity<commons::camera>{}, "Camera");
+        option(std::type_identity<commons::directional_light>{}, "Directional Light");
+        option(std::type_identity<commons::spot_light>{}, "Spot Light");
+        option(std::type_identity<commons::sound_listener>{}, "Sound Listener");
+        option(std::type_identity<commons::hud>{}, "HUD");
+        option(std::type_identity<commons::sound_player>{}, "Sound Player");
+        option(std::type_identity<commons::physics>{}, "Physics");
+        auto& picker = m_root->add<bgui::combo_box>(labels, .30f);
+        picker.add_class("component-picker");
+        picker.style.layout.require_width(bgui::mode::match_parent);
+        picker.set_on_change([actions=std::move(actions)](size_t index, const std::string&) {
+            if (index && index <= actions.size()) actions[index-1]();
+        });
+        auto& script_input = panel::add_input(*m_root,
             "", "Add Lua script: drop a file or enter its path", .30f);
         configure_property_input(script_input);
         script_input.style.layout.require_width(bgui::mode::match_parent);
@@ -999,6 +1025,66 @@ private:
         add_float(section.children(), "Shader Bounds Padding", renderer->bounds_padding,
             [renderer]{return renderer->bounds_padding;},
             [renderer](float value){if(std::isfinite(value)) renderer->bounds_padding=std::clamp(value,0.f,10000.f);});
+        auto& foliage_toggle=panel::add_checkbox(section.children(),"Foliage Field",.30f,bool(renderer->foliage));
+        foliage_toggle.set_on_change([this,renderer](bool enabled) {
+            const auto previous=renderer->foliage;
+            std::shared_ptr<Bubble::foliage> next;
+            if(enabled) {
+                if(!renderer->m_modelo || renderer->m_modelo->meshes.empty()) { refresh(); return; }
+                next=std::make_shared<Bubble::foliage>(); next->configure({});
+            }
+            renderer->foliage=next;
+            record_edit([renderer,previous]{renderer->foliage=previous;},[renderer,next]{renderer->foliage=next;});
+            refresh();
+        });
+        if (renderer->foliage) {
+            for (const auto& [label,member] : {std::pair{"Foliage Seed",&Bubble::foliage_settings::seed},{"Player Entity ID (0 = none)",&Bubble::foliage_settings::player}}) {
+                auto& field=panel::add_field(section.children(),label,std::to_string(renderer->foliage->settings().*member),.30f);
+                configure_property_field(field);
+                field.get_inputbox().m_enter_func=[this,renderer,member](const std::string& text) {
+                    std::uint32_t value; const auto [end,error]=std::from_chars(text.data(),text.data()+text.size(),value);
+                    if(error!=std::errc{} || end!=text.data()+text.size() || !renderer->foliage) return;
+                    const auto previous=renderer->foliage->settings(); auto next=previous; next.*member=value;
+                    if(!renderer->foliage->configure(next)) return;
+                    record_edit([renderer,previous]{if(renderer->foliage) renderer->foliage->configure(previous);},
+                        [renderer,next]{if(renderer->foliage) renderer->foliage->configure(next);});
+                };
+                track_property_input(field.get_inputbox(),[renderer,member]{return renderer->foliage?std::to_string(renderer->foliage->settings().*member):"0";});
+            }
+            for (const auto& [label,member] : {std::pair{"Species Meshes (zero based)",&Bubble::foliage_settings::species},
+                {"LOD 1 Meshes",&Bubble::foliage_settings::lod1},{"LOD 2 Meshes",&Bubble::foliage_settings::lod2}}) {
+                const auto read=[renderer,member] {
+                    std::string text="[";
+                    if(renderer->foliage) for(auto index:renderer->foliage->settings().*member) {if(text.size()>1) text+=",";text+=std::to_string(index);}
+                    return text+"]";
+                };
+                auto& field=panel::add_field(section.children(),label,read(),.30f);configure_property_field(field);
+                field.get_inputbox().m_enter_func=[this,renderer,member](const std::string& text) {
+                    rapidjson::Document list;list.Parse(text.c_str(),text.size());
+                    if(list.HasParseError() || !list.IsArray() || list.Size()>32 || !renderer->foliage || !renderer->m_modelo) return;
+                    const auto previous=renderer->foliage->settings();auto next=previous;auto& indices=next.*member;indices.clear();
+                    for(const auto& index:list.GetArray()) {if(!index.IsUint() || index.GetUint()>=renderer->m_modelo->meshes.size()) return;indices.push_back(index.GetUint());}
+                    if(!renderer->foliage->configure(next)) return;
+                    record_edit([renderer,previous]{if(renderer->foliage) renderer->foliage->configure(previous);},
+                        [renderer,next]{if(renderer->foliage) renderer->foliage->configure(next);});
+                };
+                track_property_input(field.get_inputbox(),read);
+            }
+        }
+        if (renderer->foliage) {
+            for (const auto& [label,member] : {std::pair{"Foliage Width",&Bubble::foliage_settings::width},
+                {"Foliage Depth",&Bubble::foliage_settings::depth},{"Chunk Size",&Bubble::foliage_settings::chunk_size},
+                {"Plants / m2",&Bubble::foliage_settings::density},{"Near LOD",&Bubble::foliage_settings::near_distance},
+                {"Middle LOD",&Bubble::foliage_settings::middle_distance},{"Far LOD",&Bubble::foliage_settings::far_distance},
+                {"LOD Transition",&Bubble::foliage_settings::transition},{"Foliage Shadow Distance",&Bubble::foliage_settings::shadow_distance},
+                {"Foliage Wind",&Bubble::foliage_settings::wind},{"Recovery Seconds",&Bubble::foliage_settings::recovery},
+                {"Player Radius",&Bubble::foliage_settings::radius},{"Minimum Scale",&Bubble::foliage_settings::min_scale},
+                {"Maximum Scale",&Bubble::foliage_settings::max_scale}}) {
+                add_float(section.children(),label,renderer->foliage->settings().*member,
+                    [renderer,member]{return renderer->foliage ? renderer->foliage->settings().*member : 0.f;},
+                    [renderer,member](float x){if(renderer->foliage) {auto s=renderer->foliage->settings();s.*member=x;renderer->foliage->configure(s);}});
+            }
+        }
         auto& model_field = panel::add_field(section.children(),
             "Model", renderer->m_modelo ? renderer->m_modelo->get_source_path() : "", .30f);
         configure_property_field(model_field);
@@ -1014,6 +1100,12 @@ private:
                     if (m_model_import_error) m_model_import_error(path, "Não foi possível carregar o modelo.");
                     return;
                 }
+                if (renderer->foliage) {
+                    const auto& config=renderer->foliage->settings();
+                    for (const auto* indices : {&config.species,&config.lod1,&config.lod2})
+                        for(auto index:*indices) if(index>=model->meshes.size())
+                            throw std::runtime_error("Model does not contain all foliage species/LOD meshes.");
+                }
                 auto registry = m_context->registry;
                 auto next = std::make_shared<commons::renderer>(model.release());
                 next->my_object = id;
@@ -1024,6 +1116,7 @@ private:
                 next->bounds_padding = renderer->bounds_padding;
                 next->local_instances = renderer->local_instances;
                 next->particle_layer = renderer->particle_layer;
+                next->foliage = renderer->foliage;
                 auto apply = [registry, id](const auto& component) {
                     registry->entities[id][commons::renderer::mask] = component;
                 };
@@ -1111,7 +1204,7 @@ private:
         const auto has_capacity = [this, model] {
             std::size_t total{};
             for (const auto& item : model->meshes) total += item.instances().size();
-            if (total < 100000) return true;
+            if (total < commons::renderer::instance_limit) return true;
             if (m_edit_status) m_edit_status->set_buffer(tr("Instance limit reached"));
             return false;
         };
@@ -1756,6 +1849,17 @@ private:
         add_float(content, "Area Radius", player->radius,
             [player]() { return player->radius; },
             [player](float value) { player->radius = std::clamp(value, 0.1f, 10000.f); });
+        content.add<bgui::text>("Stereo pan · L blue / R orange", .30f);
+        content.add<bgui::text>("Drag points · click graph to preview · -1 left / +1 right", .25f);
+        auto& curve = content.add<Bubble::stereo_pan_editor>(m_context, player);
+        auto& preview = content.add<bgui::text>("L 0.707 / R 0.707", .30f);
+        curve.on_preview = [&preview](Bubble::stereo_gains gains) {
+            const auto text = "L " + std::to_string(gains.left).substr(0,5) + " / R " + std::to_string(gains.right).substr(0,5);
+            if (preview.get_buffer() != text) preview.set_buffer(text);
+        };
+        content.add<bgui::text>("Distance attenuation: linear, controlled by Area Radius", .25f);
+        add_toggle(content, "Mirror pan edits", player, &commons::sound_player::mirror_pan);
+        content.add<bgui::button>(tr("Reset stereo pan"), .30f, [&curve]() { curve.reset(); });
         add_toggle(content, "Looping", player, &commons::sound_player::looping);
         add_toggle(content, "Play On Awake", player, &commons::sound_player::play_on_awake);
     }

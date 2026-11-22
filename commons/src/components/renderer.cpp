@@ -33,6 +33,7 @@ bool renderer::analyze(const rapidjson::Value& value) {
     renderer replacement(staged.release());
     if (!replacement.analyze_rig_pose(value)) return false;
     std::swap(m_modelo, replacement.m_modelo);
+    foliage = std::move(replacement.foliage);
     bounds_padding = replacement.bounds_padding;
     local_instances = replacement.local_instances;
     particle_layer = replacement.particle_layer;
@@ -119,7 +120,17 @@ bool renderer::analyze_instances(const rapidjson::Value& value) {
     if (!value.IsObject()) return false;
     for (const auto* key : {"local_instances", "particle_layer"})
         if (value.HasMember(key) && !value[key].IsBool()) return false;
+    std::shared_ptr<Bubble::foliage> staged_foliage;
+    if (value.HasMember("foliage")) {
+        Bubble::foliage_settings settings;
+        if (!settings.analyze(value["foliage"])) return false;
+        if (m_modelo) for (const auto* indices : {&settings.species,&settings.lod1,&settings.lod2}) for (auto index : *indices)
+            if (index >= m_modelo->meshes.size()) return false;
+        staged_foliage = std::make_shared<Bubble::foliage>();
+        if (!staged_foliage->configure(settings)) return false;
+    }
     const auto apply_settings = [&](float padding) {
+        foliage = staged_foliage;
         bounds_padding = padding;
         if (value.HasMember("local_instances")) local_instances = value["local_instances"].GetBool();
         if (value.HasMember("particle_layer")) particle_layer = value["particle_layer"].GetBool();
@@ -137,7 +148,7 @@ bool renderer::analyze_instances(const rapidjson::Value& value) {
     std::vector<std::vector<transform>> staged;
     std::size_t count = 0;
     for (const auto& mesh : source.GetArray()) {
-        if (!mesh.IsArray() || (count += mesh.Size()) > 100000) return false;
+        if (!mesh.IsArray() || (count += mesh.Size()) > renderer::instance_limit) return false;
         auto& instances = staged.emplace_back();
         instances.reserve(mesh.Size());
         for (const auto& record : mesh.GetArray()) {
@@ -164,13 +175,22 @@ bool renderer::serialize_instances(rapidjson::Value& value, rapidjson::Document:
     if (!value.IsObject()) return false;
     if (!m_modelo || !std::isfinite(bounds_padding) || bounds_padding<0 || bounds_padding>10000) return false;
     if (bounds_padding>0) value.AddMember("bounds_padding",bounds_padding,allocator);
+    if (foliage) {
+        if (!foliage->settings().valid()) return false;
+        const auto& config=foliage->settings();
+        for (const auto* indices : {&config.species,&config.lod1,&config.lod2})
+            for (auto index:*indices) if(index>=m_modelo->meshes.size()) return false;
+        rapidjson::Value settings;
+        foliage->settings().serialize(settings, allocator);
+        value.AddMember("foliage", settings, allocator);
+    }
     bool any = false;
     for (const auto& mesh : m_modelo->meshes) any |= !mesh.instances().empty();
     if (!any) return true;
     rapidjson::Value all(rapidjson::kArrayType);
     std::size_t count = 0;
     for (const auto& mesh : m_modelo->meshes) {
-        if ((count += mesh.instances().size()) > 100000) return false;
+        if ((count += mesh.instances().size()) > renderer::instance_limit) return false;
         rapidjson::Value entries(rapidjson::kArrayType);
         for (const auto& instance : mesh.instances()) {
             if (instance.parent_id || !instance.rig_joint_id.empty() || instance.m_usar_target) return false;

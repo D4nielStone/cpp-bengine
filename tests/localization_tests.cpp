@@ -215,7 +215,7 @@ TEST(Localization, ApiReferencePreservesSelectionAndResizesBothPanes) {
             if (auto* pane = dynamic_cast<api_reference_article*>(child.get())) article = pane;
             if (child->has_class("api-index")) index = dynamic_cast<bgui::linear*>(child.get());
             if (auto* button = dynamic_cast<bgui::button*>(child.get()); button && button->has_class("api-document"))
-                if (button->get_label().get_buffer() == "Painéis do editor") guide = button;
+                if (button->get_label().get_buffer() == "Centralizar um título na HUD") guide = button;
             if (auto* nested = child->as_layout()) self(self, *nested);
         }
     };
@@ -224,12 +224,12 @@ TEST(Localization, ApiReferencePreservesSelectionAndResizesBothPanes) {
     EXPECT_EQ(identity->get_buffer(), "lua-api/README.md");
     guide->on_released();
     bgui::on_update();
-    EXPECT_EQ(identity->get_buffer(), "EDITOR_PANELS.md");
-    search->m_enter_func("Modelagem");
-    EXPECT_EQ(identity->get_buffer(), "EDITOR_PANELS.md");
+    EXPECT_EQ(identity->get_buffer(), "tutoriais/hud.md");
+    search->m_enter_func("anchorX");
+    EXPECT_EQ(identity->get_buffer(), "tutoriais/hud.md");
     search->m_enter_func("no-matching-document-12345");
     search->m_enter_func("");
-    EXPECT_EQ(identity->get_buffer(), "EDITOR_PANELS.md");
+    EXPECT_EQ(identity->get_buffer(), "tutoriais/hud.md");
     for (const auto size : {bgui::vec2i{1366,702}, bgui::vec2i{800,600}}) {
         bgui::get_context().m_size = size;
         for (int frame=0; frame<3; ++frame) bgui::on_update();
@@ -249,4 +249,27 @@ TEST(Localization, ProfilerPreservesLegacyWorkspaceIdentity) {
         EXPECT_EQ(window.get_title().get_buffer(), "Editor Diagnostics");
     }
     EXPECT_EQ(window.get_title().get_buffer(), tr("Profiler"));
+}
+
+TEST_F(LocalizationTest, PublicCatalogContainsTutorialsAndInstallsTheirAssets) {
+    const auto docs=api_reference_documentation_root();
+    const auto catalog=markdown_catalog(docs,true);
+    const auto has=[&](const auto& path,const auto& category) {
+        return std::any_of(catalog.begin(),catalog.end(),[&](const auto& entry) {
+            return entry.path==path && entry.category==category;
+        });
+    };
+    EXPECT_TRUE(has("tutoriais/terreno.md",tr("Tutorials")));
+    EXPECT_TRUE(has("lua-api/visual-effects.md",tr("Tutorials")));
+    EXPECT_FALSE(std::any_of(catalog.begin(),catalog.end(),[](const auto& entry){
+        return entry.path=="BUILDING.md" || entry.path=="STABILIZATION.md";
+    }));
+    install_visual_effect_examples(root);
+    EXPECT_TRUE(std::filesystem::exists(root/"assets/models/grass_clump.obj"));
+    EXPECT_TRUE(std::filesystem::exists(root/"scripts/examples/terrain_columns.lua"));
+    auto blur=root/"assets/shaders/gaussian_blur.frag";
+    ASSERT_TRUE(std::filesystem::exists(blur));
+    std::ofstream(blur)<<"custom";
+    install_visual_effect_examples(root);
+    EXPECT_EQ(project_files::read(blur),"custom");
 }

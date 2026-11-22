@@ -152,3 +152,5 @@ não há implementação de fragmentos GLSL personalizados no backend Vulkan.
 O alinhamento 0/1/2 (Start/Center/End) também se aplica à superfície de texto,
 incluindo títulos de abertura. Fontes `.ttf` do projeto podem ser atribuídas
 pela propriedade `font`. Opacidade e visibilidade permitem transições por Lua.
+
+Em posicionamento livre, `anchorX` e `anchorY` aceitam 0 (início), 1 (centro) e 2 (fim). A posição é um deslocamento a partir dessa âncora. A projeção SetScreenPosition volta à origem superior esquerda. Cenas antigas usam 0 nos dois eixos. [Tutorial ilustrado](tutoriais/hud.md).

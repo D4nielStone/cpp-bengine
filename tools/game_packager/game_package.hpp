@@ -234,7 +234,8 @@ public:
 };
 
 inline void prepare(const fs::path& repository, const fs::path& project_file,
-                    const fs::path& staging, const fs::path& output) {
+                    const fs::path& staging, const fs::path& output,
+                    const fs::path& bundled_assets = {}) {
     const auto project = fs::canonical(project_file);
     const auto root = project.parent_path();
     const auto destination = fs::weakly_canonical(output);
@@ -261,7 +262,7 @@ inline void prepare(const fs::path& repository, const fs::path& project_file,
     const std::string format = main["format"].GetString();
     if (format != "bubble-engine-project" && format != "bubble-engine-scene")
         throw std::runtime_error("Unsupported game project format.");
-    preparation paths(root, repository / "commons/assets");
+    preparation paths(root, bundled_assets.empty() ? repository / "commons/assets" : bundled_assets);
     if (main.HasMember("scene")) {
         if (!main["scene"].IsString()) throw std::runtime_error("Invalid main scene path.");
         const auto scene = paths.asset(main["scene"].GetString());
@@ -298,8 +299,9 @@ inline void prepare(const fs::path& repository, const fs::path& project_file,
             fs::copy_file(it->path(), target, fs::copy_options::overwrite_existing);
         }
     }
-    fs::copy(repository / "external/cpp-bgui/assets", staging / "assets", fs::copy_options::recursive);
-    fs::copy(repository / "commons/assets", staging / "assets",
+    if (bundled_assets.empty())
+        fs::copy(repository / "external/cpp-bgui/assets", staging / "assets", fs::copy_options::recursive);
+    fs::copy(bundled_assets.empty() ? repository / "commons/assets" : bundled_assets, staging / "assets",
              fs::copy_options::recursive | fs::copy_options::overwrite_existing);
     std::string name = root.filename().string();
     for (char& c : name)

@@ -44,7 +44,7 @@ GPU timestamp query pairs measure renderer intervals and shadows, combined geome
 and lighting, SSAO/HBAO and post-processing. Queries are polled for availability;
 results are read only when ready, without `glFinish` or result-wait loops. Each
 renderer/pass owns eight query pairs, tied to the creating GLFW context. A full
-queue skips measurement. Results are attached to the originating retained frame.
+queue skips measurement; displayed pass sums may therefore be partial. Results are attached to the originating retained frame.
 Unsupported, not-yet-ready, absent and skipped GPU samples are unavailable, not zero.
 Only passes that run are listed. Intervals include GPU gaps between submitted
 commands; nested passes must not be added to the enclosing Render interval.
@@ -66,7 +66,7 @@ Configure `-DBENGINE_PROFILING=OFF` to remove CPU scope macros, GPU query operat
 frame collection and mesh counter updates. ON is the default. Runtime pause uses
 an atomic enable flag. The shared `Bubble::profiler` singleton is the sole collector;
 a mutex protects cross-thread recording and snapshots. Names are copied (up to 256
-bytes, categories 64); no component references are retained.
+bytes, categories 64, preserving UTF-8 character boundaries); no component references are retained.
 
 At most 4096 CPU events are retained per frame. Overflow is counted and exported.
 Scopes spanning a frame boundary remain attached to their starting frame if it is

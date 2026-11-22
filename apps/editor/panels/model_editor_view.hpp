@@ -17,6 +17,7 @@
 #include "loaders/material_asset.hpp"
 #include "render_viewport.hpp"
 #include <chrono>
+#include <glm/gtx/euler_angles.hpp>
 #include <elem/tree.hpp>
 #include <elem/combo_box.hpp>
 #include <elem/modal.hpp>
@@ -163,10 +164,17 @@ public:
             mark_preview_dirty();
         });
         make_icon_button(frame, "frame");
-        auto& animation_button = actions.add<bgui::button>(tr("Animação"), .30f, [this] {
+        auto& animation_tools = tools.add<bgui::tree>("Animação e rig", .30f, true);
+        animation_tools.children().add<bgui::button>("Animação de propriedades", .30f, [this] {
             if (m_on_animation) m_on_animation();
         });
-        make_icon_button(animation_button, "play");
+        animation_tools.children().add<bgui::button>("Clipes do modelo", .30f, [this] {
+            show_auxiliary_panel(m_animation_window, m_animation_controls,
+                "Animações do modelo", bgui::dock_area::bottom);
+        });
+        animation_tools.children().add<bgui::button>("Rig e pesos", .30f, [this] {
+            show_auxiliary_panel(m_rig_window, m_rig_controls, "Rig e Weight Paint", bgui::dock_area::right);
+        });
         tools.add<bgui::button>(tr("Importar modelo e animações"), .30f, [this] {
             if (!m_context->is_playing && m_on_import) m_on_import();
         });
@@ -177,18 +185,8 @@ public:
         help.set_wrap(true);
         help.receives_input(false);
         m_auxiliary_dock = &parent;
-        auto& rig_window = parent.add_window(tr("Rig e Weight Paint"), bgui::dock_area::right, .30f);
-        m_rig_window = &rig_window;
-        rig_window.add_class("editor-panel");
-        m_rig_controls = &bgui::panel_content(rig_window).add<bgui::linear>(bgui::orientation::vertical);
-        m_rig_controls->style.layout.require_mode(bgui::mode::match_parent, bgui::mode::match_parent);
-        m_rig_controls->set_scrollable(true);
-        auto& animation_window = parent.add_window(tr("Animações do modelo"), bgui::dock_area::bottom, .30f);
-        m_animation_window = &animation_window;
-        animation_window.add_class("editor-panel");
-        m_animation_controls = &bgui::panel_content(animation_window).add<bgui::linear>(bgui::orientation::vertical);
-        m_animation_controls->style.layout.require_mode(bgui::mode::match_parent, bgui::mode::match_parent);
-        m_animation_controls->set_scrollable(true);
+        build_auxiliary_panel(m_rig_window, m_rig_controls, "Rig e Weight Paint", bgui::dock_area::right);
+        build_auxiliary_panel(m_animation_window, m_animation_controls, "Animações do modelo", bgui::dock_area::bottom);
         m_mesh_controls = &tools.add<bgui::linear>(bgui::orientation::vertical);
         m_mesh_controls->style.layout.require_mode(bgui::mode::match_parent,bgui::mode::wrap_content);
         m_status = &root.add<bgui::text>(tr("Selecione um objeto com modelo 3D."), .30f);
@@ -205,6 +203,7 @@ public:
         m_navigation->setup(m_preview_registry);
         bgui::panel_content(*m_window).add<direction_gizmo, bgui::layer::overlay>(m_preview_camera, *m_image);
         refresh_mode_buttons();
+        rebuild_mesh_controls();
         refresh_preview();
     }
 
@@ -739,6 +738,24 @@ private:
     void track_property_input(bgui::inputbox& input, std::function<std::string()> read) override {
         m_material_inputs.emplace_back(&input,std::move(read));
     }
+    void build_auxiliary_panel(bgui::window*& window, bgui::linear*& controls,
+        const char* title, bgui::dock_area area) {
+        window = &m_auxiliary_dock->add_window(tr(title), area, .30f);
+        window->add_class("editor-panel");
+        controls = &bgui::panel_content(*window).add<bgui::linear>(bgui::orientation::vertical);
+        controls->style.layout.require_mode(bgui::mode::match_parent, bgui::mode::match_parent);
+        controls->set_scrollable(true);
+    }
+
+    void show_auxiliary_panel(bgui::window*& window, bgui::linear*& controls,
+        const char* title, bgui::dock_area area) {
+        if (!auxiliary_attached(window)) {
+            build_auxiliary_panel(window, controls, title, area);
+            rebuild_mesh_controls();
+        }
+        m_auxiliary_dock->focus_window(window);
+    }
+
     void rebuild_mesh_controls() {
         std::vector<bool> expansion;
         for (auto& [layer,elements] : m_mesh_controls->get_elements()) for (auto& element : elements)
@@ -773,6 +790,10 @@ private:
                     m_rig_preview->set_animation(index); m_rig_time = 0; sample_rig();
                 });
         }
+        if (auxiliary_attached(m_animation_window) && (!m_rig_preview || m_rig_preview->animation_clips().empty()))
+            m_animation_controls->add<bgui::text>(m_model_entity
+                ? "O modelo selecionado não tem clipes importados."
+                : "Selecione na Hierarquia um modelo com clipes de animação.", .30f);
         if (auto renderer = m_source_renderer.lock()) {
             for (std::size_t i = 0; i < m_model.meshes.size(); ++i) {
                 auto& group = m_mesh_controls->add<bgui::tree>("Malha " + std::to_string(i+1), .30f, i<expansion.size() && expansion[i]);
@@ -1206,7 +1227,13 @@ private:
             m_orbit_pivot->set_position(m_mode != model_selection_mode::object &&
                 !m_gizmo_vertices.empty() ? pivot : m_model_center);
             m_gizmo_transform.set_position(pivot);
-            m_gizmo_transform.set_rotation({});
+            glm::vec3 frame_scale, frame_position, frame_skew;
+            glm::vec4 frame_perspective;
+            glm::quat frame_rotation(1.f, 0.f, 0.f, 0.f);
+            glm::decompose(m_model_world, frame_scale, frame_rotation, frame_position, frame_skew, frame_perspective);
+            float frame_x, frame_y, frame_z;
+            glm::extractEulerAngleXYZ(glm::mat4_cast(glm::normalize(frame_rotation)), frame_x, frame_y, frame_z);
+            m_gizmo_transform.set_rotation({glm::degrees(frame_x), glm::degrees(frame_y), glm::degrees(frame_z)});
             m_gizmo_transform.set_scale({1.f, 1.f, 1.f});
             m_gizmo_selection_dirty = false;
         }

@@ -62,6 +62,12 @@ void mesh::set_vertices(const std::vector<vertex>& v) {
     }
 }
 
+void mesh::setInstance(std::size_t index, const transform& pose) {
+    auto& target = m_instances.at(index);
+    target = pose;
+    target.m_usar_target = pose.m_usar_target;
+}
+
 void mesh::setInstances(const std::vector<transform>& i) {
     std::vector<transform> copied(i.size());
     for (std::size_t index=0;index<i.size();++index) {
@@ -131,12 +137,12 @@ void mesh::draw(shader& shader) {
     draw(shader, nullptr);
 }
 
-void mesh::draw(shader& shader, const glm::mat4* instance_parent) {
+void mesh::draw(shader& shader, const glm::mat4* instance_parent, const std::array<glm::vec4,6>* planes, float padding) {
     material_binding binding(*m_material, shader);
-    draw_instances(shader, instance_parent);
+    draw_instances(shader, instance_parent, planes, padding);
 }
 
-void mesh::draw_instances(shader& shader, const glm::mat4* instance_parent) const {
+void mesh::draw_instances(shader& shader, const glm::mat4* instance_parent, const std::array<glm::vec4,6>* planes, float padding) const {
     shader.setBool("instance", !m_instances.empty());
     if (m_instances.empty()) {
         draw_geometry();
@@ -155,17 +161,35 @@ void mesh::draw_instances(shader& shader, const glm::mat4* instance_parent) cons
             glGetActiveUniformsiv(shader.ID, 1, &index, GL_UNIFORM_SIZE, &size);
         batch_size = std::clamp<std::size_t>(size, 1, maximum_batch);
     }
-    for (std::size_t begin = 0; begin < m_instances.size(); begin += batch_size) {
-        const auto count = std::min(batch_size, m_instances.size() - begin);
-        if (location >= 0) {
-            for (std::size_t i = 0; i < count; ++i) {
-                matrices[i] = m_instances[begin + i].get_world_model_matrix();
-                if (instance_parent) matrices[i] = *instance_parent * matrices[i];
-            }
-            glUniformMatrix4fv(location, count, GL_FALSE, glm::value_ptr(matrices.front()));
-        }
-        draw_geometry(count);
+    glm::vec3 low{std::numeric_limits<float>::max()},high{-std::numeric_limits<float>::max()};
+    if (planes) for(const auto& vertex:m_vertices) {
+        const glm::vec3 p{vertex.position.x,vertex.position.y,vertex.position.z};
+        low=glm::min(low,p); high=glm::max(high,p);
     }
+    const glm::vec3 midpoint=(high+low)*.5f;
+    const glm::vec3 half=planes && !m_vertices.empty() ? (high-low)*.5f : glm::vec3{};
+    size_t count=0;
+    auto flush=[&] {
+        if(location>=0) glUniformMatrix4fv(location,count,GL_FALSE,glm::value_ptr(matrices.front()));
+        draw_geometry(count);
+        count=0;
+    };
+    for (const auto& instance:m_instances) {
+        auto pose=instance.get_world_model_matrix();
+        if(instance_parent) pose=*instance_parent*pose;
+        if(planes && location>=0) {
+            const glm::vec3 center=glm::vec3(pose*glm::vec4(midpoint,1));
+            const glm::vec3 extent=glm::abs(glm::vec3(pose[0]))*half.x+
+                glm::abs(glm::vec3(pose[1]))*half.y+glm::abs(glm::vec3(pose[2]))*half.z;
+            if(std::any_of(planes->begin(),planes->end(),[&](glm::vec4 plane) {
+                const glm::vec3 n{plane};
+                return glm::dot(n,center)+plane.w+glm::dot(glm::abs(n),extent)+padding<0;
+            })) continue;
+        }
+        matrices[count++]=pose;
+        if(count==batch_size) flush();
+    }
+    if(count) flush();
 }
 
 void mesh::draw_geometry(std::size_t instance_count) const {
@@ -175,10 +199,12 @@ void mesh::draw_geometry(std::size_t instance_count) const {
         glDepthFunc(GL_ALWAYS);
     }
 
+#if BENGINE_PROFILING
     const auto submitted_instances = m_instances.empty() ? 1 :
         (instance_count ? instance_count : std::min<std::size_t>(128, m_instances.size()));
-    Bubble::profiler::instance().draw(m_indices.size() * submitted_instances,
-        (m_indices.size() / 3) * submitted_instances);
+    Bubble::profiler::instance().draw_instanced(m_indices.size() * submitted_instances,
+        (m_indices.size() / 3) * submitted_instances, submitted_instances);
+#endif
     glBindVertexArray(m_VAO);
     if (m_instances.empty()) {
         glDrawElements(GL_TRIANGLES, m_indices.size(), GL_UNSIGNED_INT, nullptr);

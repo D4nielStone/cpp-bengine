@@ -40,8 +40,8 @@ public:
         auto& actions = body.add<bgui::linear>(bgui::orientation::horizontal);
         configure_row(actions);
         actions.add<bgui::button>(tr("Criar cena"), .30f, [this] { m_create({}, m_name->get_buffer()); }).add_class("primary");
-        actions.add<bgui::button>(tr("Atualizar lista"), .30f, [this] { m_refresh = true; });
-        actions.add<bgui::button>("Mostrar conexões", .30f, [this] { if(m_visual) m_visual(); });
+        actions.add<bgui::button>("Conexões", .30f, [this] { if(m_visual) m_visual(); });
+        body.add<bgui::button>(tr("Atualizar lista"), .27f, [this] { m_refresh = true; });
         m_status = &body.add<bgui::text>("", .30f);
         m_list = &body.add<bgui::linear>(bgui::orientation::vertical);
         m_list->style.layout.require_mode(bgui::mode::match_parent, bgui::mode::stretch);
@@ -52,6 +52,7 @@ public:
 
     void show() {
         if (!attached()) build(*m_dock);
+        m_dock->focus_window(m_window);
     }
 
     void set_project(const std::string& project, const std::filesystem::path& active, bool manifest) {
@@ -65,7 +66,7 @@ public:
         }
         m_active = active;
         m_manifest = manifest;
-        m_active_label->set_buffer("Cena ativa: " + display_name(active));
+        m_active_label->set_buffer("Cena ativa · " + display_name(active));
         m_refresh = true;
     }
 
@@ -87,26 +88,27 @@ public:
             if (scenes.empty())
                 m_list->add<bgui::text>(tr("Nenhuma cena encontrada na pasta do projeto."), .30f);
             for (const auto& path : scenes) {
-                auto& row = m_list->add<bgui::linear>(bgui::orientation::horizontal);
-                configure_row(row);
+                auto& row = m_list->add<bgui::linear>(bgui::orientation::vertical);
+                row.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
                 row.add_class("scene-file-row");
                 row.style.layout.padding = bgui::vec4i{10, 8, 10, 8};
                 row.style.layout.margin = bgui::vec4i{0, 3, 0, 3};
                 auto& name = row.add<bgui::text>(display_name(path), .30f);
                 name.style.layout.align = bgui::vec<2, bgui::alignment>{bgui::alignment::start, bgui::alignment::center};
-                name.style.layout.require_mode(
-                    bgui::mode::stretch, bgui::mode::wrap_content);
+                name.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
+                name.set_wrap(true);
+                auto& actions = row.add<bgui::linear>(bgui::orientation::horizontal);
+                configure_row(actions);
                 if (path == m_active) {
-                    row.add<bgui::text>(tr("Cena ativa"), .30f).add_class("scene-active-badge");
+                    actions.add<bgui::text>(tr("Cena ativa"), .27f).add_class("scene-active-badge");
                     row.style.visual.background.normal = bgui::color{.18f, .18f, .18f, 1.f};
                 }
                 if (path != m_active)
-                    row.add<bgui::button>(m_manifest ? "Abrir e tornar inicial" : "Abrir", .30f,
-                        [this, path] { m_open(path); });
-                row.add<bgui::button>(tr("Duplicar"), .30f,
+                    row.add<bgui::button>(m_manifest ? "Abrir e tornar inicial" : tr("Abrir"), .27f, [this, path] { m_open(path); });
+                actions.add<bgui::button>(tr("Duplicar"), .27f,
                     [this, path] { m_create(path, m_name->get_buffer()); });
                 if (path != m_active)
-                    row.add<bgui::button>(tr("Excluir..."), .30f, [this, path] { confirm_delete(path); });
+                    actions.add<bgui::button>(tr("Excluir..."), .27f, [this, path] { confirm_delete(path); });
             }
         } catch (const std::filesystem::filesystem_error& error) {
             status(error.what());

@@ -33,3 +33,12 @@ Under each renderer mesh, **Instâncias** shows the count and lets you select a 
 Saved GLSL changes are checked at most twice per second per program. Compilation/link errors go to the existing diagnostics output and retain the previous valid program; an initially invalid material falls back to its regular shader, and an initially invalid post-processing pass is skipped. Material shader paths are persisted in `.bmat`; camera paths are persisted in scene components.
 
 Ordinary panel labels, inputs and buttons use scale 0.30. Larger titles and icon sizes retain their roles. Global UI scaling remains available.
+
+
+## Orientação visual
+
+![Organização do grafo de cenas e da seleção](screenshots/scenes.jpg)
+
+Abra a área de cenas para escolher o ponto de entrada e as transições. No painel de modelagem, selecione a malha para editar seus vértices, arestas ou faces.
+
+![Ferramentas do modo de modelagem](screenshots/modeling.jpg)

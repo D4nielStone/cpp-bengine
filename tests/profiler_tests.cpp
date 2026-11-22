@@ -2,6 +2,7 @@
 #include "profiling/profiler.hpp"
 #include <rapidjson/document.h>
 #include <fstream>
+#include <algorithm>
 #include <thread>
 #include <limits>
 
@@ -85,3 +86,67 @@ TEST(Profiler, JsonUsesNullForUnavailableGpuAndPreservesExistingFiles) {
     std::ifstream unchanged(path); std::string contents((std::istreambuf_iterator<char>(unchanged)), {});
     EXPECT_EQ(contents, json); std::filesystem::remove(path);
 }
+
+#if BENGINE_PROFILING
+TEST(Profiler, LongUtf8NamesExportValidJson) {
+    auto& p=Bubble::profiler::instance(); p.enabled=true; p.next_frame(.01);
+    const auto name=std::string(255,'x')+"\xc3\xa9";
+    const auto category=std::string(63,'x')+"\xc3\xa9";
+    { Bubble::profile_scope scope(name.c_str(),category.c_str()); }
+    p.next_frame(.01);
+    const auto frames=p.snapshot();
+    ASSERT_EQ(frames.back().events.size(),1u);
+    EXPECT_EQ(frames.back().events.front().name,std::string(255,'x'));
+    EXPECT_EQ(frames.back().events.front().category,std::string(63,'x'));
+    const auto path=std::filesystem::temp_directory_path()/("bubble-utf8-test-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())+".json");
+    std::string error;
+    ASSERT_TRUE(Bubble::profiler::export_frames(frames,path,true,error)) << error;
+    std::ifstream in(path); std::string bytes((std::istreambuf_iterator<char>(in)),{});
+    rapidjson::Document doc; doc.Parse<rapidjson::kParseValidateEncodingFlag>(bytes.c_str());
+    EXPECT_FALSE(doc.HasParseError());
+    std::filesystem::remove(path);
+}
+#endif
+#if BENGINE_PROFILING
+TEST(Profiler, ViewContextsAreNestedThreadLocalAndCountSubmissions) {
+    auto& p=Bubble::profiler::instance(); p.enabled=true; p.next_frame(.01);
+    {
+        Bubble::profile_context_scope view("Scene","Directional shadow",7,1280,720);
+        { BUBBLE_PROFILE("Shadows","Render"); p.draw_instanced(30,10,5); BUBBLE_COUNTER("shadow_casters",1); }
+        std::thread worker([] { BUBBLE_PROFILE("Worker","Task"); }); worker.join();
+        { Bubble::profile_context_scope game("Game","Render"); BUBBLE_PROFILE("Render","Render"); }
+        EXPECT_STREQ(Bubble::current_profile_context().view,"Scene");
+    }
+    EXPECT_STREQ(Bubble::current_profile_context().view,"");
+    p.next_frame(.02);
+    const auto frames=p.snapshot(); const auto& f=frames.back();
+    ASSERT_EQ(f.events.size(),3u); EXPECT_EQ(f.events[0].view,"Scene");
+    EXPECT_EQ(f.events[1].view,""); EXPECT_EQ(f.events[2].view,"Game");
+    EXPECT_EQ(f.draw_calls,1); EXPECT_EQ(f.triangles,10);
+    auto c=std::find_if(f.counters.begin(),f.counters.end(),[](const auto& c){return c.name=="instances_submitted";});
+    ASSERT_NE(c,f.counters.end()); EXPECT_EQ(c->value,5); EXPECT_EQ(c->view,"Scene"); EXPECT_EQ(c->phase,"Directional shadow");
+}
+TEST(Profiler, SummaryAvoidsEventCopiesAndInspectionPreservesFullCapture) {
+    auto& p=Bubble::profiler::instance(); p.enabled=true; p.next_frame(.01);
+    { BUBBLE_PROFILE("retained","test"); } p.next_frame(.01);
+    const auto summary=p.summaries(); ASSERT_FALSE(summary.empty());
+    EXPECT_TRUE(summary.back().events.empty());
+    const auto selected=p.inspect(summary.back().id); ASSERT_TRUE(selected);
+    ASSERT_EQ(selected->events.size(),1); EXPECT_EQ(selected->events[0].name,"retained");
+    EXPECT_FALSE(p.inspect(std::numeric_limits<std::uint64_t>::max()));
+    EXPECT_EQ(p.snapshot().back().events.size(),1);
+}
+TEST(Profiler, QueryCoverageSeparatesViewsAndKeepsPendingIncomplete) {
+    auto& p=Bubble::profiler::instance(); p.enabled=true; p.next_frame(.01);
+    const auto id=p.frame_id.load();
+    p.query(id,"Scene","Shadows","Spot shadow 0",2,0,0,0,7,1280,720);
+    p.query(id,"Game","Shadows","Spot shadow 0",1,0,1);
+    p.next_frame(.01);
+    p.query(id,"Scene","Shadows","Spot shadow 0",0,1,0,2,7,1280,720);
+    auto f=p.inspect(id); ASSERT_TRUE(f); ASSERT_EQ(f->queries.size(),2);
+    EXPECT_FALSE(f->queries[0].complete()); EXPECT_EQ(f->queries[0].completed,1);
+    p.query(id,"Scene","Shadows","Spot shadow 0",0,1,0,3,7,1280,720);
+    f=p.inspect(id); EXPECT_TRUE(f->queries[0].complete()); EXPECT_DOUBLE_EQ(f->queries[0].ms,5);
+    EXPECT_EQ(f->queries[0].width,1280); EXPECT_FALSE(f->queries[1].complete());
+}
+#endif

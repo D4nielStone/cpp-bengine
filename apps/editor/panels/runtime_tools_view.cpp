@@ -42,6 +42,9 @@ public:
 };
 }
 runtime_tools_view::runtime_tools_view(commons::window&, std::shared_ptr<editor_context> context,
+    std::shared_ptr<commons::render_system> renderer)
+    : runtime_tools_view(std::move(context), std::move(renderer)) {}
+runtime_tools_view::runtime_tools_view(std::shared_ptr<editor_context> context,
     std::shared_ptr<commons::render_system> renderer) : m_context(std::move(context)) {
     if (!m_context || !m_context->registry || !renderer) throw std::invalid_argument("Profiler requires editor context and renderer");
 }
@@ -52,10 +55,11 @@ void runtime_tools_view::build(bgui::dock& dock) {
     content.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::match_parent);
     content.refresh = [this] { update(); };
     content.add<bgui::button>("Pause / resume capture", .30f, [this] {
+        if (!m_paused) { m_capture = Bubble::profiler::instance().snapshot(); if (!m_capture.empty()) m_selected = m_capture.size()-1; }
         m_paused = !m_paused; Bubble::profiler::instance().enabled = !m_paused && BENGINE_PROFILING;
     });
-    content.add<bgui::button>("Previous frame", .30f, [this] { if(m_selected) { m_paused = true; Bubble::profiler::instance().enabled = false; --m_selected; } });
-    content.add<bgui::button>("Next frame", .30f, [this] { if(m_selected+1 < m_capture.size()) { m_paused = true; Bubble::profiler::instance().enabled = false; ++m_selected; } });
+    content.add<bgui::button>("Previous frame", .30f, [this] { if(m_selected) { if (!m_paused) m_capture=Bubble::profiler::instance().snapshot(); m_paused = true; Bubble::profiler::instance().enabled = false; --m_selected; } });
+    content.add<bgui::button>("Next frame", .30f, [this] { if(m_selected+1 < m_capture.size()) { if (!m_paused) m_capture=Bubble::profiler::instance().snapshot(); m_paused = true; Bubble::profiler::instance().enabled = false; ++m_selected; } });
     content.add<bgui::inputbox>("", "Filter name/category/thread", .30f,
         [this](const std::string& value) { m_filter = value.substr(0, 256); }, bgui::input_mode::inputbox);
     content.add<bgui::button>("Set comparison baseline", .30f, [this] { m_baseline = m_capture; });
@@ -64,7 +68,9 @@ void runtime_tools_view::build(bgui::dock& dock) {
         const auto stamp = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
         const auto path = m_context->project_root / ("profiler-" + std::to_string(stamp) + (chrome ? ".trace.json" : ".json"));
         std::string error;
-        m_status = Bubble::profiler::export_frames(m_capture, path, chrome, error) ? path.string() : error;
+        const auto saved = m_paused ? Bubble::profiler::export_frames(m_capture, path, chrome, error)
+            : Bubble::profiler::instance().export_capture(path, chrome, error);
+        m_status = saved ? path.string() : error;
     });
     auto& graph = content.add<profiler_graph>();
     graph.frames = &m_capture;
@@ -79,19 +85,50 @@ void runtime_tools_view::update() {
     if (now-m_refresh < std::chrono::milliseconds(200)) return;
     m_refresh = now;
     BUBBLE_PROFILE("Profiler panel", "Editor");
-    if (!m_paused) { m_capture = Bubble::profiler::instance().snapshot(); if(!m_capture.empty()) m_selected = m_capture.size()-1; }
+    bool summary_attached = false, details_attached = false;
+    const auto visit = [&](auto&& self, bgui::layout& layout) -> void {
+        for (const auto& [layer, children] : layout.get_elements()) {
+            (void)layer;
+            for (const auto& child : children) {
+                summary_attached |= child.get() == m_summary;
+                details_attached |= child.get() == m_details;
+                if (summary_attached && details_attached) return;
+                if (auto* nested = child->as_layout()) self(self, *nested);
+            }
+        }
+    };
+    visit(visit, bgui::get_layout());
+    if (!summary_attached || !details_attached) {
+        m_summary = m_details = nullptr;
+        return;
+    }
+    {
+        BUBBLE_PROFILE("Profiler snapshot", "Editor");
+        if (!m_paused) { m_capture = Bubble::profiler::instance().summaries(); if(!m_capture.empty()) m_selected = m_capture.size()-1; }
+    }
+    if (m_paused) {
+        // Complete already-submitted queries without changing the inspected CPU capture.
+        const auto completed = Bubble::profiler::instance().summaries();
+        for (auto& frozen : m_capture) {
+            const auto found = std::find_if(completed.begin(), completed.end(), [&](const auto& f) { return f.id == frozen.id; });
+            if (found != completed.end()) { frozen.gpu_ms = found->gpu_ms; frozen.gpu_passes = found->gpu_passes; frozen.queries=found->queries; }
+        }
+    }
     if (m_capture.empty()) { m_summary->set_buffer(BENGINE_PROFILING ? "Waiting for frames" : "Profiling disabled at build time"); return; }
     m_selected = std::min(m_selected, m_capture.size()-1);
-    const auto stats = Bubble::summarize_frames(m_capture);
-    const auto& frame = m_capture[m_selected];
+    const auto stats = [&] { BUBBLE_PROFILE("Profiler statistics", "Editor"); return Bubble::summarize_frames(m_capture); }();
+    const auto selected = m_paused ? std::optional<Bubble::profile_frame>{} : Bubble::profiler::instance().inspect(m_capture[m_selected].id);
+    const auto& frame = selected ? *selected : m_capture[m_selected];
+    BUBBLE_PROFILE("Profiler formatting", "Editor");
     std::ostringstream out; out << std::fixed << std::setprecision(2);
-    out << (m_context->is_playing ? "Play" : "Editor") << (m_paused ? " | Frozen" : " | Live")
+    out << "Current mode: " << (m_context->is_playing ? "Play" : "Editor") << (m_paused ? " | Frozen" : " | Live")
         << " | Frame " << frame.id << "\nFrametime " << frame.ms << " ms | FPS " << (frame.ms > 0 ? 1000/frame.ms : 0)
         << "\nMean / median / P95 / P99 (ms): " << stats.mean << " / " << stats.median << " / " << stats.p95 << " / " << stats.p99
         << "\nFPS avg / min / max: " << (stats.mean > 0 ? 1000/stats.mean : 0) << " / " << (stats.maximum > 0 ? 1000/stats.maximum : 0) << " / " << (stats.minimum > 0 ? 1000/stats.minimum : 0)
         << "\nGPU render intervals: ";
     if(frame.gpu_ms < 0) out << "unavailable / pending"; else out << frame.gpu_ms << " ms";
     for (const auto& [pass, ms] : frame.gpu_passes) if (pass != "Render") out << "\nGPU " << pass << ": " << ms << " ms";
+    for (const auto& q : frame.queries) if (!q.complete()) out << "\nGPU incomplete: " << q.view << "/" << q.detail << " " << q.completed << "/" << q.expected << " | skipped " << q.skipped;
     out << "\nMesh draws: " << frame.draw_calls << " | Submitted triangles: " << frame.triangles << " | Index references: " << frame.vertices;
     std::size_t components = 0; for(const auto& [id, list] : m_context->registry->entities) { (void)id; components += list.size(); }
     out << "\nECS entities (live): " << m_context->registry->entities.size() << " | Components: " << components;
@@ -120,7 +157,7 @@ void runtime_tools_view::update() {
     std::size_t shown = 0;
     for(const auto& e : events) {
         const auto thread = std::to_string(e.thread);
-        if(!m_filter.empty() && e.name.find(m_filter)==std::string::npos && e.category.find(m_filter)==std::string::npos && thread.find(m_filter)==std::string::npos) continue;
+        if(!m_filter.empty() && e.name.find(m_filter)==std::string::npos && e.category.find(m_filter)==std::string::npos && e.view.find(m_filter)==std::string::npos && e.phase.find(m_filter)==std::string::npos && thread.find(m_filter)==std::string::npos) continue;
         if(++shown > 100) { details << "More events available in export\n"; break; }
         std::size_t depth = 0;
         auto parent = e.parent;
@@ -129,13 +166,13 @@ void runtime_tools_view::update() {
             if (found == events.end()) break;
             ++depth; parent = found->parent;
         }
-        details << thread << " | " << std::string(depth*2, ' ') << e.name << " | +" << (e.start_us-events.front().start_us)/1000 << " | " << e.total_us/1000 << " / " << e.self_us/1000 << "\n";
+        details << thread << " | " << std::string(depth*2, ' ') << e.view << "/" << e.phase << " " << e.name << " | +" << (e.start_us-events.front().start_us)/1000 << " | " << e.total_us/1000 << " / " << e.self_us/1000 << "\n";
     }
     struct cost { std::size_t calls{}; double self{}; };
     std::map<std::string, cost> totals;
     for (const auto& e : events) {
         const auto thread = std::to_string(e.thread);
-        if (!m_filter.empty() && e.name.find(m_filter) == std::string::npos && e.category.find(m_filter) == std::string::npos && thread.find(m_filter) == std::string::npos) continue;
+        if (!m_filter.empty() && e.name.find(m_filter) == std::string::npos && e.category.find(m_filter) == std::string::npos && e.view.find(m_filter) == std::string::npos && e.phase.find(m_filter) == std::string::npos && thread.find(m_filter) == std::string::npos) continue;
         auto& cost = totals[e.name]; ++cost.calls; cost.self += e.self_us;
     }
     std::vector<std::pair<std::string, cost>> ranked(totals.begin(), totals.end());

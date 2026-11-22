@@ -22,7 +22,6 @@
 
 #include <elem/checkbox.hpp>
 #include <elem/combo_box.hpp>
-#include "api_reference.hpp"
 
 #include <components/camera.hpp>
 #include <components/directional_light.hpp>
@@ -51,6 +50,30 @@
 
 namespace editor::ui {
 namespace {
+
+template<class Dock>
+bgui::window* shortcut_window(Dock& dock) {
+    if constexpr (requires { dock.focused_window(); }) return dock.focused_window();
+    for (auto* item = bgui::get_keyboard_focus(); item; item = item->get_parent())
+        if (auto* window = dynamic_cast<bgui::window*>(item); window && window->get_parent() == &dock)
+            return window;
+    return nullptr;
+}
+
+void cycle_workspace_windows(bgui::dock& dock, bool reverse) {
+    std::vector<bgui::window*> windows;
+    for (auto& [layer, children] : dock.get_elements())
+        for (auto& child : children)
+            if (auto* window = dynamic_cast<bgui::window*>(child.get()))
+                windows.push_back(window);
+    if (windows.empty()) return;
+    if (reverse) std::reverse(windows.begin(), windows.end());
+    const auto current = std::find(windows.begin(), windows.end(), shortcut_window(dock));
+    const auto next = current == windows.end() || std::next(current) == windows.end()
+        ? windows.begin() : std::next(current);
+    dock.focus_window(*next);
+    bgui::focus_keyboard(**next);
+}
 
 std::filesystem::path recent_projects_path() {
     return editor::distribution::user_path("editor-recent-projects.cfg");
@@ -384,7 +407,6 @@ editor_ui::editor_ui(
             );
         }
     );
-    menu_bar.add<bgui::button>(tr("API Reference"), .30f, []() { open_api_reference(); });
     add_flexible_spacer(menu_bar);
 
     auto& play_container = menu_bar.add<bgui::linear>();
@@ -862,7 +884,7 @@ void editor_ui::start_platform_build(const build_target target) {
         m_build_status->set_buffer(
             std::string("Preparing ") +
             (target == build_target::windows ? "Windows" : "Linux") +
-            " x64 toolchain..."
+            " x64 export..."
         );
     if (m_build_progress)
         m_build_progress->set_value(0.f);
@@ -922,7 +944,8 @@ void editor_ui::update_build_process() {
     const float final_progress = m_build_process->progress(final_status);
     if (succeeded && m_build_progress)
         m_build_progress->set_value(final_progress);
-    const auto failure = exit_code == 6 && final_progress == 0.f && !final_status.empty()
+    const auto failure = (exit_code == 6 || !editor::distribution::root().empty()) &&
+        final_progress == 0.f && !final_status.empty() && final_status != "Starting platform build..."
         ? final_status
         : "Build failed (exit code " + std::to_string(exit_code) + ")";
     if (m_build_status)
@@ -1474,6 +1497,10 @@ void editor_ui::create_new_project_modal() {
             : default_location.string(),
         "Parent folder", .30f
     );
+    content.add<bgui::text>("Template", .30f);
+    auto& project_template_choice = content.add<bgui::combo_box>(
+        std::vector<std::string>{"Projeto vazio", "FPP · Circuito de obstáculos"}, .30f);
+    project_template_choice.style.layout.require_width(bgui::mode::match_parent);
     auto& status = content.add<bgui::text>("", .30f);
     auto& actions = content.add<bgui::linear>(bgui::orientation::horizontal);
     actions.style.layout.require_mode(
@@ -1495,7 +1522,7 @@ void editor_ui::create_new_project_modal() {
         m_new_project_name_input = nullptr;
         m_new_project_location_input = nullptr;
     });
-    actions.add<bgui::button>(tr("Create Project"), .30f, [this, &status]() {
+    actions.add<bgui::button>(tr("Create Project"), .30f, [this, &status, &project_template_choice]() {
         const auto name = m_new_project_name_input->get_buffer();
         const auto first = name.find_first_not_of(" \t\r\n");
         const std::filesystem::path name_path(name);
@@ -1512,7 +1539,9 @@ void editor_ui::create_new_project_modal() {
             m_new_project_location_input->get_buffer()
         ) / name;
         std::string error;
-        if (!prepare_project_transition(error) || !create_project_files(folder, error)) {
+        const auto preset = project_template_choice.get_selected_index() == 1
+            ? project_template::fpp : project_template::empty;
+        if (!prepare_project_transition(error) || !create_project_files(folder, error, preset)) {
             status.set_buffer(error);
             return;
         }
@@ -1845,9 +1874,12 @@ void editor_ui::setup_scene_management(files_view& files, std::function<void()> 
 }
 
 void editor_ui::open_managed_scene(const std::filesystem::path& path) {
-    set_workspace_mode(editor_workspace_mode::scene_management);
+    const auto status = [this](const std::string& message) {
+        m_scenes->status(message);
+        m_files->set_asset_status(message);
+    };
     if (path == m_project_persistence.active_scene()) {
-        m_scenes->status("Esta cena já está ativa.");
+        status("Esta cena já está ativa.");
         return;
     }
     const auto project = std::filesystem::absolute(m_project_path).lexically_normal();
@@ -1859,21 +1891,42 @@ void editor_ui::open_managed_scene(const std::filesystem::path& path) {
         if (!m_project_persistence.has_project_manifest() && path.parent_path() != project_root())
             throw std::runtime_error("Abra um projeto .bengine para gerenciar cenas em subpastas.");
     } catch (const std::exception& error) {
-        m_scenes->status(error.what());
+        status(error.what());
         return;
     }
     std::string error;
-    if (!prepare_project_transition(error)) {
-        m_scenes->status(error);
+    const bool manifest = m_project_persistence.has_project_manifest();
+    if (m_project_load_pending) {
+        status("Aguarde o carregamento da cena atual.");
         return;
     }
+    if (!stop_runtime_for_edit(error)) {
+        status(error);
+        return;
+    }
+    if (!manifest && m_project_unloading_callback && !m_project_unloading_callback(error)) {
+        status(error);
+        return;
+    }
+    const bool dirty = m_project_persistence.has_unsaved_changes(m_project_path);
+    if (dirty && !m_project_persistence.save_before_scene_switch(m_project_path, error)) {
+        status(error);
+        return;
+    }
+    if (dirty) {
+        try {
+            m_files->reload_clean_document(m_project_persistence.active_scene());
+        } catch (const std::exception& failure) {
+            status(failure.what());
+            return;
+        }
+    }
 
-    const bool manifest = m_project_persistence.has_project_manifest();
-    m_scenes->status("Carregando cena...");
+    status("Carregando cena...");
     dispatch_load(manifest ? project.string() : path.string(),
-        [this, manifest, project, path](bool success, const std::string& message) {
+        [this, manifest, project, path, status](bool success, const std::string& message) {
             if (!success) {
-                m_scenes->status(message);
+                status(message);
                 return;
             }
             if (manifest) {
@@ -1881,7 +1934,7 @@ void editor_ui::open_managed_scene(const std::filesystem::path& path) {
                 try {
                     m_files->reload_clean_document(project);
                 } catch (const std::exception& error) {
-                    m_scenes->status(error.what());
+                    status(error.what());
                     return;
                 }
             } else {
@@ -1890,7 +1943,7 @@ void editor_ui::open_managed_scene(const std::filesystem::path& path) {
                 if (m_project_loaded_callback) m_project_loaded_callback(m_project_path);
             }
             m_scenes->set_project(m_project_path, m_project_persistence.active_scene(), manifest);
-            m_scenes->status("Cena aberta. Use o ícone de início para editar.");
+            status("Cena aberta.");
         }, manifest ? path : std::filesystem::path{});
 }
 
@@ -1903,6 +1956,21 @@ bool editor_ui::drop_managed_asset(const std::filesystem::path& path, bgui::vec2
 }
 
 void editor_ui::update() {
+    using bgui::input_key;
+    const bool control = bgui::get_pressed(input_key::left_control) || bgui::get_pressed(input_key::right_control);
+    const bool tab = control && bgui::get_pressed(input_key::tab);
+    const bool close = control && bgui::get_pressed(input_key::w);
+    if (!m_is_playing && !viewport_input_blocked_by_modal()) {
+        if (tab && !m_tab_shortcut_down) {
+            const bool reverse = bgui::get_pressed(input_key::left_shift) || bgui::get_pressed(input_key::right_shift);
+            for (auto* dock : {&m_dock, &m_model_dock, &m_management_dock, &m_scripting_dock})
+                if (dock->is_enabled()) cycle_workspace_windows(*dock, reverse);
+        }
+        if (close && !m_close_tab_shortcut_down && m_dock.is_enabled() && m_files)
+            m_files->close_document_tab(shortcut_window(m_dock));
+    }
+    m_tab_shortcut_down = tab;
+    m_close_tab_shortcut_down = close;
     if (!m_context->is_playing) {
         std::vector<uint32_t> pending;
         m_context->registry->cada<commons::renderer>([&](uint32_t id) {

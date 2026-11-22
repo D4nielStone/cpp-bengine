@@ -229,7 +229,7 @@ visual.background.normal = 0.11, 0.11, 0.11, 1.0
 layout.padding = 16, 10
 
 [class.api-category]
-visual.text.normal = 0.76, 0.76, 0.76, 1.0
+visual.text.normal = 0.52, 0.83, 0.87, 1.0
 layout.margin = 0, 8, 0, 4
 layout.align = start, center
 
@@ -242,7 +242,7 @@ layout.align = start, center
 
 [class.api-code]
 visual.visible = true
-visual.background.normal = 0.065, 0.065, 0.065, 1.0
+visual.background.normal = 0.055, 0.08, 0.10, 1.0
 visual.text.normal = 0.82, 0.82, 0.82, 1.0
 layout.padding = 8, 3
 
@@ -256,3 +256,9 @@ visual.border.normal = 0.48, 0.48, 0.48, 1.0
 
 [class.dock-tab-side]
 visual.border.radius = 6
+
+[class.api-tutorials]
+visual.background.normal = 0.12, 0.26, 0.31, 1.0
+visual.background.hover = 0.18, 0.36, 0.39, 1.0
+visual.text.normal = 0.87, 0.97, 0.94, 1.0
+layout.padding = 12, 4

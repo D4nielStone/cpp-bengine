@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <array>
 #include <utility>
 #include <memory>
 #include <glm/glm.hpp>
@@ -32,6 +33,7 @@ namespace COMMONS_NS {
         unsigned int                getElementBuffer() const;
         unsigned int                getVertexBuffer() const;
         void                        set_vertices(const std::vector<vertex>&);
+        void                        setInstance(std::size_t index, const transform& pose);
         void                        setInstances(const std::vector<transform>&);
         void                        setInstances(std::vector<transform>&& instances) { m_instances = std::move(instances); }
         void                        set_indices(const std::vector<unsigned int>&);
@@ -45,8 +47,8 @@ namespace COMMONS_NS {
         ~mesh();
      private:
         friend class render_system;
-        void draw_instances(shader& shader, const glm::mat4* instance_parent = nullptr) const;
-        void draw(shader& shader, const glm::mat4* instance_parent);
+        void draw_instances(shader& shader, const glm::mat4* instance_parent = nullptr, const std::array<glm::vec4,6>* planes = nullptr, float padding = 0) const;
+        void draw(shader& shader, const glm::mat4* instance_parent, const std::array<glm::vec4,6>* planes = nullptr, float padding = 0);
         void draw_geometry(std::size_t instance_count = 0) const;
         bool                        m_overlayed { false },
                                     m_loaded { false };

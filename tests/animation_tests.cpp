@@ -204,10 +204,11 @@ TEST_F(AnimationTest, HudChannelsFollowStableIdsWhenElementsAreReordered) {
     auto first=hud.add("text","First");
     auto second=hud.add("text","Second");
     first->id="first"; second->id="second";
+    const auto unchanged_width = second->width;
     std::swap(hud.elements[0],hud.elements[1]);
     ASSERT_TRUE(commons::write_animation_property(hud,"elements[first].width",120));
     EXPECT_FLOAT_EQ(first->width,120);
-    EXPECT_FLOAT_EQ(second->width,0);
+    EXPECT_FLOAT_EQ(second->width,unchanged_width);
 }
 
 TEST_F(AnimationTest, CreatesExternalClipAndSceneContainsOnlyPlayerReference) {

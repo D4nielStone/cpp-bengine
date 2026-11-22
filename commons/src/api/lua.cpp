@@ -131,11 +131,64 @@ template<class T> void require_live(T& component) {
         throw std::runtime_error("Component is no longer attached to a live entity.");
 }
 
-mesh& script_mesh(renderer& value, unsigned index) {
+mesh& script_mesh(renderer& value, lua_Integer index) {
     require_live(value);
-    if (!value.m_modelo || index == 0 || index > value.m_modelo->meshes.size())
-        throw std::out_of_range("Material mesh index is out of range (indices start at 1).");
+    if (!value.m_modelo || index < 1 || static_cast<std::uint64_t>(index) > value.m_modelo->meshes.size())
+        throw std::out_of_range("Renderer mesh index is out of range (indices start at 1).");
     return value.m_modelo->meshes[index - 1];
+}
+
+lua_Integer instance_index(const sol::object& value) {
+    if (value.get_type() != sol::type::number || !lua_integer(value))
+        throw std::invalid_argument("Mesh and instance indices must be integers.");
+    return value.as<lua_Integer>();
+}
+
+const transform& script_instance(const mesh& target, const sol::object& index) {
+    const auto i = instance_index(index);
+    if (i < 1 || static_cast<std::uint64_t>(i) > target.instances().size())
+        throw std::out_of_range("Renderer instance index is out of range (indices start at 1).");
+    return target.instances()[i - 1];
+}
+
+void set_instance_pose(transform& pose, const sol::table& data) {
+    const auto read = [&data](const char* field, bgui::vec3 fallback) {
+        const sol::object value = data.raw_get<sol::object>(field);
+        if (value == sol::nil) return fallback;
+        if (!value.is<bgui::vec3>()) throw std::invalid_argument(std::string(field) + " must be a Vector3.");
+        const auto v = value.as<bgui::vec3>();
+        if (!std::isfinite(v.x) || !std::isfinite(v.y) || !std::isfinite(v.z))
+            throw std::invalid_argument("Instance transforms must use finite numbers.");
+        return v;
+    };
+    const auto position = read("position", {0.f, 0.f, 0.f});
+    const auto rotation = read("rotation", {0.f, 0.f, 0.f});
+    const auto scale = read("scale", {1.f, 1.f, 1.f});
+    pose.set_position(position);
+    pose.set_rotation(rotation);
+    pose.set_scale(scale);
+    pose.m_usar_target = false;
+}
+
+void set_script_instances(renderer& value, const sol::object& index, const sol::table& records) {
+    auto& target = script_mesh(value, instance_index(index));
+    std::size_t other_count = 0;
+    for (const auto& item : value.m_modelo->meshes)
+        if (&item != &target) other_count += item.instances().size();
+    const auto count = records.size();
+    if (other_count > renderer::instance_limit || count > renderer::instance_limit - other_count)
+        throw std::length_error("Renderer instance limit exceeded (100000 per Renderer).");
+    std::vector<transform> next(count);
+    std::size_t entries = 0;
+    for (const auto& [key, record] : records) {
+        const auto i = instance_index(key);
+        if (i < 1 || static_cast<std::uint64_t>(i) > count || record.get_type() != sol::type::table)
+            throw std::invalid_argument("Expected a dense array of instance pose tables.");
+        set_instance_pose(next[i - 1], record.as<sol::table>());
+        ++entries;
+    }
+    if (entries != count) throw std::invalid_argument("Expected a dense array of instance pose tables.");
+    target.setInstances(std::move(next));
 }
 
 std::string script_shader_path(const std::string& path, sol::this_state state) {
@@ -316,6 +369,13 @@ void register_types(sol::state& lua) {
     // Re-registering usertypes invalidates metatables when setup runs again.
     if (lua.registry()["bengine.lua_types_registered"].get_or(false)) return;
     register_vector_type(lua);
+    auto anchor = [](int hud_element::* field) {
+        return sol::property([field](const hud_element& e) { return e.*field; },
+            [field](hud_element& e, double value) {
+                if (!(value == 0 || value == 1 || value == 2)) throw std::invalid_argument("Anchor must be 0, 1 or 2");
+                e.*field = int(value);
+            });
+    };
     lua.new_usertype<hud_element>("HudElement", sol::no_constructor,
         "text", &hud_element::text, "width", &hud_element::width,
         "height", &hud_element::height, "scale", &hud_element::scale,
@@ -327,6 +387,7 @@ void register_types(sol::state& lua) {
         "opacity", &hud_element::opacity,
         "padding", &hud_element::padding, "margin", &hud_element::margin,
         "alignment", &hud_element::alignment,
+        "anchorX", anchor(&hud_element::anchor_x), "anchorY", anchor(&hud_element::anchor_y),
         "borderSize", &hud_element::border_size, "borderRadius", &hud_element::border_radius,
         "color", sol::property([](const hud_element& e) { return color{e.color.r,e.color.g,e.color.b,e.color.a}; },
             [](hud_element& e,const color& c) { e.color={c.r,c.g,c.b,c.a}; }),
@@ -376,6 +437,41 @@ void register_types(sol::state& lua) {
     lua.new_usertype<renderer>("Renderer", sol::no_constructor,
         "enabled", &renderer::visible, "visible", &renderer::visible,
         "castShadows", &renderer::cast_shadows, "receiveShadows", &renderer::receive_shadows,
+        "localInstances", sol::property([](renderer& value) {
+            require_live(value); return value.local_instances;
+        }, [](renderer& value, bool local) {
+            require_live(value); value.local_instances = local;
+        }),
+        "GetInstanceCount", [](renderer& value, const sol::object& mesh_index) {
+            return script_mesh(value, instance_index(mesh_index)).instances().size();
+        },
+        "GetInstance", [](renderer& value, const sol::object& mesh_index,
+            const sol::object& index, sol::this_state state) {
+            const auto& pose = script_instance(script_mesh(value, instance_index(mesh_index)), index);
+            return sol::state_view(state).create_table_with(
+                "position", pose.get_position(), "rotation", pose.get_rotation(), "scale", pose.get_scale());
+        },
+        "ConfigureFoliage", [](renderer& value, const std::string& json) {
+            require_live(value);
+            if (!value.m_modelo || json.size()>65536) throw std::invalid_argument("Foliage requires a model and at most 65536 JSON bytes.");
+            rapidjson::Document source; source.Parse(json.c_str(),json.size());
+            Bubble::foliage_settings settings;
+            if (source.HasParseError() || !settings.analyze(source)) throw std::invalid_argument("Invalid foliage settings.");
+            for (const auto* indices : {&settings.species,&settings.lod1,&settings.lod2}) for (auto index:*indices) if (index>=value.m_modelo->meshes.size())
+                throw std::invalid_argument("Foliage species mesh index is out of range (zero based).");
+            if (!value.foliage) value.foliage=std::make_shared<Bubble::foliage>();
+            if (!value.foliage->configure(settings)) throw std::invalid_argument("Foliage budget exceeded.");
+        },
+        "ClearFoliage", [](renderer& value) { require_live(value); value.foliage.reset(); },
+        "SetInstances", &set_script_instances,
+        "SetInstance", [](renderer& value, const sol::object& mesh_index,
+            const sol::object& index, const sol::table& data) {
+            auto& target = script_mesh(value, instance_index(mesh_index));
+            const auto& previous = script_instance(target, index);
+            transform pose;
+            set_instance_pose(pose, data);
+            target.setInstance(&previous - target.instances().data(), pose);
+        },
         "SetShader", [](renderer& value, unsigned index, const std::string& vertex, const std::string& fragment, sol::this_state state) {
             auto& mesh = script_mesh(value, index);
             auto material = mesh.getMaterial();
@@ -662,6 +758,17 @@ void setUpApi(sol::state& lua, const std::shared_ptr<ecs>& registry, std::uint32
     auto debug = lua.create_named_table("Debug");
     debug["Log"] = bubble["log"];
     lua.create_named_table("Time", "deltaTime", 0.f, "time", 0.f);
+    lua.open_libraries(sol::lib::coroutine);
+    lua.script(R"lua(
+        local yield = coroutine.yield
+        function Time.Wait(seconds)
+            if type(seconds) ~= "number" or seconds ~= seconds or seconds < 0 or seconds == math.huge then
+                error("Time.Wait expects finite, non-negative seconds", 2)
+            end
+            if not coroutine.isyieldable() then error("Time.Wait requires setup or update", 2) end
+            yield(seconds)
+        end
+    )lua");
 }
 }
 

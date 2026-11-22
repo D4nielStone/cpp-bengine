@@ -2,6 +2,8 @@
 #include "systems/sound_system.hpp"
 
 #include "components/sound_listener.hpp"
+#include "audio/listener_pose.hpp"
+#include "audio/stereo_node.hpp"
 #include "components/sound_player.hpp"
 #include "components/transform.hpp"
 
@@ -23,6 +25,8 @@ struct voice {
     bgui::resource_files::bytes encoded;
     ma_decoder decoder{};
     ma_sound sound{};
+    Bubble::stereo_audio_node stereo;
+    bool playable{false};
     std::uint64_t restart_revision{};
     bool decoder_ready{false};
     bool sound_ready{false};
@@ -33,7 +37,7 @@ struct voice {
     }
 
     ma_result open(ma_engine& engine, const std::filesystem::path& path) {
-        auto config = ma_decoder_config_init(ma_format_f32, 0, 0);
+        auto config = ma_decoder_config_init(ma_format_f32, 1, 0);
         ma_result result;
         if (bgui::resource_files::embedded()) {
             encoded = bgui::resource_files::read(path);
@@ -48,12 +52,18 @@ struct voice {
         if (result != MA_SUCCESS) return result;
         decoder_ready = true;
 
-        result = ma_sound_init_from_data_source(&engine, &decoder, 0, nullptr, &sound);
+        result = stereo.init(engine);
+        if (result != MA_SUCCESS) return result;
+        result = ma_sound_init_from_data_source(&engine, &decoder,
+            MA_SOUND_FLAG_NO_SPATIALIZATION | MA_SOUND_FLAG_NO_DEFAULT_ATTACHMENT, nullptr, &sound);
         if (result != MA_SUCCESS) return result;
         sound_ready = true;
-        ma_sound_set_attenuation_model(&sound, ma_attenuation_model_linear);
-        ma_sound_set_min_distance(&sound, 0.f);
-        return MA_SUCCESS;
+        result = ma_node_attach_output_bus(&sound, 0, &stereo.base, 0);
+        if (result != MA_SUCCESS) return result;
+        result = ma_node_attach_output_bus(&stereo.base, 0,
+            ma_node_graph_get_endpoint(ma_engine_get_node_graph(&engine)), 0);
+        playable = result == MA_SUCCESS;
+        return result;
     }
 };
 
@@ -109,18 +119,12 @@ void sound_system::update(const std::shared_ptr<ecs>& registry) {
     if (!has_explicit_listener)
         listener = registry->get<transform>(m_camera_entity);
 
-    const auto update_listener = [&] {
-        if (!listener) return;
+    glm::vec3 listener_position{}, right{0,0,1};
+    if (listener) {
         const auto position = listener->get_world_position();
-        const auto rotation = listener->get_world_rotation();
-        const auto pitch = glm::radians(rotation.x);
-        const auto yaw = glm::radians(rotation.y);
-        auto& engine = m_playback->engine;
-        ma_engine_listener_set_position(&engine, 0, position.x, position.y, position.z);
-        ma_engine_listener_set_direction(&engine, 0,
-            std::cos(yaw) * std::cos(pitch), std::sin(pitch), std::sin(yaw) * std::cos(pitch));
-    };
-    if (m_playback) update_listener();
+        listener_position = {position.x, position.y, position.z};
+        right = Bubble::listener_right(*listener, *registry);
+    }
 
     registry->cada<sound_player>([&](std::uint32_t id) {
         const auto player = registry->get<sound_player>(id);
@@ -137,14 +141,15 @@ void sound_system::update(const std::shared_ptr<ecs>& registry) {
         if (!m_device_attempted) {
             m_device_attempted = true;
             auto backend = std::make_unique<playback>();
-            const auto result = ma_engine_init(nullptr, &backend->engine);
+            auto config = ma_engine_config_init();
+            config.channels = 2;
+            const auto result = ma_engine_init(&config, &backend->engine);
             if (result != MA_SUCCESS) {
                 std::cerr << "[audio] Could not initialize playback: " << ma_result_description(result) << '\n';
                 return;
             }
             backend->ready = true;
             m_playback = std::move(backend);
-            update_listener();
         }
         if (!m_playback) return;
 
@@ -163,12 +168,16 @@ void sound_system::update(const std::shared_ptr<ecs>& registry) {
                 std::cerr << "[audio] " << player->clip << ": " << error.what() << '\n';
             }
         }
-        if (!slot->sound_ready) return;
+        if (!slot->playable) return;
 
         const auto source = pose->get_world_position();
-        ma_sound_set_position(&slot->sound, source.x, source.y, source.z);
-        ma_sound_set_max_distance(&slot->sound, bounded(player->radius, 0.1f, 10000.f, 10.f));
-        ma_sound_set_volume(&slot->sound, listener ? bounded(player->volume, 0.f, 1.f, 1.f) : 0.f);
+        const glm::vec3 offset = glm::vec3(source.x, source.y, source.z)-listener_position;
+        const float pan = Bubble::relative_stereo_pan(offset, right);
+        const auto gains = Bubble::sample_stereo_pan(player->pan_curve, pan);
+        const float volume = listener ? bounded(player->volume, 0.f, 1.f, 1.f) *
+            Bubble::distance_gain(glm::length(offset), bounded(player->radius, .1f, 10000.f, 10.f)) : 0.f;
+        slot->stereo.gains.set_target({volume*bounded(gains.left, 0.f, 1.f, 0.f),
+            volume*bounded(gains.right, 0.f, 1.f, 0.f)});
         ma_sound_set_pitch(&slot->sound, bounded(player->pitch, 0.1f, 3.f, 1.f));
         ma_sound_set_looping(&slot->sound, player->looping);
         if (request == sound_player::transport::paused) {

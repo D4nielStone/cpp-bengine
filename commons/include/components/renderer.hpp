@@ -4,17 +4,20 @@
 #include "util/mesh.hpp"
 #include "loaders/model.hpp"
 #include "component.hpp"
+#include "foliage/foliage.hpp"
 
 namespace COMMONS_NS {
 	class renderer : public component {
     public:
         model* m_modelo{nullptr};
+        std::shared_ptr<Bubble::foliage> foliage;
 	    bool visible{true};
         bool cast_shadows{true};
         bool receive_shadows{true};
         bool local_instances{false};
         bool particle_layer{false};
         float bounds_padding{0.f};
+        static constexpr std::size_t instance_limit = 100000;
 		static constexpr mask mask = COMPONENTE_RENDER;
 		renderer(model* mesh) : m_modelo(mesh) {
 		}
@@ -40,6 +43,7 @@ namespace COMMONS_NS {
 
 		renderer(const char* m_directory ) : m_modelo(new model(m_directory)) {};
         void release_graphics_resources() override {
+            if (foliage) foliage->release_graphics_resources();
             if (m_modelo)
                 for (auto& mesh : m_modelo->meshes)
                     mesh.unload();

@@ -119,33 +119,6 @@
             "locked": false,
             "name": "Calcada avenida",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -177,6 +150,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -202,33 +202,6 @@
             "locked": false,
             "name": "Calcada avenida",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -260,6 +233,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -285,33 +285,6 @@
             "locked": false,
             "name": "Calcada transversal",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -343,6 +316,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -368,33 +368,6 @@
             "locked": false,
             "name": "Calcada transversal",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -426,6 +399,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -1795,33 +1795,6 @@
             "locked": false,
             "name": "Praca do Sol",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -1854,30 +1827,6 @@
                     ],
                     "visible": true
                 },
-                "transform": {
-                    "position": [
-                        18.0,
-                        0.07000000029802322,
-                        0.0
-                    ],
-                    "rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "scale": [
-                        18.0,
-                        0.14000000059604645,
-                        15.0
-                    ]
-                }
-            }
-        },
-        {
-            "id": 33,
-            "locked": false,
-            "name": "Espelho de agua",
-            "components": {
                 "physics": {
                     "shape": "box",
                     "model_collider": "convex",
@@ -1905,6 +1854,30 @@
                     "friction": 0.699999988079071,
                     "restitution": 0.0
                 },
+                "transform": {
+                    "position": [
+                        18.0,
+                        0.07000000029802322,
+                        0.0
+                    ],
+                    "rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "scale": [
+                        18.0,
+                        0.14000000059604645,
+                        15.0
+                    ]
+                }
+            }
+        },
+        {
+            "id": 33,
+            "locked": false,
+            "name": "Espelho de agua",
+            "components": {
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -1936,6 +1909,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -2017,33 +2017,6 @@
             "locked": false,
             "name": "Pedestal",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -2075,6 +2048,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -3530,33 +3530,6 @@
             "parent": 49,
             "name": "Paredes 01",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -3588,6 +3561,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -4070,33 +4070,6 @@
             "parent": 49,
             "name": "Degrau",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -4128,6 +4101,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -4306,33 +4306,6 @@
             "parent": 61,
             "name": "Paredes 02",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -4364,6 +4337,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -4846,33 +4846,6 @@
             "parent": 61,
             "name": "Degrau",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -4904,6 +4877,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -5082,33 +5082,6 @@
             "parent": 73,
             "name": "Paredes 03",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -5140,6 +5113,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -5622,33 +5622,6 @@
             "parent": 73,
             "name": "Degrau",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -5680,6 +5653,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -5858,33 +5858,6 @@
             "parent": 85,
             "name": "Paredes 04",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -5916,6 +5889,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -6398,33 +6398,6 @@
             "parent": 85,
             "name": "Degrau",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -6456,6 +6429,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -6634,33 +6634,6 @@
             "parent": 97,
             "name": "Paredes 05",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -6692,6 +6665,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -7174,33 +7174,6 @@
             "parent": 97,
             "name": "Degrau",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -7232,6 +7205,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -7410,33 +7410,6 @@
             "parent": 109,
             "name": "Paredes 06",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -7468,6 +7441,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -7950,33 +7950,6 @@
             "parent": 109,
             "name": "Degrau",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -8008,6 +7981,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -8186,33 +8186,6 @@
             "parent": 121,
             "name": "Paredes 07",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -8244,6 +8217,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -8726,33 +8726,6 @@
             "parent": 121,
             "name": "Degrau",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -8784,6 +8757,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -8962,33 +8962,6 @@
             "parent": 133,
             "name": "Paredes 08",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -9020,6 +8993,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -9502,33 +9502,6 @@
             "parent": 133,
             "name": "Degrau",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -9560,6 +9533,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -9738,33 +9738,6 @@
             "parent": 145,
             "name": "Paredes 09",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -9796,6 +9769,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -10278,33 +10278,6 @@
             "parent": 145,
             "name": "Degrau",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -10336,6 +10309,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -10514,33 +10514,6 @@
             "parent": 157,
             "name": "Paredes 10",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -10572,6 +10545,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -11054,33 +11054,6 @@
             "parent": 157,
             "name": "Degrau",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -11112,6 +11085,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -11290,33 +11290,6 @@
             "parent": 169,
             "name": "Paredes 11",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -11348,6 +11321,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -11830,33 +11830,6 @@
             "parent": 169,
             "name": "Degrau",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -11888,6 +11861,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -12066,33 +12066,6 @@
             "parent": 181,
             "name": "Paredes 12",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -12124,6 +12097,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -12606,33 +12606,6 @@
             "parent": 181,
             "name": "Degrau",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -12664,6 +12637,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -12842,33 +12842,6 @@
             "parent": 193,
             "name": "Paredes 13",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -12900,6 +12873,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -13382,33 +13382,6 @@
             "parent": 193,
             "name": "Degrau",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -13440,6 +13413,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -13618,33 +13618,6 @@
             "parent": 205,
             "name": "Paredes 14",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -13676,6 +13649,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -14158,33 +14158,6 @@
             "parent": 205,
             "name": "Degrau",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -14216,6 +14189,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -14394,33 +14394,6 @@
             "parent": 217,
             "name": "Paredes 15",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -14452,6 +14425,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -14934,33 +14934,6 @@
             "parent": 217,
             "name": "Degrau",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -14992,6 +14965,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -15170,33 +15170,6 @@
             "parent": 229,
             "name": "Paredes 16",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -15228,6 +15201,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -15710,33 +15710,6 @@
             "parent": 229,
             "name": "Degrau",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -15768,6 +15741,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [
@@ -18177,9 +18177,9 @@
                 },
                 "transform": {
                     "position": [
-                        0.0,
+                        -1.4704626405404042e-12,
                         0.8899999856948853,
-                        0.014999999664723873
+                        -0.0038242340087890625
                     ],
                     "rotation": [
                         0.0,
@@ -18869,9 +18869,6 @@
             "locked": false,
             "name": "Camera_TerceiraPessoa",
             "components": {
-                "sound_listener": {
-                    "enabled": true
-                },
                 "camera": {
                     "post_processing": {
                         "occlusion": 3,
@@ -18917,6 +18914,9 @@
                         0.8799999952316284,
                         1.0
                     ]
+                },
+                "sound_listener": {
+                    "enabled": true
                 },
                 "transform": {
                     "position": [
@@ -18989,33 +18989,6 @@
             "locked": false,
             "name": "Terreno",
             "components": {
-                "physics": {
-                    "shape": "box",
-                    "model_collider": "convex",
-                    "static": true,
-                    "body_type": "static",
-                    "collision_size": [
-                        1.0,
-                        1.0,
-                        1.0
-                    ],
-                    "collision_offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "collision_rotation": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "fit_to_model": false,
-                    "collision_enabled": true,
-                    "trigger": false,
-                    "mass": 0.0,
-                    "friction": 0.699999988079071,
-                    "restitution": 0.0
-                },
                 "renderer": {
                     "cast_shadows": true,
                     "receive_shadows": true,
@@ -19047,6 +19020,33 @@
                         }
                     ],
                     "visible": true
+                },
+                "physics": {
+                    "shape": "box",
+                    "model_collider": "convex",
+                    "static": true,
+                    "body_type": "static",
+                    "collision_size": [
+                        1.0,
+                        1.0,
+                        1.0
+                    ],
+                    "collision_offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "collision_rotation": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "fit_to_model": false,
+                    "collision_enabled": true,
+                    "trigger": false,
+                    "mass": 0.0,
+                    "friction": 0.699999988079071,
+                    "restitution": 0.0
                 },
                 "transform": {
                     "position": [

@@ -281,7 +281,7 @@ TEST(VisualLua, CompactGuardsRemainValidAfterRemovingAndMovingTheirBody) {
 }
 
 TEST(VisualLua, HudAppearanceAndIdLookupExposeEditableArguments) {
-    for(const std::string title:{"Buscar elemento por ID","Adicionar elemento","Definir HudElement.font","Definir HudElement.image","Definir HudElement.shader","Definir HudElement.opacity","Definir HudElement.relative","Definir HudElement.color","Definir HudElement.background","Definir HudElement.callback"}) {
+    for(const std::string title:{"Buscar elemento por ID","Adicionar elemento","Definir HudElement.anchorX","Definir HudElement.anchorY","Definir HudElement.font","Definir HudElement.image","Definir HudElement.shader","Definir HudElement.opacity","Definir HudElement.relative","Definir HudElement.color","Definir HudElement.background","Definir HudElement.callback"}) {
         const auto& commands=vl::commands();
         const auto it=std::find_if(commands.begin(),commands.end(),[&](const auto& c){return c.title==title;});
         ASSERT_NE(it,commands.end())<<title;
@@ -325,4 +325,24 @@ TEST(VisualLua, AudioTransportCommandsKeepEditableReceiver) {
         ++count;
     }
     EXPECT_EQ(count, 4u);
+}
+
+TEST(VisualLua, FoliageConfigurationHasAnEditableJsonArgument) {
+    bool found=false;
+    for(const auto& command:vl::commands()) if(command.source.find(":ConfigureFoliage(")!=std::string::npos) {
+        vl::document doc; doc.load(command.source+"\n");
+        ASSERT_EQ(doc.blocks().size(),1u);
+        const auto fields=vl::slots(doc.blocks().front());
+        ASSERT_GE(fields.size(),2u); EXPECT_EQ(fields.back().label,"Configuração JSON");
+        found=true;
+    }
+    EXPECT_TRUE(found);
+}
+
+TEST(VisualLua, WaitSecondsAreEditable) {
+    vl::document doc;
+    doc.load("Time.Wait(1)\n");
+    ASSERT_EQ(doc.blocks().size(), 1u);
+    ASSERT_TRUE(doc.edit(doc.blocks().front().id, 0, "1.5"));
+    EXPECT_EQ(doc.source(), "Time.Wait(1.5)\n");
 }

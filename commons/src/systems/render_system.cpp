@@ -45,61 +45,18 @@ float finite_clamp(float value, float fallback, float low, float high) {
     return std::isfinite(value) ? std::clamp(value, low, high) : fallback;
 }
 
-struct frustum_plane {
-    glm::vec3 normal{0.f};
-    float distance{0.f};
-};
-
-std::array<frustum_plane, 6> extract_frustum_planes(const glm::mat4& view, const glm::mat4& projection) {
-    const glm::mat4 inverse = glm::inverse(projection * view);
-    const std::array<glm::vec4, 8> ndc_corners = {
-        glm::vec4{-1.f, -1.f, -1.f, 1.f},
-        glm::vec4{ 1.f, -1.f, -1.f, 1.f},
-        glm::vec4{-1.f,  1.f, -1.f, 1.f},
-        glm::vec4{ 1.f,  1.f, -1.f, 1.f},
-        glm::vec4{-1.f, -1.f,  1.f, 1.f},
-        glm::vec4{ 1.f, -1.f,  1.f, 1.f},
-        glm::vec4{-1.f,  1.f,  1.f, 1.f},
-        glm::vec4{ 1.f,  1.f,  1.f, 1.f}
-    };
-
-    std::array<glm::vec3, 8> world_corners{};
-    for (std::size_t index = 0; index < world_corners.size(); ++index) {
-        const glm::vec4 world_space = inverse * ndc_corners[index];
-        world_corners[index] = glm::vec3(world_space) / std::max(world_space.w, 1e-6f);
-    }
-
-    glm::vec3 frustum_center{0.f};
-    for (const auto& corner : world_corners)
-        frustum_center += corner;
-    frustum_center /= static_cast<float>(world_corners.size());
-
-    const auto build_plane = [&](const glm::vec3& a, const glm::vec3& b, const glm::vec3& c) {
-        glm::vec3 normal = glm::normalize(glm::cross(b - a, c - a));
-        const glm::vec3 plane_point = (a + b + c) / 3.f;
-        if (glm::dot(normal, frustum_center - plane_point) < 0.f)
-            normal *= -1.f;
-        const float distance = -glm::dot(normal, a);
-        return frustum_plane{normal, distance};
-    };
-
-    return {
-        build_plane(world_corners[0], world_corners[2], world_corners[6]),
-        build_plane(world_corners[1], world_corners[5], world_corners[7]),
-        build_plane(world_corners[0], world_corners[1], world_corners[5]),
-        build_plane(world_corners[2], world_corners[6], world_corners[7]),
-        build_plane(world_corners[0], world_corners[4], world_corners[6]),
-        build_plane(world_corners[1], world_corners[3], world_corners[7])
-    };
+std::array<glm::vec4,6> extract_frustum_planes(const glm::mat4& clip) {
+    const auto rows=glm::transpose(clip);
+    std::array<glm::vec4,6> planes{rows[3]+rows[0],rows[3]-rows[0],rows[3]+rows[1],
+        rows[3]-rows[1],rows[3]+rows[2],rows[3]-rows[2]};
+    for(auto& p:planes) p/=glm::length(glm::vec3(p));
+    return planes;
 }
 
-bool sphere_in_frustum(const glm::vec3& center, float radius, const std::array<frustum_plane, 6>& planes) {
-    for (const auto& plane : planes) {
-        const float signed_distance = glm::dot(plane.normal, center) + plane.distance;
-        if (signed_distance < -radius)
-            return false;
-    }
-    return true;
+bool sphere_in_frustum(const glm::vec3& center,float radius,const std::array<glm::vec4,6>& planes) {
+    return std::none_of(planes.begin(),planes.end(),[&](glm::vec4 p) {
+        return glm::dot(glm::vec3(p),center)+p.w < -radius;
+    });
 }
 
 std::pair<glm::vec3, float> model_bounds_in_world_space(const renderer& renderer_component, const transform& transform_component) {
@@ -112,6 +69,7 @@ std::pair<glm::vec3, float> model_bounds_in_world_space(const renderer& renderer
         for (const auto& mesh : renderer_component.m_modelo->meshes) {
             if (mesh.vertices().empty()) continue;
             glm::vec3 a{std::numeric_limits<float>::infinity()}, b{-std::numeric_limits<float>::infinity()};
+            BUBBLE_COUNTER("cull_vertices_visited",mesh.vertices().size());
             for (const auto& vertex : mesh.vertices()) {
                 const glm::vec3 p{vertex.position.x,vertex.position.y,vertex.position.z};
                 a=glm::min(a,p); b=glm::max(b,p);
@@ -139,6 +97,7 @@ std::pair<glm::vec3, float> model_bounds_in_world_space(const renderer& renderer
 
     if (renderer_component.m_modelo) {
         for (const auto& mesh : renderer_component.m_modelo->meshes) {
+            BUBBLE_COUNTER("cull_vertices_visited",mesh.vertices().size());
             for (const auto& vertex : mesh.vertices()) {
                 const glm::vec3 position{vertex.position.x, vertex.position.y, vertex.position.z};
                 minimum = glm::min(minimum, position);
@@ -160,6 +119,7 @@ std::pair<glm::vec3, float> model_bounds_in_world_space(const renderer& renderer
 
     float radius = 0.f;
     for (const auto& mesh : renderer_component.m_modelo->meshes) {
+        BUBBLE_COUNTER("cull_vertices_visited",mesh.vertices().size());
         for (const auto& vertex : mesh.vertices()) {
             const glm::vec3 position{vertex.position.x, vertex.position.y, vertex.position.z};
             const float distance = glm::length(glm::mat3(world) * (position - local_center));
@@ -501,6 +461,7 @@ void render_system::render_view(const std::shared_ptr<ecs>& reg, camera& view,
 void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_view,
     std::uint32_t replacement_entity, const std::shared_ptr<renderer>& replacement,
     const std::shared_ptr<transform>& replacement_transform) {
+    Bubble::profile_context_scope render_context(m_profile_view.c_str(),"Render");
     BUBBLE_PROFILE("Render", "Render");
     Bubble::gpu_scope gpu_profile(m_profile_gpu);
     const auto start_time = std::chrono::steady_clock::now();
@@ -512,7 +473,7 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
         return;
     }
 
-    synchronize_rig_entities(*reg);
+    { BUBBLE_PROFILE("Render rig synchronization", "Render"); synchronize_rig_entities(*reg); }
 
     directional_light global_direction_light{
         {-0.2f, -1.0f, -0.3f},
@@ -548,24 +509,47 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
 
     using renderable = std::pair<std::shared_ptr<renderer>, std::shared_ptr<transform>>;
     std::vector<renderable> renderables;
-    reg->cada<renderer, transform>([&](const uint32_t render_entity) {
-        const bool replace = render_entity == replacement_entity;
-        renderables.emplace_back(
-            replace && replacement ? replacement : reg->get<renderer>(render_entity),
-            replace && replacement_transform ? replacement_transform : reg->get<transform>(render_entity)
-        );
-    });
-
     std::unordered_map<const model*, bool> available_models;
-    for (const auto& [render_component, transform_component] : renderables) {
-        (void)transform_component;
-        if (render_component && render_component->m_modelo &&
-            !available_models.contains(render_component->m_modelo))
-            available_models.emplace(render_component->m_modelo, render_component->m_modelo->source_available());
+    {
+        Bubble::profile_context_scope phase(nullptr,"Preparation");
+        BUBBLE_PROFILE("Render preparation", "Render");
+        reg->cada<renderer, transform>([&](const uint32_t render_entity) {
+            const bool replace = render_entity == replacement_entity;
+            renderables.emplace_back(
+                replace && replacement ? replacement : reg->get<renderer>(render_entity),
+                replace && replacement_transform ? replacement_transform : reg->get<transform>(render_entity)
+            );
+        });
+
+        for (const auto& [render_component, transform_component] : renderables) {
+            (void)transform_component;
+            if (render_component && render_component->m_modelo &&
+                !available_models.contains(render_component->m_modelo))
+            {
+                BUBBLE_COUNTER("source_checks",1);
+                available_models.emplace(render_component->m_modelo, render_component->m_modelo->source_available());
+            }
+        }
+
     }
 
+    for (const auto& [visual, pose] : renderables) {
+        if (!visual || !visual->foliage || !pose || !visual->visible) continue;
+        std::optional<glm::vec3> player;
+        const auto id=visual->foliage->settings().player;
+        if (id) if (const auto target=reg->get<transform>(id)) {
+            const auto p=target->get_world_position();
+            const auto inverse=glm::inverse(pose->get_world_model_matrix());
+            const auto local=inverse*glm::vec4(p.x,p.y,p.z,1);
+            if (std::isfinite(local.x) && std::isfinite(local.y) && std::isfinite(local.z)) player=glm::vec3(local);
+        }
+        visual->foliage->prepare(std::chrono::duration<double>(start_time-m_shader_time_start).count(), player);
+    }
+
+    glm::vec3 foliage_shadow_eye{};
     const auto draw_depth = [&](const depth_map& map, const glm::mat4& matrix, int x, int y,
-                                int width, int height, const std::vector<renderable>& geometry) {
+                                int width, int height, const std::vector<renderable>& geometry, const char* detail) {
+        Bubble::profile_context_scope shadow_context(nullptr,detail);
         BUBBLE_PROFILE("Shadows", "Render");
         Bubble::gpu_scope gpu_shadows(m_profile_shadows);
         GLint framebuffer, viewport[4], depth_function, scissor_box[4], vertex_array, array_buffer, program;
@@ -594,11 +578,30 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
         shader depth_shader("shadow.vert", "shadow.frag");
         depth_shader.use();
         depth_shader.setMat4("lightSpaceMatrix", glm::value_ptr(matrix));
+        const auto shadow_frustum=extract_frustum_planes(matrix);
+        BUBBLE_COUNTER("shadow_casters",0);
         for (const auto& [renderer, transform] : geometry) {
             if (!renderer || !transform || !renderer->visible || !renderer->m_modelo ||
                 !available_models.at(renderer->m_modelo) || !renderer->cast_shadows || renderer->particle_layer) continue;
+            BUBBLE_COUNTER("shadow_casters",1);
             const auto model_matrix = transform->get_model_matrix();
             const auto* instance_parent = renderer->local_instances ? &model_matrix : nullptr;
+            if (renderer->foliage) {
+                shader foliage_shader("foliage.vert", "foliage_shadow.frag");
+                foliage_shader.use();
+                const glm::mat4 identity{1};
+                foliage_shader.setMat4("view",glm::value_ptr(identity));
+                foliage_shader.setMat4("projection",glm::value_ptr(matrix));
+                foliage_shader.setFloat("engineTime",std::chrono::duration<float>(start_time-m_shader_time_start).count());
+                const glm::vec3 eye=foliage_shadow_eye;
+                for (std::size_t i=0;i<renderer->m_modelo->meshes.size();++i) {
+                    material_binding material(renderer->m_modelo->meshes[i].material_configuration(),foliage_shader);
+                    renderer->foliage->draw(renderer->m_modelo->meshes[i],i,foliage_shader,
+                        transform->get_world_model_matrix(),matrix,eye,true);
+                }
+                continue;
+            }
+
             for (auto& mesh : renderer->m_modelo->meshes) {
                 if (mesh.isOverlayed()) continue;
                 if (!mesh.isLoaded()) mesh.load();
@@ -613,13 +616,13 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
                         wind.setMat4("model", glm::value_ptr(transform->get_model_matrix()));
                         wind.setFloat("engineTime", std::chrono::duration<float>(start_time - m_shader_time_start).count());
                         material.apply_uniforms(wind);
-                        mesh.draw_instances(wind, instance_parent);
+                        mesh.draw_instances(wind, instance_parent,&shadow_frustum,renderer->bounds_padding);
                         continue;
                     }
                 }
                 depth_shader.use();
                 depth_shader.setMat4("model", glm::value_ptr(transform->get_model_matrix()));
-                mesh.draw_instances(depth_shader, instance_parent);
+                mesh.draw_instances(depth_shader, instance_parent,&shadow_frustum,renderer->bounds_padding);
             }
         }
         glBindVertexArray(vertex_array);
@@ -664,23 +667,30 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
                 spot_spaces[index] = glm::perspective(glm::radians(outer * 2.f), 1.f, 0.1f,
                     finite_clamp(light.shadow_distance, 50.f, 1.f, 10000.f)) *
                     glm::lookAt(position, position + ray, up);
+                const auto shadow_label = "Spot shadow " + std::to_string(index);
                 draw_depth(m_spot_shadow, spot_spaces[index], static_cast<int>(index % 4) * tile_size,
-                    static_cast<int>(index / 4) * tile_size, tile_size, tile_size, renderables);
+                    static_cast<int>(index / 4) * tile_size, tile_size, tile_size, renderables, shadow_label.c_str());
                 spot_shadows[index] = true;
             }
         }
         spot_shadows_prepared = true;
     };
 
+    const bool foliage_scene=std::any_of(renderables.begin(),renderables.end(),[](const auto& item) {return item.first && item.first->foliage;});
     const auto draw_camera = [&](camera* camera_component) {
         if (!camera_component) return;
+        foliage_shadow_eye={camera_component->position.x,camera_component->position.y,camera_component->position.z};
+        if (foliage_scene) spot_shadows_prepared=false;
+        Bubble::profile_context_scope camera_context(m_profile_view.c_str(),"Render",camera_component->my_object,
+            camera_component->viewportFBO.x,camera_component->viewportFBO.y);
+        BUBBLE_COUNTER("view_renders",1);
         if (!spot_shadows_prepared) prepare_spot_shadows();
         ++m_last_camera_count;
         camera_component->drawFB();
 
         const auto view = camera_component->getViewMatrix();
         const auto projection = camera_component->obtProjectionMatrix();
-        const auto frustum = extract_frustum_planes(view, projection);
+        const auto frustum = extract_frustum_planes(projection*view);
         if (!camera_component->m_skybox) camera_component->m_skybox = new skybox();
         camera_component->m_skybox->draw_background(view, projection,
             camera_component->skybox_faces, camera_component->skybox_asset_root,
@@ -710,7 +720,7 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
             const auto up = std::abs(ray.y) > 0.99f ? glm::vec3{0, 0, 1} : glm::vec3{0, 1, 0};
             light_space = glm::ortho(-distance, distance, -distance, distance, 0.1f, distance * 4.f) *
                 glm::lookAt(center - ray * (distance * 2.f), center, up);
-            draw_depth(m_directional_shadow, light_space, 0, 0, shadow_size, shadow_size, renderables);
+            draw_depth(m_directional_shadow, light_space, 0, 0, shadow_size, shadow_size, renderables,"Directional shadow");
             glGetIntegerv(GL_ACTIVE_TEXTURE, &active_texture);
             glActiveTexture(GL_TEXTURE15);
             glGetIntegerv(GL_TEXTURE_BINDING_2D, &shadow_binding);
@@ -729,6 +739,11 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
 
         std::vector<renderable> visible_geometry;
         visible_geometry.reserve(renderables.size());
+        {
+        Bubble::profile_context_scope cull_context(nullptr,"Cull");
+        BUBBLE_PROFILE("Cull", "Render");
+        BUBBLE_COUNTER("cull_candidates",renderables.size());
+        BUBBLE_COUNTER("cull_vertices_visited",0);
         for (const auto& [render_component, transform_component] : renderables) {
             if (!render_component || !transform_component || !render_component->m_modelo) {
                 debugging::emit(debug, "render", "Renderizador ou transformação inválida");
@@ -737,6 +752,10 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
             if (!render_component->visible || !available_models.at(render_component->m_modelo))
                 continue;
 
+            if (render_component->foliage) {
+                visible_geometry.emplace_back(render_component,transform_component);
+                continue;
+            }
             const auto [world_center, world_radius] = model_bounds_in_world_space(*render_component, *transform_component);
             if (!sphere_in_frustum(world_center, world_radius + render_component->bounds_padding, frustum))
                 continue;
@@ -744,8 +763,12 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
             visible_geometry.emplace_back(render_component, transform_component);
         }
 
+        BUBBLE_COUNTER("cull_visible",visible_geometry.size());
+        }
+
         const auto set_camera_uniforms = [&](shader& shader, bool receive_shadows) {
             shader.use();
+            shader.setBool("foliageEnabled",false);
             shader.setBool("shadowEnabled", shadows && receive_shadows);
             shader.setInt("shadowMap", 15);
             shader.setInt("spotShadowMap", 14);
@@ -803,6 +826,7 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
         };
 
         const auto draw_geometry = [&](bool particles, bool has_depth) {
+            Bubble::profile_context_scope geometry_context(nullptr, particles ? "Particles" : "Geometry and lighting");
             BUBBLE_PROFILE("Geometry and lighting", "Render");
             Bubble::gpu_scope gpu_geometry(m_profile_geometry);
             std::optional<material_binding> binding;
@@ -814,6 +838,20 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
                 const auto model_matrix = transform_component->get_model_matrix();
                 const auto* instance_parent = render_component->local_instances ? &model_matrix : nullptr;
                 auto& model = *render_component->m_modelo;
+                if (render_component->foliage) {
+                    binding.reset(); bound_material=nullptr;
+                    commons::shader foliage_shader("foliage.vert","pbr.frag");
+                    set_camera_uniforms(foliage_shader,render_component->receive_shadows);
+                    const glm::vec3 eye{camera_component->position.x,camera_component->position.y,camera_component->position.z};
+                    for (std::size_t i=0;i<model.meshes.size();++i) {
+                        material_binding material(model.meshes[i].material_configuration(),foliage_shader);
+                        foliage_shader.setBool("foliageEnabled",true);
+                        render_component->foliage->draw(model.meshes[i],i,foliage_shader,
+                            transform_component->get_world_model_matrix(),projection*view,eye,false);
+                    }
+                    ++m_last_rendered_entity_count;
+                    continue;
+                }
                 auto& shader = model.getShader();
                 const bool receive_shadows = render_component->receive_shadows;
                 if (!bound_material || bound_program != shader.ID || bound_receives_shadows != receive_shadows)
@@ -840,7 +878,7 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
                                 custom.setVec2("viewportOrigin", viewport[0], viewport[1]);
                                 custom.setMat4("inverseProjection", glm::value_ptr(glm::inverse(projection)));
                             }
-                            mesh.draw(custom, instance_parent);
+                            mesh.draw(custom, instance_parent,&frustum,render_component->bounds_padding);
                             continue;
                         }
                         set_camera_uniforms(shader, receive_shadows);
@@ -864,7 +902,7 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
                         bound_program = shader.ID;
                         mesh.draw_geometry();
                     } else {
-                        mesh.draw(shader, instance_parent);
+                        mesh.draw(shader, instance_parent,&frustum,render_component->bounds_padding);
                     }
                 }
                 ++m_last_rendered_entity_count;
@@ -886,6 +924,7 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
         }
         const bool has_depth = buffers && capture_camera_depth(*buffers);
         if (has_depth && has_occlusion) {
+            Bubble::profile_context_scope ao_context(nullptr,"SSAO/HBAO");
             BUBBLE_PROFILE("SSAO/HBAO", "Render");
             Bubble::gpu_scope gpu_ao(m_profile_ao);
             apply_camera_occlusion(*camera_component, *buffers);
@@ -921,6 +960,7 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
         }
         if (has_post_shader)
         {
+            Bubble::profile_context_scope post_context(nullptr,"Post processing");
             BUBBLE_PROFILE("Post processing", "Render");
             Bubble::gpu_scope gpu_post(m_profile_post);
             apply_camera_shader(*camera_component, view, direction_light, light_space, shadows, has_depth, *buffers);

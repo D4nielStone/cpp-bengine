@@ -92,6 +92,14 @@ def package(build, output, tag, library_dir=None, updater=None, portable=False, 
                 shutil.copy2(runtime, stage / Path(runtime).name)
         shutil.copytree(ROOT / 'external/cpp-bgui/assets', stage / 'assets')
         shutil.copytree(ROOT / 'commons/assets', stage / 'assets', dirs_exist_ok=True)
+        docs = ROOT / 'docs'
+        public_docs = stage / 'docs'
+        public_docs.mkdir()
+        guides = (docs / 'editor-guides.txt').read_text().splitlines()
+        for filename in ['README.md', 'LUA_API.md', 'editor-guides.txt', *guides]:
+            shutil.copy2(docs / filename, public_docs / filename)
+        for folder in ['lua-api', 'screenshots', 'tutoriais']:
+            shutil.copytree(docs / folder, public_docs / folder)
         # Runtime export uses the existing source build architecture.
         source_root = stage / 'source'
         source_root.mkdir()
@@ -115,8 +123,13 @@ def package(build, output, tag, library_dir=None, updater=None, portable=False, 
         template = source_root / 'export_templates' / target / 'folder'
         if not windows:
             shutil.copytree(stage / 'lib', template / 'lib')
-        key = subprocess.check_output([str(packager), 'template-key', str(source_root),
-                                       target, 'folder'], text=True).strip()
+        keys = {
+            f'{platform}/{format}': subprocess.check_output(
+                [str(packager), 'template-key', str(source_root), platform, format], text=True).strip()
+            for platform in ('linux', 'windows') for format in ('folder', 'single')
+        }
+        (stage / 'export-keys.json').write_text(json.dumps(keys), encoding='ascii')
+        key = keys[f'{target}/folder']
         subprocess.run([str(packager), 'template-create', str(stage / ('runtime_app' + suffix)),
                         str(template), key, target, 'folder'], check=True)
         subprocess.run([str(packager), 'template-validate', str(template), key,
@@ -133,14 +146,15 @@ def package(build, output, tag, library_dir=None, updater=None, portable=False, 
             launcher.write_text('#!/bin/sh\nroot=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1\nexec "$root/engine_updater" "$@"\n')
             launcher.chmod(0o755)
         if portable:
+            payload_files = [path for path in sorted(stage.rglob('*')) if path.is_file()
+                             and (not path.is_relative_to(source_root) or path.is_relative_to(template))]
             inventory = {path.relative_to(stage).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
-                         for path in sorted(stage.rglob('*')) if path.is_file()}
+                         for path in payload_files}
             (stage / 'portable-inventory.json').write_text(json.dumps(inventory, sort_keys=True))
             payload = Path(work) / 'engine.zip'
             with zipfile.ZipFile(payload, 'w', zipfile.ZIP_DEFLATED) as bundle:
-                for path in sorted(stage.rglob('*')):
-                    if path.is_file():
-                        bundle.write(path, Path('engine') / path.relative_to(stage))
+                for path in payload_files + [stage / 'portable-inventory.json']:
+                    bundle.write(path, Path('engine') / path.relative_to(stage))
             portable_dist = Path(work) / 'portable'
             icon = ['--icon', str(ROOT / 'tools/release/bubble-engine.ico')] if windows else []
             subprocess.run([sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean',

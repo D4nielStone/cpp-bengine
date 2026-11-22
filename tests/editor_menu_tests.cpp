@@ -1348,10 +1348,19 @@ TEST(EditorSceneManagement, CreatesOpensAndDeletesScenesThroughTheWorkspace) {
     };
     click(management, "Criar cena");
     ASSERT_TRUE(fs::exists(folder / "Level 2.scene"));
+    auto unsaved = registry->create(42);
+    registry->get<commons::transform>(unsaved.id)->set_position({3.f, 0.f, 0.f});
+    ASSERT_TRUE(persistence.has_unsaved_changes(project.string()));
     click(management, "Abrir e tornar inicial");
     EXPECT_EQ(persistence.active_scene(), folder / "Level 2.scene");
     EXPECT_EQ(scene_changes, 1);
     EXPECT_FALSE(registry->is_alive(22));
+    click(management, "Abrir e tornar inicial");
+    EXPECT_EQ(persistence.active_scene(), initial_scene);
+    ASSERT_TRUE(registry->is_alive(42));
+    EXPECT_EQ(registry->get<commons::transform>(42)->get_position(), (bgui::vec3{3.f, 0.f, 0.f}));
+    click(management, "Abrir e tornar inicial");
+    EXPECT_EQ(persistence.active_scene(), folder / "Level 2.scene");
 
     click(management, "Excluir...");
     EXPECT_TRUE(fs::exists(initial_scene));
@@ -2079,4 +2088,82 @@ TEST_F(EditorMenuTest, VisualScriptingDefaultsOffAndCanBeEnabledAndDisabled) {
     editor::ui::save_visual_scripting_enabled(false);
     editor.refresh_feature_settings();
     EXPECT_EQ(context->workspace_mode, 0);
+}
+
+TEST(ModelEditorSelection, LocalGizmoFollowsRotatedModelAndKeepsGeometryHistory) {
+    bgui::scoped_interface ui_scope;
+    auto& io = bgui::get_context();
+    io.m_input_map.clear();
+    io.m_size = {1000, 700};
+    auto registry = std::make_shared<commons::ecs>();
+    auto context = std::make_shared<editor::ui::editor_context>(registry);
+    context->project_root =
+        std::filesystem::temp_directory_path() /
+        ("model-local-gizmo-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    std::filesystem::create_directories(context->project_root);
+    const auto native = context->project_root / "triangle.bmodel";
+    commons::editable_model_data geometry;
+    const std::vector<commons::vertex> vertices{
+        {{-1.f, -1.f, 0.f}, {}, {}}, {{1.f, -1.f, 0.f}, {}, {}}, {{0.f, 1.f, 0.f}, {}, {}}};
+    geometry.meshes.push_back({vertices, {{0, 1, 2}}});
+    std::string error;
+    ASSERT_TRUE(commons::save_editable_model(native, geometry, error)) << error;
+    auto entity = registry->create();
+    auto transform = registry->get<commons::transform>(entity.id);
+    transform->set_rotation({0.f, 0.f, 60.f});
+    registry->add<commons::renderer>(entity, new commons::model(native.string()));
+    context->select_entity(entity.id);
+    auto& dock = bgui::get_layout().add<bgui::dock>();
+    editor::ui::model_editor_view panel(context);
+    panel.build(dock);
+    bgui::on_update();
+    bgui::on_update();
+    auto* image = find<bgui::image>(dock, [](auto& item) { return item.has_class("model-editor-preview"); });
+    ASSERT_NE(image, nullptr);
+    const auto matrix = panel.preview_camera().projMatriz * panel.preview_camera().viewMatrix *
+                        transform->get_world_model_matrix();
+    const auto screen = [&](glm::vec3 position) {
+        const auto clip = matrix * glm::vec4(position, 1.f);
+        return bgui::vec2{image->processed_x() + (clip.x / clip.w * .5f + .5f) * image->processed_width(),
+                          image->processed_y() + (.5f - clip.y / clip.w * .5f) * image->processed_height()};
+    };
+    const auto pivot = screen({0.f, -1.f / 3.f, 0.f});
+    const auto axis = screen({1.f, -1.f / 3.f, 0.f}) - pivot;
+    const auto direction = axis / std::sqrt(axis.x * axis.x + axis.y * axis.y);
+    io.m_mouse_position = {int(std::round(pivot.x + direction.x * 50.f)),
+                           int(std::round(pivot.y + direction.y * 50.f))};
+    bgui::on_update();
+    io.m_input_map[bgui::input_key::l] = bgui::input_action::press;
+    bgui::on_update();
+    io.m_input_map[bgui::input_key::mouse_left] = bgui::input_action::press;
+    bgui::on_update();
+    io.m_mouse_position = {int(std::round(pivot.x + direction.x * 70.f)),
+                           int(std::round(pivot.y + direction.y * 70.f))};
+    bgui::on_update();
+    io.m_input_map.clear();
+    bgui::on_update();
+    auto* save = find<bgui::button>(
+        dock, [](auto& item) { return item.get_label().get_buffer() == editor::ui::tr("Salvar .bmodel"); });
+    ASSERT_NE(save, nullptr);
+    save->on_released();
+    bgui::on_update();
+    commons::editable_model_data changed;
+    ASSERT_TRUE(commons::load_editable_model(native, changed, error)) << error;
+    const float movement = changed.meshes[0].vertices[0].position.x - vertices[0].position.x;
+    EXPECT_GT(movement, .01f);
+    for (std::size_t i = 0; i < vertices.size(); ++i) {
+        EXPECT_NEAR(changed.meshes[0].vertices[i].position.x, vertices[i].position.x + movement, .001f);
+        EXPECT_NEAR(changed.meshes[0].vertices[i].position.y, vertices[i].position.y, .001f);
+        EXPECT_NEAR(changed.meshes[0].vertices[i].position.z, vertices[i].position.z, .001f);
+    }
+    ASSERT_TRUE(panel.handle_history_shortcut(false));
+    save->on_released();
+    bgui::on_update();
+    commons::editable_model_data restored;
+    ASSERT_TRUE(commons::load_editable_model(native, restored, error)) << error;
+    for (std::size_t i = 0; i < vertices.size(); ++i)
+        EXPECT_NEAR(restored.meshes[0].vertices[i].position.x, vertices[i].position.x, .001f);
+    EXPECT_EQ(transform->get_rotation(), (bgui::vec3{0.f, 0.f, 60.f}));
+    registry->entities.clear();
+    std::filesystem::remove_all(context->project_root);
 }

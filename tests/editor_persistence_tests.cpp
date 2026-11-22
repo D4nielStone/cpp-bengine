@@ -7,6 +7,7 @@
 
 #include "components/camera.hpp"
 #include "components/code.hpp"
+#include "components/directional_light.hpp"
 #include "components/physics.hpp"
 #include "components/point_light.hpp"
 #include "components/spot_light.hpp"
@@ -88,6 +89,10 @@ TEST(ProjectPersistenceTest, ReloadsSceneInstancesAndRendererFlags) {
     source->local_instances = true;
     source->particle_layer = true;
     source->bounds_padding = 1.25f;
+    Bubble::foliage_settings foliage_settings;
+    foliage_settings.width=4; foliage_settings.depth=4; foliage_settings.density=2; foliage_settings.seed=77;
+    source->foliage=std::make_shared<Bubble::foliage>();
+    ASSERT_TRUE(source->foliage->configure(foliage_settings));
     std::vector<commons::transform> instances(2);
     instances[1].set_position({1, 2, 3});
     source->m_modelo->meshes[0].setInstances(std::move(instances));
@@ -102,6 +107,10 @@ TEST(ProjectPersistenceTest, ReloadsSceneInstancesAndRendererFlags) {
     EXPECT_TRUE(restored->local_instances);
     EXPECT_TRUE(restored->particle_layer);
     EXPECT_FLOAT_EQ(restored->bounds_padding, 1.25f);
+    ASSERT_TRUE(restored->foliage);
+    EXPECT_NE(restored->foliage,source->foliage);
+    EXPECT_EQ(restored->foliage->settings(),foliage_settings);
+    EXPECT_EQ(restored->foliage->instances().size(),32u);
     ASSERT_EQ(restored->m_modelo->meshes[0].instances().size(), 2u);
     EXPECT_EQ(restored->m_modelo->meshes[0].instances()[1].get_position(), (bgui::vec3{1, 2, 3}));
 }
@@ -924,6 +933,9 @@ TEST(ProjectPersistenceTest, RoundTripsSoundComponents) {
     player->radius = 18.f;
     player->looping = true;
     player->play_on_awake = true;
+    player->pan_curve[1].left = .35f;
+    player->mirror_pan = false;
+    const auto pan_curve = player->pan_curve;
 
     editor::ui::project_persistence_system persistence(registry, editor_camera.id);
     const auto path = temporary_project_path();
@@ -942,6 +954,8 @@ TEST(ProjectPersistenceTest, RoundTripsSoundComponents) {
     EXPECT_FLOAT_EQ(player->radius, 18.f);
     EXPECT_TRUE(player->looping);
     EXPECT_TRUE(player->play_on_awake);
+    EXPECT_EQ(player->pan_curve, pan_curve);
+    EXPECT_FALSE(player->mirror_pan);
     const auto snapshot_directory = temporary_project_path();
     std::filesystem::create_directory(snapshot_directory);
     const auto snapshot = snapshot_directory / "runtime.bengine";
@@ -950,6 +964,8 @@ TEST(ProjectPersistenceTest, RoundTripsSoundComponents) {
     ASSERT_TRUE(persistence.load(snapshot.string(), error)) << error;
     player = registry->get<commons::sound_player>(entity.id);
     ASSERT_NE(player, nullptr);
+    EXPECT_EQ(player->pan_curve, pan_curve);
+    EXPECT_FALSE(player->mirror_pan);
     EXPECT_EQ(std::filesystem::path(player->clip), path.parent_path() / "audio/ambience.ogg");
     std::filesystem::remove_all(snapshot_directory);
     remove_project_files(path);
@@ -1285,27 +1301,58 @@ TEST(ProjectPersistenceTest, ManagesSceneFilesAndSwitchesWithoutLosingProjectSet
     EXPECT_TRUE(registry->is_alive(72));
 }
 
-TEST(ProjectCreationTest, EmptyAndFppTemplatesStartWithNeutralGrayCameras) {
+TEST(ProjectCreationTest, FppCourseHasPortableGeometryLightingAndPhysics) {
     for (auto type : {editor::ui::project_template::empty, editor::ui::project_template::fpp}) {
         const auto unique = temporary_project_path();
         const auto folder = unique.parent_path() / unique.stem();
-        struct cleanup { std::filesystem::path path; ~cleanup() { std::error_code ec; std::filesystem::remove_all(path, ec); } } cleanup{folder};
+        const auto moved = folder.string() + "-moved";
+        struct cleanup {
+            std::filesystem::path original, moved;
+            ~cleanup() { std::error_code ec; std::filesystem::remove_all(original, ec); std::filesystem::remove_all(moved, ec); }
+        } cleanup{folder, moved};
         std::string error;
         ASSERT_TRUE(editor::ui::create_project_files(folder, error, type)) << error;
+        std::filesystem::rename(folder, moved);
         auto registry = std::make_shared<commons::ecs>();
         auto entity = registry->create(); registry->add<commons::camera>(entity);
         editor::ui::project_persistence_system persistence(registry, entity.id);
-        ASSERT_TRUE(persistence.load(editor::ui::project_file_path(folder).string(), error)) << error;
-        int cameras = 0;
-        registry->cada<commons::camera>([&](std::uint32_t id) {
-            const auto camera = registry->get<commons::camera>(id);
-            ++cameras;
-            EXPECT_FLOAT_EQ(camera->config.sky_solid_color.r, camera->config.sky_solid_color.g);
-            EXPECT_FLOAT_EQ(camera->config.sky_solid_color.g, camera->config.sky_solid_color.b);
-            EXPECT_NEAR(camera->config.sky_solid_color.r, .16f, 1.f/255);
-            EXPECT_EQ(camera->config.atmosphere_zenith, (bgui::vec3{.16f,.16f,.16f}));
+        ASSERT_TRUE(persistence.load(editor::ui::project_file_path(moved).string(), error)) << error;
+        const auto editor_camera = registry->get<commons::camera>(entity.id);
+        EXPECT_EQ(editor_camera->config.atmosphere_zenith, (bgui::vec3{.16f,.16f,.16f}));
+        int models = 0, obstacles = 0, gameplay_cameras = 0, suns = 0;
+        registry->cada<commons::renderer>([&](std::uint32_t id) {
+            ++models;
+            const auto model = registry->get<commons::renderer>(id)->m_modelo;
+            ASSERT_NE(model, nullptr);
+            EXPECT_FALSE(model->meshes.empty());
+            EXPECT_EQ(std::filesystem::path(model->get_source_path()).parent_path(),
+                std::filesystem::path(moved) / "assets" / "models");
+            if (registry->entity_names[id].starts_with("Slalom wall")) {
+                ++obstacles;
+                EXPECT_NE(registry->get<commons::physics>(id), nullptr);
+            }
         });
-        EXPECT_GT(cameras, 0);
+        registry->cada<commons::camera>([&](std::uint32_t id) {
+            if (id == entity.id) return;
+            ++gameplay_cameras;
+            const auto& config = registry->get<commons::camera>(id)->config;
+            EXPECT_TRUE(config.fog_enabled);
+            EXPECT_EQ(config.post_processing.occlusion, commons::ambient_occlusion_mode::ssao);
+        });
+        registry->cada<commons::directional_light>([&](std::uint32_t id) {
+            ++suns;
+            EXPECT_TRUE(registry->get<commons::directional_light>(id)->shadows);
+        });
+        if (type == editor::ui::project_template::fpp) {
+            EXPECT_GE(models, 15);
+            EXPECT_EQ(obstacles, 5);
+            EXPECT_EQ(gameplay_cameras, 1);
+            EXPECT_EQ(suns, 1);
+        } else {
+            EXPECT_EQ(models, 0);
+            EXPECT_EQ(gameplay_cameras, 0);
+            EXPECT_EQ(suns, 0);
+        }
     }
 }
 
@@ -1340,4 +1387,29 @@ TEST(PrefabPersistence, ExportsOnlySubtreeAndInstantiatesWithUndo) {
     EXPECT_FALSE(editor::ui::instantiate_prefab(context, path, error));
     EXPECT_EQ(registry->live_entities.size(), 6u);
     std::filesystem::remove(path);
+}
+
+TEST(ProjectPersistenceSceneSwitch, AutosaveKeepsExternalEditsAndTheLiveSceneOnConflict) {
+    const auto unique = temporary_project_path();
+    const auto folder = unique.parent_path() / unique.stem();
+    std::filesystem::create_directory(folder);
+    struct cleanup {
+        std::filesystem::path path;
+        ~cleanup() { std::error_code ignored; std::filesystem::remove_all(path, ignored); }
+    } cleanup{folder};
+    auto registry = std::make_shared<commons::ecs>();
+    auto editor_camera = registry->create();
+    registry->add<commons::camera>(editor_camera);
+    editor::ui::project_persistence_system persistence(registry, editor_camera.id);
+    const auto project = (folder / "project.bengine").string();
+    std::string error;
+    ASSERT_TRUE(persistence.save(project, error)) << error;
+    const auto scene = persistence.active_scene();
+    registry->create(42);
+    std::ofstream(scene, std::ios::app) << "\n ";
+    const auto external = read_file(scene);
+    EXPECT_FALSE(persistence.save_before_scene_switch(project, error));
+    EXPECT_FALSE(error.empty());
+    EXPECT_EQ(read_file(scene), external);
+    EXPECT_TRUE(registry->is_alive(42));
 }

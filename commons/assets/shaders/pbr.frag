@@ -52,6 +52,7 @@ struct SpotLight {
     float shadowStrength;
 };
 
+uniform bool foliageEnabled = false;
 uniform bool shadowEnabled;
 uniform sampler2D shadowMap;
 uniform sampler2D spotShadowMap;
@@ -205,6 +206,11 @@ void main() {
         + vec2(material.uvOffsetX, material.uvOffsetY);
 
     vec4 albedo = (use_tex_albedo ? texture(tex_albedo, novoUv) : vec4(1.0)) * material.albedo;
+    if (foliageEnabled) {
+        if (albedo.a < .4) discard;
+        // Foliage carries its deterministic brightness in normal length; lighting normalizes it below.
+        albedo.rgb *= length(Normal);
+    }
     float metallic = clamp(material.metallic * (use_tex_metallic ? texture(tex_metallic, novoUv).r : 1.0), 0.0, 1.0);
     float roughness = clamp(material.roughness * (use_tex_roughness ? texture(tex_roughness, novoUv).r : 1.0), 0.04, 1.0);
     float ao = clamp(material.ao * (use_tex_ao ? texture(tex_ao, novoUv).r : 1.0), 0.0, 1.0);

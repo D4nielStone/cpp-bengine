@@ -1,5 +1,6 @@
 #pragma once
 
+#include "lua_completion_rules.hpp"
 #include <algorithm>
 #include <cctype>
 #include <optional>
@@ -14,54 +15,37 @@ struct lua_completion {
     std::size_t end{};
     std::vector<std::string> members;
     std::string receiver_type;
-    std::string description(const std::string& member) const {
-        return receiver_type == "camera" && member == "backgroundColor"
-            ? "Cor do céu. Câmeras novas usam cinza neutro: Color(0.16, 0.16, 0.16, 1). Cenas existentes preservam suas cores." : "";
+    lua_symbols symbols;
+    std::string description(const std::string& name) const {
+        const auto it = symbols.find(name);
+        return it == symbols.end() ? "" : it->second.documentation;
     }
 };
 
-// A deliberately small catalog of the engine API, not a Lua language server.
-inline std::optional<lua_completion> complete_lua(std::string_view source, std::size_t cursor) {
+inline std::optional<lua_completion> complete_lua(std::string_view source, std::size_t cursor,
+    const lua_symbols& project = {}) {
     if (cursor > source.size()) return std::nullopt;
-    // Keep byte offsets while masking comments and all Lua string forms.
-    std::string code(source);
-    bool inside = false;
-    for (std::size_t i = 0; i < source.size();) {
-        const auto begin = i;
-        bool comment = source.substr(i, 2) == "--";
-        if (comment) i += 2;
-        std::size_t bracket = i;
-        if (i < source.size() && source[i] == '[') {
-            auto end = i + 1;
-            while (end < source.size() && source[end] == '=') ++end;
-            if (end < source.size() && source[end] == '[') {
-                const auto closing = "]" + std::string(end - i - 1, '=') + "]";
-                const auto close = source.find(closing, end + 1);
-                i = close == std::string_view::npos ? source.size() : close + closing.size();
-                if (cursor > begin && (close == std::string_view::npos || cursor < i)) inside = true;
-            }
+    auto [code, inside, quote] = mask_lua(source, cursor);
+    if (inside) {
+        if (quote == source.npos) return std::nullopt;
+        static const std::regex lookup(R"(\bGlobals\s*\.\s*(Get|Set|Has|Remove)\s*\(\s*$)");
+        if (!std::regex_search(code.cbegin(), code.cbegin() + quote, lookup)) return std::nullopt;
+        const auto prefix = source.substr(quote + 1, cursor - quote - 1);
+        auto visible = declared_lua_symbols(source, code, quote, true);
+        visible.insert(project.begin(), project.end());
+        lua_completion result{quote + 1, cursor, {}, "Globals", {}};
+        while (result.end < source.size() && lua_identifier(source[result.end])) ++result.end;
+        for (const auto& [qualified, symbol] : visible) {
+            if (!qualified.starts_with("Globals.")) continue;
+            auto key = qualified.substr(8);
+            if (!key.starts_with(prefix)) continue;
+            result.members.push_back(key);
+            result.symbols[key] = symbol;
         }
-        if (i == bracket) {
-            if (comment) {
-                const auto end = source.find('\n', i);
-                i = end == std::string_view::npos ? source.size() : end;
-                if (cursor > begin && cursor <= i) inside = true;
-            } else if (i < source.size() && (source[i] == '\'' || source[i] == '"')) {
-                const auto quote = source[i++];
-                bool closed = false;
-                while (i < source.size()) {
-                    if (source[i] == '\\') i = std::min(i + 2, source.size());
-                    else if (source[i++] == quote) { closed = true; break; }
-                }
-                if (cursor > begin && (cursor < i || (!closed && cursor == i))) inside = true;
-            } else { ++i; continue; }
-        }
-        for (auto j = begin; j < i; ++j) if (code[j] != '\n') code[j] = ' ';
+        if (result.members.empty()) return std::nullopt;
+        return result;
     }
-    if (inside) return std::nullopt;
-    auto identifier = [](char c) {
-        return std::isalnum(static_cast<unsigned char>(c)) || c == '_';
-    };
+    const auto identifier = lua_identifier;
     auto start = cursor;
     while (start && identifier(source[start - 1])) --start;
     const bool member = start && (source[start - 1] == '.' || source[start - 1] == ':');
@@ -86,22 +70,13 @@ inline std::optional<lua_completion> complete_lua(std::string_view source, std::
             if (const auto comment = value.find("--"); comment != std::string::npos)
                 value.erase(comment);
             value.erase(value.find_last_not_of(" \t\r") + 1);
-            if (value.find("GetComponent") != std::string::npos &&
-                (value.find("\"Transform\"") != std::string::npos || value.find("'Transform'") != std::string::npos))
-                type = "transform";
-            else if (value.find("GetComponent") != std::string::npos &&
-                (value.find("\"Renderer\"") != std::string::npos || value.find("'Renderer'") != std::string::npos))
-                type = "renderer";
-            else if (value.find("GetComponent") != std::string::npos && value.find("Rigidbody") != std::string::npos) type = "rigidbody";
-            else if (value.find("GetComponent") != std::string::npos && value.find("DirectionalLight") != std::string::npos) type = "directionalLight";
-            else if (value.find("GetComponent") != std::string::npos && value.find("PointLight") != std::string::npos) type = "pointLight";
-            else if (value.find("GetComponent") != std::string::npos && value.find("SpotLight") != std::string::npos) type = "spotLight";
-            else if (value.find("GetComponent") != std::string::npos && value.find("SoundListener") != std::string::npos) type = "soundListener";
-            else if (value.find("GetComponent") != std::string::npos && value.find("SoundPlayer") != std::string::npos) type = "soundPlayer";
-            else if (value.find("GetComponent") != std::string::npos && value.find("Camera") != std::string::npos) type = "camera";
-            else if (value.find("GetComponent") != std::string::npos && value.find("Pathfinder") != std::string::npos) type = "pathfinder";
-            else if (value.find("GetComponent") != std::string::npos && value.find("Animation") != std::string::npos) type = "animation";
-            else if (value.find("GetComponent") != std::string::npos && value.find("HUD") != std::string::npos) type = "hud";
+            static const std::regex component_call(R"(GetComponent\s*\(\s*["'](\w+)["']\s*\))");
+            std::smatch component;
+            if (std::regex_search(value, component, component_call)) {
+                const auto& components = lua_completion_rules().components;
+                const auto found = components.find(component[1].str());
+                type = found == components.end() ? "" : found->second;
+            }
             else if (value.find(":AddHUD(") != std::string::npos) type = "hud";
             else if (std::regex_search(value, std::regex(R"(^[A-Za-z_][A-Za-z0-9_]*:(Add|Get|Find)\()"))) {
                 const auto receiver = value.substr(0, value.find(':'));
@@ -116,64 +91,26 @@ inline std::optional<lua_completion> complete_lua(std::string_view source, std::
         }
     }
     std::vector<std::string> names;
+    lua_symbols symbols;
+    const auto& rules = lua_completion_rules();
+    const auto key = member ? type + (methods ? ":" : ".") : "root";
+    if (const auto group = rules.groups.find(key); group != rules.groups.end()) {
+        names = group->second;
+        for (const auto& name : names) {
+            const auto qualified = member ? type + "." + name : name;
+            if (const auto it = rules.details.find(qualified); it != rules.details.end())
+                symbols[name] = it->second;
+        }
+    }
     if (!member) {
-        names = {"Color", "Debug", "Destroy", "GameObject", "Globals", "Shader", "Input", "SceneManager", "Time", "Vector3", "bubble",
-            "gameObject", "transform", "print", "setup", "update"};
-    } else if (type == "Globals" && !methods) {
-        names = {"Set", "Get", "Has", "Remove", "Clear"};
-    } else if (type == "Shader" && !methods) {
-        names = {"GetUniforms"};
-    } else if (type == "renderer") {
-        names = {"SetShader", "SetUniform", "RemoveUniform"};
-        if (!methods) names.insert(names.end(), {"enabled", "visible", "castShadows", "receiveShadows"});
-    } else if (type == "SceneManager" && !methods) {
-        names = {"LoadScene", "ReloadScene", "GetActiveScene", "GetLastError", "IsLoading"};
-    } else if (type == "pathfinder") {
-        names = {"Configure", "FindPath", "GetPath", "Clear"};
-    } else if (type == "animation") {
-        names = {"Play", "Pause", "Stop", "Seek", "CrossFade", "SetSpeed"};
-        if (!methods) names.insert(names.end(), {"time", "isPlaying", "isBlending", "speed"});
-    } else if (type == "hud") {
-        names = {"Add", "Get", "Find"};
-        if (!methods) names.insert(names.end(), {"enabled", "count"});
-    } else if (type == "hudElement") {
-        names = {"ConsumeClick", "SetScreenPosition"};
-        if (!methods) names.insert(names.end(), {"text", "visible", "width", "height", "scale", "position", "absolute", "id", "callback", "font", "image", "shader", "relative", "opacity", "padding", "margin", "alignment", "borderSize", "borderRadius", "color", "background", "hoverColor", "pressedColor", "borderColor"});
-    } else if (type == "color" && !methods) {
-        names = {"r", "g", "b", "a"};
-    } else if (type == "transform") {
-        names = {"Rotate", "Translate"};
-        if (!methods) names.insert(names.end(), {"eulerAngles", "localEulerAngles", "localPosition", "localScale", "position"});
-    } else if (type == "vector3" || (type == "Vector3" && !methods)) {
-        names = {"cross", "distance", "dot", "length", "lerp", "normalized"};
-        if (type == "vector3" && !methods) names.insert(names.end(), {"x", "y", "z"});
-    } else if (type == "gameObject") {
-        names = {"AddHUD", "GetComponent", "IsCollidingWith", "IsDescendantOf", "IsOverlappingTrigger", "SetParent"};
-        if (!methods) names.insert(names.end(), {"id", "transform"});
-    } else if (type == "camera") {
-        names = {"screenToWorld", "traceRay", "worldToScreen", "SetUniform", "RemoveUniform"};
-        if (!methods) names.insert(names.end(), {"postProcessShader", "postProcessPasses", "forward", "fieldOfView", "aspect", "nearClipPlane",
-            "farClipPlane", "orthographic", "orthographicSize", "backgroundColor", "useSkybox",
-            "viewportWidth", "viewportHeight", "skyboxImage", "fogEnabled", "fogColor", "fogDensity"});
-    } else if (type == "rigidbody") {
-        names = {"AddForce", "SetLinearFactor", "SetAngularFactor"};
-        if (!methods) names.insert(names.end(), {"mass", "friction", "restitution", "velocity"});
-    } else if (type == "spotLight" && methods) {
-        names = {"GetWorldDirection", "SetInnerCutoff", "SetOuterCutoff"};
-    } else if (!methods) {
-        if (type == "directionalLight") names = {"direction", "ambient", "color", "intensity", "shadows", "shadowDistance", "shadowBias", "shadowStrength"};
-        else if (type == "pointLight") names = {"position", "color", "intensity", "constant", "linear", "quadratic"};
-        else if (type == "spotLight") names = {"position", "worldPosition", "direction", "worldDirection", "color", "intensity", "constant", "linear", "quadratic", "innerCutoff", "outerCutoff", "shadows", "shadowDistance", "shadowBias", "shadowStrength"};
-        else if (type == "soundListener") names = {"enabled"};
-        else if (type == "soundPlayer") names = {"clip", "volume", "pitch", "radius", "looping", "playOnAwake", "Play", "Pause", "Resume", "Stop", "isPlaying"};
-        else if (type == "GameObject") names = {"Find"};
-        else if (type == "Time") names = {"deltaTime", "time"};
-        else if (type == "Input") names = {"GetAxis", "GetKey", "GetMouseDelta", "SetMouseCaptured"};
-        else if (type == "Debug") names = {"Log"};
-        else if (type == "bubble") names = {"delta_time", "entity", "input", "log", "meuID", "transform"};
-        else if (type == "bubble.transform") names = {"get_position", "get_rotation", "move_forward", "move_right", "set_rotation"};
-        else if (type == "bubble.input") names = {"is_key_down", "mouse_delta", "set_mouse_captured"};
-        else if (type == "bubble.entity") names = {"get_position", "remove_physics", "set_visible"};
+        auto visible = project;
+        for (auto& [name, symbol] : declared_lua_symbols(source, code, start, false))
+            visible[name] = std::move(symbol);
+        for (auto& [name, symbol] : visible) {
+            if (name.starts_with("Globals.")) continue;
+            names.push_back(name);
+            symbols[name] = std::move(symbol);
+        }
     }
     const auto prefix = source.substr(start, cursor - start);
     names.erase(std::remove_if(names.begin(), names.end(), [&](const auto& name) {
@@ -181,8 +118,9 @@ inline std::optional<lua_completion> complete_lua(std::string_view source, std::
     }), names.end());
     if (names.empty()) return std::nullopt;
     std::sort(names.begin(), names.end());
+    names.erase(std::unique(names.begin(), names.end()), names.end());
     auto end = cursor;
     while (end < source.size() && identifier(source[end])) ++end;
-    return lua_completion{start, end, std::move(names), std::move(type)};
+    return lua_completion{start, end, std::move(names), std::move(type), std::move(symbols)};
 }
 }

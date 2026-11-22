@@ -15,10 +15,13 @@ struct lua_script_template {
 
 inline constexpr std::array lua_script_templates{
     lua_script_template{"Arquivo em branco", R"lua(--@property {"name":"my_property","type":"number","default":0}
+-- Time.Wait(segundos) pausa setup ou update e retoma na linha seguinte.
 -- Compartilhe valores com Globals.Set("pontos", 0) e Globals.Get("pontos").
 -- camera:SetUniform("intensity", "float", 1) configura filtros GLSL.
 -- camera.postProcessPasses = {"shaders/ps1.frag"} adiciona passes após o filtro base.
--- SoundPlayer oferece Play/Pause/Resume/Stop e isPlaying (somente leitura).
+-- Renderer:ConfigureFoliage([[{"density":16,"seed":1,"species":[0]}]]) cria campo GPU (malhas base zero).
+-- Renderer:ClearFoliage() restaura renderização comum. Veja docs/lua-api/foliage.md.
+-- Renderer:SetInstances(1, {{position = Vector3(0, 0, 0)}}) cria instâncias na primeira malha.
 function setup() end
 
 function update() end
@@ -28,9 +31,12 @@ function update() end
 --@property {"name":"move_speed","type":"number","default":5}
 --@property {"name":"mouse_sensitivity","type":"number","default":0.12}
 
+-- Time.Wait(0) aguarda o próximo quadro em setup ou update.
 -- Globals.Set/Get compartilham valores entre scripts da cena.
 -- A câmera aceita postProcessShader, postProcessPasses e SetUniform(nome, tipo, valor).
--- SoundPlayer:Play/Pause/Resume/Stop controlam áudio 3D no componente de som.
+-- Renderer:ConfigureFoliage(json) cria campos GPU; ClearFoliage() restaura a malha.
+-- Configure player no campo com o ID properties.player para interação GPU.
+-- Veja Foliage e os exemplos de grama na Referência da API.
 local enabled = false
 local camera_offset
 

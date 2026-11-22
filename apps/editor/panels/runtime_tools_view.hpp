@@ -10,6 +10,7 @@ namespace editor::ui {
 // Retain the panel type for existing editor integrations and workspace ownership.
 class runtime_tools_view final : public panel {
 public:
+    runtime_tools_view(std::shared_ptr<editor_context>, std::shared_ptr<commons::render_system>);
     runtime_tools_view(commons::window&, std::shared_ptr<editor_context>, std::shared_ptr<commons::render_system>);
     void build(bgui::dock&) override;
     void update() override;

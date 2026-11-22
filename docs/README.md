@@ -1,22 +1,16 @@
-# Documentação do Bubble Engine
+# Usar o Bubble Engine
 
-## Referência de API
+## API Lua
 
-- [API Lua](./LUA_API.md) — índice da referência completa.
-- [Guias e referência Lua](./lua-api/README.md) — ciclo de vida, objetos, componentes, entrada e propriedades.
-- [Física e colisão](./PHYSICS.md)
-- [Importação de modelos 3D](./MODEL_IMPORT.md)
+[Referência Lua](lua-api/README.md) · [Componentes](lua-api/components.md) · [Entrada e tempo](lua-api/input-time-debug.md)
 
-## Editor, projetos e desenvolvimento
+## Tutoriais
 
-- [Painéis do editor](./EDITOR_PANELS.md)
-- [Grafo de cenas e scripts Lua em blocos](./SCENE_WORKFLOW.md)
-- [Animação por keyframes](./ANIMATION.md)
-- [Fachada BGUI para painéis personalizados](../external/cpp-bgui/docs/PANEL_FACADE.md)
-- [Ciclo de vida do ECS](./ECS_LIFETIME.md)
-- [Propriedades Lua no Inspector](./LUA_PROPERTIES.md)
-- [Versionamento e migrações](./versioning-and-releases.md)
-- [Benchmarks](./BENCHMARKS.md)
-- [Idiomas do editor e referência Lua integrada](./LOCALIZATION.md)
-- [Estabilização e validação](./STABILIZATION.md)
-- [Avaliação de estabilidade](./STABILITY_ASSESSMENT.md)
+- [Centralizar um título, escolher uma fonte e editar a HUD](tutoriais/hud.md)
+- [Gerar terreno com Perlin e plantar grama com LOD](tutoriais/terreno.md)
+- [Escrever um filtro Gaussian blur](tutoriais/shaders.md)
+- [Iluminar a estufa com bloom, flare e raios solares](lua-api/visual-effects.md)
+
+## Editor
+
+[Fluxos de edição](EDITOR_WORKFLOWS.md) · [Grafo de cenas](SCENE_WORKFLOW.md) · [Importação de modelos](MODEL_IMPORT.md) · [Animação](ANIMATION.md) · [Materiais](MATERIAL_ASSETS.md) · [Profiler](PROFILER.md)

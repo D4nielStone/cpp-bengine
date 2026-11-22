@@ -18,7 +18,7 @@ struct hud_element {
     bgui::vec4 background{0.f}, hover_color{0.f}, pressed_color{0.f}, border_color{0.f};
     bool absolute{true};
     float padding{0}, margin{0};
-    int alignment{0};
+    int alignment{0}, anchor_x{0}, anchor_y{0};
     bgui::vec4 color{1.f,1.f,1.f,1.f};
     int parent{-1};
     float width{160}, height{40}, scale{0.35f};

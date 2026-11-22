@@ -11,7 +11,8 @@
 #include <elem/combo_box.hpp>
 #include "project_file_transaction.hpp"
 #include "lua_inputbox.hpp"
-#include "api_reference.hpp"
+#include "../services/terrain_generation.hpp"
+#include "../systems/desktop_link.hpp"
 #include "markdown.hpp"
 #include "model_import_dialog.hpp"
 #include "context_action_button.hpp"
@@ -134,6 +135,22 @@ public:
     }
 
     void open_text_document(const std::filesystem::path& path) { open_document(path); }
+
+    bool close_document_tab(bgui::window* window) {
+        if (!m_dock) return false;
+        update_document_editor();
+        if (!window && m_active_document && m_active_document->window && m_active_document->window->is_enabled())
+            window = m_active_document->window;
+        if (!window) return false;
+        for (const auto& [path, doc] : m_documents) {
+            if (doc.window != window) continue;
+            bgui::clear_keyboard_focus();
+            m_dock->remove_window(window);
+            update_document_editor();
+            return true;
+        }
+        return false;
+    }
 
     std::string document_contents(const std::filesystem::path& path) {
         update_document_editor();
@@ -424,6 +441,7 @@ public:
         for (auto& [path, doc] : m_documents)
             if (doc.window && m_dock) m_dock->remove_window(doc.window);
         m_documents.clear();
+        m_lua_index.clear();
         m_legacy_material_drafts.clear();
         m_active_document = nullptr;
         m_document_window = nullptr;
@@ -451,8 +469,8 @@ public:
         data << "bengine-session-1\n" << bgui::get_global_scale() << '\n' << std::quoted(m_current_directory.string()) << '\n'
              << std::quoted(m_active_document ? m_active_document->path.string() : "") << '\n';
         for (const auto& [file, doc] : m_documents) {
-            if (!doc.window && !doc.visual) continue;
             const bool dirty = doc.buffer != doc.original;
+            if (!doc.window && !doc.visual && !dirty) continue;
             data << std::quoted(file.string()) << ' ' << dirty << ' '
                  << std::quoted(dirty ? doc.buffer : "") << '\n';
         }
@@ -675,7 +693,6 @@ private:
             bgui::mode::wrap_content
         );
         status_row.style.layout.padding = bgui::vec4i{6, 2, 6, 2};
-        status_row.add<bgui::button>(tr("API Reference"), .30f, []() { open_api_reference(); });
         m_document_status = &status_row.add<bgui::text>("", .30f);
         m_document_status->style.layout.require_mode(
             bgui::mode::stretch,
@@ -762,9 +779,10 @@ private:
         } else {
             if (lower_extension(doc.path) == ".lua")
                 doc.editor = &m_document_body->add<lua_inputbox>(doc.buffer,
-                    [](const std::string& text) { return tr(text); });
+                    [](const std::string& text) { return tr(text); },
+                    [this, path = doc.path] { return project_symbols(path); });
             else
-                doc.editor = &panel::add_input(*m_document_body,
+                doc.editor = &m_document_body->add<document_inputbox>(
                     doc.buffer, "", .30f, nullptr, bgui::input_mode::multiline);
             doc.editor->style.layout.require_mode(bgui::mode::match_parent, bgui::mode::match_parent);
             doc.editor->style.layout.padding = bgui::vec4i{0};
@@ -804,6 +822,54 @@ private:
             add("\\b(if|else|for|while|return|class|struct|namespace|const|static|void|int|float|bool|local|function|then|end|require|include)\\b", {0.58f, 0.68f, 0.95f, 1.f});
         }
         return std::make_shared<const std::vector<rule>>(std::move(rules));
+    }
+
+    lua_symbols project_symbols(const std::filesystem::path& current) {
+        lua_symbols result;
+        std::error_code error;
+        const auto options = std::filesystem::directory_options::skip_permission_denied;
+        for (std::filesystem::recursive_directory_iterator it(m_project_root, options, error), end;
+             !error && it != end; it.increment(error)) {
+            const auto& path = it->path();
+            if (path.filename().string().starts_with(".")) {
+                it.disable_recursion_pending();
+                continue;
+            }
+            if (path == current || lower_extension(path) != ".lua" || !it->is_regular_file(error)) continue;
+            const auto doc = m_documents.find(path);
+            const auto stamp = it->last_write_time(error);
+            if (error) break;
+            auto& cached = m_lua_index[path];
+            if (doc != m_documents.end()) {
+                const auto& buffer = doc->second.editor ? doc->second.editor->get_buffer() : doc->second.buffer;
+                if (!cached.from_buffer || cached.buffer != buffer) {
+                    cached.buffer = buffer;
+                    cached.symbols = global_symbols(buffer);
+                    cached.from_buffer = true;
+                }
+            } else if (!cached.ready || cached.from_buffer || cached.stamp != stamp) {
+                std::ifstream input(path);
+                const std::string source{std::istreambuf_iterator<char>(input), {}};
+                cached.symbols = global_symbols(source);
+                cached.from_buffer = false;
+            }
+            cached.ready = true;
+            cached.stamp = stamp;
+            result.insert(cached.symbols.begin(), cached.symbols.end());
+        }
+        return result;
+    }
+
+    struct indexed_script {
+        bool ready{}, from_buffer{};
+        std::filesystem::file_time_type stamp;
+        std::string buffer;
+        lua_symbols symbols;
+    };
+    std::map<std::filesystem::path, indexed_script> m_lua_index;
+
+    static lua_symbols global_symbols(const std::string& source) {
+        return declared_lua_symbols(source, mask_lua(source, source.size()).code, source.size(), true);
     }
 
     void render_markdown(document& doc) {
@@ -933,7 +999,7 @@ private:
 
         m_active_document->original = m_active_document->buffer;
         update_document_editor();
-        set_document_status("Arquivo salvo.", false);
+        set_document_status("", false);
     }
 
     void set_document_status(const std::string& message, bool is_error) {
@@ -1052,6 +1118,10 @@ private:
         m_folder_targets.clear();
         clear_layout(*m_folder_sidebar);
         clear_layout(*m_file_area);
+        if (m_filter == files_view_filter::all_files)
+            m_folder_sidebar->add<bgui::button>(tr("Documentation"), .30f, [] {
+                open_desktop_link("https://github.com/D4nielStone/cpp-bengine/tree/main/docs");
+            });
         build_folder_tree(m_project_root, 0);
         build_file_list();
     }
@@ -1340,6 +1410,7 @@ private:
 
     context_actions file_actions() {
         context_actions actions{
+            {"Gerar terreno procedural...", [this] { show_terrain_generator(); }},
             {"Novo material...", [this]() { show_new_material_dialog(); }},
             {"Novo shader GLSL...", [this]() { show_new_shader_dialog(); }},
             {"Novo script Lua...", [this]() { show_new_script_dialog(); }},
@@ -1426,6 +1497,35 @@ private:
         modal.add<bgui::button>(tr("Cancelar"), .30f, [this, surface = &modal]() {
             m_new_asset_modal = nullptr;
             bgui::add_function([surface]() { bgui::get_layout().remove(surface); });
+        });
+    }
+
+    void show_terrain_generator() {
+        if (m_new_asset_modal) return;
+        auto& modal = bgui::get_layout().add<bgui::modal,bgui::layer::overlay>();
+        m_new_asset_modal = &modal;
+        modal.add<bgui::text>("Altura em Lua · coordenadas locais x, z",.32f);
+        auto& formula = panel::add_input(modal.content(),"3 * perlin(x / 12, z / 12)","Altura",.30f);
+        modal.add<bgui::text>("Largura e profundidade",.30f);
+        auto& size = modal.content().add<bgui::combo_box>(std::vector<std::string>{"16","32","64","128"},.30f,1);
+        modal.add<bgui::text>("Células por eixo",.30f);
+        auto& cells = modal.content().add<bgui::combo_box>(std::vector<std::string>{"8","16","32","48"},.30f,2);
+        modal.set_confirmation_text("Gerar");
+        modal.set_on_confirm([this,&formula,&size,&cells,directory=m_current_directory,project=m_project_root] {
+            m_new_asset_modal=nullptr;
+            if(project!=m_project_root || (m_can_modify_files && !m_can_modify_files())) return;
+            try {
+                if(!path_inside(std::filesystem::canonical(directory),std::filesystem::canonical(project)))
+                    throw std::runtime_error("Escolha uma pasta do projeto.");
+                auto folder=editor::generate_terrain(directory,formula.get_buffer(),std::stoi(cells.get_selected_option()),
+                    std::stof(size.get_selected_option()));
+                set_asset_status("Criados terrain.obj e grass.lua em " + folder.filename().string());
+                request_refresh();
+            } catch(const std::exception& error) { set_asset_status(error.what()); }
+        });
+        modal.add<bgui::button>(tr("Cancelar"),.30f,[this,surface=&modal] {
+            m_new_asset_modal=nullptr;
+            bgui::add_function([surface]{bgui::get_layout().remove(surface);});
         });
     }
 

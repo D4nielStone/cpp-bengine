@@ -85,6 +85,24 @@ e **S** (escalar). Arraste um eixo para transformar o modelo inteiro ou a seleç
 de faces, vértices ou arestas. **Enquadrar modelo** ajusta novamente a visualização.
 A geometria editada é aplicada ao objeto ao salvar, preservando seus materiais.
 
+Os painéis de cena e modelagem compartilham o mesmo gizmo. **L** alterna os eixos
+**globais/locais** antes do arrasto; a orientação fica fixa durante a manipulação.
+Em **G**, use as setas, os quadrados XY/XZ/YZ ou o centro para mover no plano da
+vista. Em **R**, use os anéis ou arraste o centro para rotação livre; o setor
+amarelo indica o ângulo aplicado. Em **S**, as extremidades cúbicas controlam um
+eixo e o centro escala uniformemente. **Ctrl** durante o arrasto ativa passos de
+0,5 unidade, 15 graus ou 10% de escala; **Shift** reduz o movimento a um décimo.
+Movimentos menores que o passo continuam acumulados. Na cena, a seleção múltipla
+usa o pivô do objeto ativo e gera uma única ação de desfazer/refazer; filhos de
+pais selecionados acompanham o pai sem receber a transformação duas vezes.
+
+O tamanho do gizmo é constante em pixels nas vistas perspectiva e ortográfica.
+Os controles respeitam as regiões visíveis do painel e permanecem sobre a cena.
+Transformações continuam armazenadas como posição, rotação e escala: escala
+global não uniforme de objetos oblíquos usa a decomposição desse formato, que
+não representa cisalhamento. Isso não altera o formato dos arquivos da cena.
+
+
 A câmera do painel de modelo tem visões **Normal** e **Orbital**, alternadas por
 **O** ou pelo botão de visão. O botão direito olha/orbita; scroll aproxima/afasta;
 Ctrl + Shift + arraste com o botão direito desloca a vista. A navegação usa os
@@ -288,3 +306,13 @@ retirada usam 480 × 360 unidades de interface. Grupos empilhados verticalmente
 cedem espaço aos vizinhos ao recolher. Ao tentar recolher o último grupo aberto
 de uma região com vários grupos, ele permanece expandido. As tabs laterais têm
 cantos arredondados e um indicador de seleção recuado das bordas.
+
+### Fluxos de edição de cenas e projetos
+
+- No viewport **Scene**, o menu **Add Entity** cria primitivas, câmera, luz direcional e spotlight. A criação seleciona o objeto e entra no histórico da cena.
+- **Ctrl+Tab** alterna as abas do grupo ativo. **Ctrl+Shift+Tab** volta uma aba. **Ctrl+W** fecha a aba de documento ativa e mantém o rascunho disponível para reabrir.
+- Em **Cenas**, abrir outra cena salva as mudanças de ECS da cena atual antes da troca. Rascunhos de texto e mudanças detectadas no disco são tratados como conflitos antes da troca. Em projetos com manifesto, a ação também redefine a cena inicial.
+- No grafo, arraste o fundo para navegar e use a roda do mouse para aproximar no ponto do cursor. Abra o roteiro de uma cena pelo painel de detalhes do nó ou selecione-a na lista de cenas do painel **Roteiro da cena**. Um nome vazio cria o roteiro principal, um nome preenchido cria um roteiro adicional.
+- **Source Control** consulta a branch e as alterações do projeto via Git. Selecione um arquivo para comparar a alteração preparada e a local no **Diff**. Use **Preparar** ou **Retirar** para alterar o índice. **Criar commit** usa os arquivos preparados e está disponível quando a pasta do projeto é a raiz do repositório.
+- Em **Modelagem**, **Animação de propriedades** abre o editor de `.banim`. **Clipes do modelo** abre a prévia das animações importadas. **Rig e pesos** abre as ferramentas de esqueleto e pintura de pesos.
+- O template **FPP · Circuito de obstáculos** está disponível no gerenciador inicial e na janela de novo projeto do editor. Use WASD e o mouse para atravessar o slalom e alcançar o portal laranja.

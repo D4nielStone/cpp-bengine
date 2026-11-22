@@ -50,6 +50,7 @@ public:
     using animation_assets_provider = std::function<std::vector<std::shared_ptr<commons::animation_clip>>() >;
     void set_animation_assets_provider(animation_assets_provider provider) { m_animation_assets_provider=std::move(provider); }
     bool save(const std::string& path, std::string& error) const;
+    bool save_before_scene_switch(const std::string& path, std::string& error) const;
     bool save_prefab(const std::string& path, std::uint32_t root, std::string& error) const;
     bool save_snapshot(const std::string& path, std::string& error) const;
     bool load(const std::string& path, std::string& error) const;
@@ -76,9 +77,17 @@ private:
     bool serialize_project(const std::string& path, std::string& error,
         bool write_files, std::string& snapshot, bool update_paths = true, std::optional<std::uint32_t> prefab_root = {}) const;
     struct saved_state {
+        struct file_revision {
+            std::filesystem::file_time_type modified;
+            std::uintmax_t size;
+            bool operator==(const file_revision&) const = default;
+        };
         std::string snapshot;
         std::filesystem::path scene_path;
+        std::optional<file_revision> manifest_revision, scene_revision;
     };
+    static std::optional<saved_state::file_revision> read_revision(const std::filesystem::path&);
+    void remember_saved_state(const std::string& path, std::string snapshot) const;
     mutable std::unordered_map<std::string, saved_state> m_saved_states;
     std::shared_ptr<commons::ecs> m_registry;
     std::uint32_t m_editor_camera_id;

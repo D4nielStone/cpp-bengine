@@ -384,11 +384,28 @@ void code::setup(const std::weak_ptr<physics_system>& physics_world) {
     f_setup = estado_lua["setup"];
     f_update = estado_lua["update"];
 
-    if (f_setup.valid()) {
-        sol::protected_function callback = f_setup;
-        const auto result = callback();
-        if (!result.valid()) throw result.get<sol::error>();
-    }
+    auto advance_script = estado_lua.script(R"lua(
+        local start, tick = setup, update
+        local create, resume, yield = coroutine.create, coroutine.resume, coroutine.yield
+        local worker = create(function()
+            if start then start() end
+            while true do
+                yield(0)
+                if tick then tick() end
+            end
+        end)
+        local remaining = 0
+        return function(dt)
+            remaining = remaining - dt
+            if remaining > 0 then return end
+            local ok, delay = resume(worker)
+            if not ok then error(delay, 0) end
+            remaining = delay or 0
+        end
+    )lua").get<sol::protected_function>();
+    estado_lua.registry()["bengine.advance_script"] = advance_script;
+    const auto result = advance_script(0);
+    if (!result.valid()) throw result.get<sol::error>();
 }
 
 bool code::load_properties(std::string& error) {
@@ -518,9 +535,9 @@ void code::update() {
             if(!result.valid()) { sol::error error=result; script_log::instance().write(my_object,error.what()); }
         }
     }
-    if (f_update.valid()) {
-        sol::protected_function callback = f_update;
-        const auto result = callback();
+    sol::protected_function advance_script = estado_lua.registry()["bengine.advance_script"];
+    if (advance_script.valid()) {
+        const auto result = advance_script(estado_lua["Time"]["deltaTime"].get<double>());
         if (!result.valid()) throw result.get<sol::error>();
     }
 }

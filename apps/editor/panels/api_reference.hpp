@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../core/localization.hpp"
+#include "../core/distribution_paths.hpp"
 #include "markdown.hpp"
 
 #include <bgui.hpp>
@@ -38,19 +39,35 @@ inline std::string markdown_catalog_lower(std::string value) {
     return value;
 }
 
-inline std::vector<markdown_document> markdown_catalog(const std::filesystem::path& root) {
+inline std::vector<markdown_document> markdown_catalog(const std::filesystem::path& root, bool reader_only=false) {
     if (!std::filesystem::is_directory(root))
         throw std::runtime_error("Markdown directory not found: " + root.string());
 
     std::vector<markdown_document> documents;
+    std::vector<std::string> guides;
+    if (reader_only) {
+        std::ifstream manifest(root/"editor-guides.txt");
+        for(std::string guide;std::getline(manifest,guide);) {
+            if(!guide.empty() && guide.back()=='\r') guide.pop_back();
+            guides.push_back(std::move(guide));
+        }
+    }
     for (const auto& entry : std::filesystem::recursive_directory_iterator(root)) {
         if (!entry.is_regular_file())
             continue;
 
         auto extension = markdown_catalog_lower(entry.path().extension().string());
-        if (extension != ".md" && extension != ".markdown")
-            continue;
-
+        const auto relative = entry.path().lexically_relative(root);
+        const auto parent = relative.parent_path();
+        const bool example = reader_only && parent=="lua-api/examples" && (extension==".lua" || extension==".frag");
+        if (!example && extension!=".md" && extension!=".markdown") continue;
+        auto category = parent.empty() ? tr("Documentation") : parent.generic_string();
+        if (reader_only) {
+            if (example || parent=="tutoriais" || relative=="lua-api/visual-effects.md") category=tr("Tutorials");
+            else if(parent=="lua-api" || relative=="LUA_API.md") category="lua-api";
+            else if(parent.empty() && std::ranges::find(guides,relative.string())!=guides.end()) category=tr("Editor");
+            else continue;
+        }
         std::ifstream input(entry.path(), std::ios::binary);
         if (!input)
             throw std::runtime_error("Could not read Markdown file: " + entry.path().string());
@@ -58,12 +75,12 @@ inline std::vector<markdown_document> markdown_catalog(const std::filesystem::pa
         if (input.bad())
             throw std::runtime_error("Could not read Markdown file: " + entry.path().string());
 
-        const auto relative = std::filesystem::relative(entry.path(), root);
-        const auto parent = relative.parent_path();
-        const auto category = parent.empty() || parent == "."
-            ? tr("Documentation")
-            : parent.generic_string();
-
+        if (example) {
+            auto title = relative.filename().string();
+            auto article = "# " + title + "\n\n```" + (extension==".lua" ? "lua" : "glsl") + "\n" + contents + "\n```\n";
+            documents.push_back({relative,category,std::move(title),std::move(article)});
+            continue;
+        }
         std::string title = relative.stem().string();
         size_t line_start = 0;
         while (line_start < contents.size()) {
@@ -159,16 +176,55 @@ inline std::filesystem::path api_reference_documentation_root() {
 #endif
 }
 
-inline void open_api_reference() {
+inline void install_visual_effect_examples(const std::filesystem::path& project) {
+    namespace fs = std::filesystem;
+#ifdef BENGINE_REPOSITORY_ROOT
+    const auto assets = editor::distribution::path("assets", BENGINE_REPOSITORY_ROOT "/commons/assets");
+#else
+    const auto assets = editor::distribution::path("assets", "commons/assets");
+#endif
+    const auto examples = api_reference_documentation_root() / "lua-api/examples";
+    const auto copy = [&project](const fs::path& source, const fs::path& relative) {
+        const auto root = fs::canonical(project);
+        const auto destination = fs::weakly_canonical(root / relative);
+        const auto inside = destination.lexically_relative(root);
+        if (inside.empty() || inside.is_absolute() || *inside.begin() == "..")
+            throw std::runtime_error("Example destination points outside the project: " + relative.string());
+        fs::create_directories(destination.parent_path());
+        fs::copy_file(source, destination, fs::copy_options::skip_existing);
+    };
+    for (const auto* name : {"gaussian_blur.frag","sun_atmosphere.frag", "bloom_grade.frag", "emissive.frag",
+                             "instanced_particles.vert", "pollen_additive.frag", "vegetation_wind.vert", "pbr.frag"})
+        copy(assets / "shaders" / name, fs::path("assets/shaders") / name);
+    for (const auto* name : {"modular_hud.lua","foliage_field.lua","shared_shader.lua","terrain_columns.lua"})
+        copy(examples / name, fs::path("scripts/examples") / name);
+    copy(examples / "grass_clump.obj", "assets/models/grass_clump.obj");
+    copy(examples / "grass_clump.mtl", "assets/models/grass_clump.mtl");
+}
+
+inline void open_api_reference(const std::filesystem::path& project = {}) {
     auto& modal = bgui::get_layout().add<bgui::modal, bgui::layer::overlay>();
     auto content = bgui::panel_content(modal.content());
     content.label(tr("API Reference"), .48f);
     auto& search = content.add<bgui::inputbox>("", tr("Search documentation"), .30f);
+    if (!project.empty()) {
+        auto tools = content.row();
+        auto& status = tools.add<bgui::text>("", .25f);
+        tools.add<bgui::button>("Copiar exemplos de efeitos", .27f, [project, &status] {
+            try {
+                install_visual_effect_examples(project);
+                status.set_buffer("Exemplos em assets/ e scripts/examples/. Arquivos existentes preservados.");
+            } catch (const std::exception& error) {
+                status.set_buffer(error.what());
+            }
+        });
+    }
+
 
     std::vector<markdown_document> documents;
     std::string load_error;
     try {
-        documents = markdown_catalog(api_reference_documentation_root());
+        documents = markdown_catalog(api_reference_documentation_root(),true);
     } catch (const std::exception& error) {
         load_error = error.what();
     }
@@ -185,6 +241,15 @@ inline void open_api_reference() {
     filters.native().style.layout.require_height(bgui::mode::pixel, 36);
     auto& category = filters.add<bgui::combo_box>(category_options, .30f);
     category.style.layout.require_width(bgui::mode::stretch);
+    const auto tutorials=std::find(categories.begin(),categories.end(),tr("Tutorials"));
+    if(tutorials!=categories.end()) {
+        const size_t tutorial_index=size_t(tutorials-categories.begin())+1;
+        auto& shortcut=filters.add<bgui::button>(tr("Tutorials"),.30f,[&category,&search,tutorial_index] {
+            search.m_enter_func("");
+            category.set_selected_index(tutorial_index);
+        });
+        shortcut.add_class("api-tutorials");
+    }
 
     auto& viewport = content.add<api_reference_body>();
     auto& panes = viewport.add<bgui::linear>(bgui::orientation::horizontal);
@@ -232,7 +297,7 @@ inline void open_api_reference() {
             if (auto* button = dynamic_cast<bgui::button*>(child.get())) {
                 const bool active = button->id == "api-document-" + std::to_string(selected);
                 button->style.visual.background.normal = active
-                    ? bgui::color{.22f, .22f, .22f, 1.f} : bgui::color{0.f, 0.f, 0.f, 0.f};
+                    ? bgui::color{.13f, .27f, .33f, 1.f} : bgui::color{0.f, 0.f, 0.f, 0.f};
                 button->mark_style_dirty();
             }
         }

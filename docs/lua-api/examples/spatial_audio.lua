@@ -1,4 +1,5 @@
 -- Attach to an entity with SoundPlayer and Transform; clip is project-relative.
+-- Stereo pan is edited in the Inspector; radius controls only distance attenuation.
 local elapsed = 0
 local started = false
 function setup()

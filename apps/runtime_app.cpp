@@ -21,6 +21,9 @@
 #include <lay/linear.hpp>
 
 #include <cstddef>
+#include <cstdlib>
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
 #include <array>
 #include <iomanip>
 #include <iostream>
@@ -191,6 +194,7 @@ int main(const int argc, char** argv) {
 
     try {
     commons::window window("Bubble Engine - Runtime");
+    if (!test_spec_path.empty() && std::getenv("BENGINE_PROFILE_HIDDEN")) glfwHideWindow(glfwGetCurrentContext());
     auto registry = window.get_ecs();
     auto ui = window.add<commons::ui_system>();
 
@@ -239,6 +243,7 @@ int main(const int argc, char** argv) {
     );
 
     auto render_system = std::make_shared<commons::render_system>();
+    render_system->set_profile_view("Runtime");
     render_system->set_camera_filter([&game_camera](std::uint32_t entity) {
         return entity == game_camera->my_object;
     });

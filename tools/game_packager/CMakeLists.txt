@@ -10,3 +10,6 @@ target_include_directories(game_packager PRIVATE ../../external/rapidjson/includ
 
 target_include_directories(game_packager PRIVATE ../../commons/include)
 target_link_libraries(game_packager PRIVATE ZLIB::ZLIB)
+if(MINGW)
+    target_link_options(game_packager PRIVATE -municode)
+endif()

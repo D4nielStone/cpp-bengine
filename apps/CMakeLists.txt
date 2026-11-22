@@ -23,6 +23,7 @@ if(BUILD_EDITOR OR BUILD_TESTING)
 
     add_library(editor_services STATIC
         editor/services/editor_api.cpp
+        editor/services/terrain_generation.cpp
         editor/services/visual_lua.cpp
         editor/services/scene_graph.cpp
         editor/panels/scene_workflow.cpp

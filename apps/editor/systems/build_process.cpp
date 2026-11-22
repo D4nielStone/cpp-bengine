@@ -85,6 +85,12 @@ bool build_process::start(const std::filesystem::path& repository_root,
     std::string& error)
 {
     const std::string format = options.single_executable ? "single" : "folder";
+    const auto distribution_root = editor::distribution::root();
+    const bool packaged_export = !distribution_root.empty() && !project_file.empty();
+    if (packaged_export && !std::filesystem::is_regular_file(distribution_root / "export-keys.json")) {
+        error = "Release export metadata is missing. Extract a complete Bubble Engine release.";
+        return false;
+    }
 #ifdef BENGINE_PACKAGER_PATH
     std::filesystem::path packager = editor::distribution::path(
 #ifdef _WIN32
@@ -140,7 +146,11 @@ bool build_process::start(const std::filesystem::path& repository_root,
         (project_file.empty() ? "compile_runtime.sh" : "platform_build.sh");
 #endif
     std::error_code filesystem_error;
-    if (!std::filesystem::is_regular_file(script, filesystem_error)) {
+    if (packaged_export && packager.empty()) {
+        error = "The bundled game packager is missing. Extract a complete Bubble Engine release.";
+        return false;
+    }
+    if (!packaged_export && !std::filesystem::is_regular_file(script, filesystem_error)) {
         error = "Platform build script not found: " + script.string();
         return false;
     }
@@ -180,6 +190,12 @@ bool build_process::start(const std::filesystem::path& repository_root,
             return false;
         }
     }
+    const auto runtime_template = options.runtime_template.empty()
+        ? std::filesystem::path{} : std::filesystem::absolute(options.runtime_template, filesystem_error);
+    if (filesystem_error) {
+        error = "Could not resolve runtime template: " + filesystem_error.message();
+        return false;
+    }
     m_exit_code = -1;
 #ifdef _WIN32
     SECURITY_ATTRIBUTES security_attributes{};
@@ -200,7 +216,6 @@ bool build_process::start(const std::filesystem::path& repository_root,
         return false;
     }
 
-    const auto& wrapper = script;
     STARTUPINFOW startup_info{};
     startup_info.cb = sizeof(startup_info);
     startup_info.dwFlags = STARTF_USESTDHANDLES;
@@ -211,7 +226,7 @@ bool build_process::start(const std::filesystem::path& repository_root,
     std::wstring command =
         L"powershell.exe -NoLogo -NoProfile -NonInteractive "
         L"-ExecutionPolicy Bypass -File " +
-        quote_argument(wrapper.wstring()) +
+        quote_argument(script.wstring()) +
         L" -Target " + std::wstring(name.begin(), name.end()) +
         L" -RepositoryRoot " + quote_argument(repository_root.wstring()) +
         L" -BuildDirectory " + quote_argument(build_directory.wstring()) +
@@ -219,10 +234,18 @@ bool build_process::start(const std::filesystem::path& repository_root,
         (project_file.empty() ? L"" : L" -ProjectFile " + quote_argument(project_file.wstring()) +
             L" -Workspace " + quote_argument(workspace.wstring()) +
             L" -Format " + std::wstring(format.begin(), format.end()) +
-            (options.runtime_template.empty() ? L"" : L" -RuntimeTemplate " + quote_argument(options.runtime_template.wstring())) +
+            (options.runtime_template.empty() ? L"" : L" -RuntimeTemplate " + quote_argument(runtime_template.wstring())) +
             (packager.empty() ? L"" : L" -Packager " + quote_argument(packager.wstring())));
+    if (packaged_export) {
+        command = quote_argument(packager.wstring()) + L" export-release " +
+            quote_argument(distribution_root.wstring()) + L" " + quote_argument(project_file.wstring()) +
+            L" " + quote_argument(build_directory.wstring()) + L" " + quote_argument(workspace.wstring()) +
+            L" " + quote_argument(m_progress_path.wstring()) +
+            L" " + std::wstring(name.begin(), name.end()) + L" " + std::wstring(format.begin(), format.end()) +
+            L" " + quote_argument(runtime_template.wstring());
+    }
     const BOOL started = CreateProcessW(
-        nullptr,
+        packaged_export ? packager.c_str() : nullptr,
         command.data(),
         nullptr,
         nullptr,
@@ -235,7 +258,7 @@ bool build_process::start(const std::filesystem::path& repository_root,
     );
     CloseHandle(log_file);
     if (!started) {
-        error = "Could not start CMake build (Windows error " +
+        error = "Could not start game export (Windows error " +
             std::to_string(GetLastError()) + ").";
         return false;
     }
@@ -255,7 +278,7 @@ bool build_process::start(const std::filesystem::path& repository_root,
 
     const pid_t child = fork();
     if (child < 0) {
-        error = "Could not start CMake build: " +
+        error = "Could not start game export: " +
             std::string(std::strerror(errno));
         close(log_file);
         return false;
@@ -263,8 +286,8 @@ bool build_process::start(const std::filesystem::path& repository_root,
     if (child == 0) {
         if (dup2(log_file, STDOUT_FILENO) < 0 ||
             dup2(log_file, STDERR_FILENO) < 0 ||
-            chdir(repository_root.c_str()) < 0) {
-            dprintf(log_file, "Could not prepare CMake build process: %s\n",
+            chdir((packaged_export ? distribution_root : repository_root).c_str()) < 0) {
+            dprintf(log_file, "Could not prepare game export process: %s\n",
                 std::strerror(errno));
             _exit(127);
         }
@@ -272,7 +295,11 @@ bool build_process::start(const std::filesystem::path& repository_root,
         const auto script_path = script.string();
         const auto build_path = build_directory.string();
         const auto progress_path = m_progress_path.string();
-        execl(
+        if (packaged_export) {
+            execl(packager.c_str(), packager.c_str(), "export-release", distribution_root.c_str(),
+                project_file.c_str(), build_path.c_str(), workspace.c_str(), progress_path.c_str(),
+                name.c_str(), format.c_str(), runtime_template.c_str(), static_cast<char*>(nullptr));
+        } else execl(
             "/bin/sh",
             "sh",
             script_path.c_str(),
@@ -283,7 +310,7 @@ bool build_process::start(const std::filesystem::path& repository_root,
             project_file.c_str(),
             workspace.c_str(),
             format.c_str(),
-            options.runtime_template.c_str(),
+            runtime_template.c_str(),
             packager.c_str(),
             static_cast<char*>(nullptr)
         );

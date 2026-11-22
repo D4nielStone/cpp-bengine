@@ -633,6 +633,35 @@ void project_persistence_system::set_global_gravity(
 }
 
 
+std::optional<project_persistence_system::saved_state::file_revision>
+project_persistence_system::read_revision(const std::filesystem::path& path) {
+    std::error_code error;
+    const auto modified = std::filesystem::last_write_time(path, error);
+    if (error) return std::nullopt;
+    const auto size = std::filesystem::file_size(path, error);
+    if (error) return std::nullopt;
+    return saved_state::file_revision{modified, size};
+}
+
+void project_persistence_system::remember_saved_state(const std::string& path, std::string snapshot) const {
+    auto key = saved_state_key(path);
+    const auto manifest_revision = read_revision(key);
+    const auto scene_revision = read_revision(m_scene_path);
+    m_saved_states[std::move(key)] = {std::move(snapshot), m_scene_path, manifest_revision, scene_revision};
+}
+
+bool project_persistence_system::save_before_scene_switch(const std::string& path, std::string& error) const {
+    const auto key = saved_state_key(path);
+    const auto saved = m_saved_states.find(key);
+    if (saved == m_saved_states.end() || !saved->second.manifest_revision || !saved->second.scene_revision ||
+        saved->second.manifest_revision != read_revision(key) ||
+        saved->second.scene_revision != read_revision(saved->second.scene_path)) {
+        error = "O projeto ou a cena mudou no disco. Resolva o conflito antes de trocar de cena.";
+        return false;
+    }
+    return save(path, error);
+}
+
 bool project_persistence_system::save(
     const std::string& path,
     std::string& error
@@ -641,7 +670,7 @@ bool project_persistence_system::save(
     std::string snapshot;
     if (!serialize_project(path, error, true, snapshot))
         return false;
-    m_saved_states[saved_state_key(path)] = {std::move(snapshot), m_scene_path};
+    remember_saved_state(path, std::move(snapshot));
     return true;
 }
 
@@ -862,8 +891,9 @@ bool project_persistence_system::serialize_project(
                 } catch (const std::exception& failure) { error = failure.what(); return false; }
             }
 
-            const bool saving_in_project =
-                absolute_target.parent_path() == m_asset_root;
+            const auto& target_root = absolute_target.parent_path();
+            const auto& asset_root = m_asset_root.empty() ? target_root : m_asset_root;
+            const bool saving_in_project = target_root == asset_root;
             if (mask == commons::hud::mask && !m_asset_root.empty() && !saving_in_project) {
                 for(auto& item : component_data["elements"].GetArray()) for(const auto key : {"font","image","shader"}) {
                     const std::filesystem::path path(item[key].GetString());
@@ -927,8 +957,7 @@ bool project_persistence_system::serialize_project(
                 resolve_image(component_data["post_processing"]["fragment_shader"]);
                 for (auto& pass : component_data["post_processing"]["fragment_shaders"].GetArray()) resolve_image(pass);
                 for (auto& face : component_data["skybox_faces"].GetArray()) resolve_image(face);
-            } else if (mask == commons::component::COMPONENTE_RENDER &&
-                       !m_asset_root.empty()) {
+            } else if (mask == commons::component::COMPONENTE_RENDER) {
                 const auto renderer =
                     std::static_pointer_cast<commons::renderer>(component);
                 if (!renderer->m_modelo) {
@@ -942,8 +971,7 @@ bool project_persistence_system::serialize_project(
                 if (!model_path.empty()) {
                     std::filesystem::path saved_model_path = model_path;
                     if (saving_in_project) {
-                        const auto relative_model_path =
-                            model_path.lexically_relative(m_asset_root);
+                        const auto relative_model_path = model_path.lexically_relative(asset_root);
                         if (!relative_model_path.empty() &&
                             *relative_model_path.begin() != "..") {
                             saved_model_path = relative_model_path;
@@ -991,7 +1019,7 @@ bool project_persistence_system::serialize_project(
                         const auto texture = source_material.getTextura(map.name);
                         std::filesystem::path texture_path(texture.embedded ? std::string{} : texture.path);
                         if (!texture_path.empty() && saving_in_project) {
-                            const auto relative = texture_path.lexically_relative(m_asset_root);
+                            const auto relative = texture_path.lexically_relative(asset_root);
                             if (!relative.empty() && *relative.begin() != "..")
                                 texture_path = relative;
                         }
@@ -1010,7 +1038,7 @@ bool project_persistence_system::serialize_project(
                             const auto contents=commons::encode_material_asset(source_material,directory);
                             file=commons::material_asset_path(directory,contents);
                         }
-                        const auto reference=saving_in_project ? file.lexically_relative(m_asset_root) : file;
+                        const auto reference = saving_in_project ? file.lexically_relative(asset_root) : file;
                         material.AddMember("file",rapidjson::Value(reference.generic_string().c_str(),allocator),allocator);
                     } catch (const std::exception& e) { error=e.what();return false; }
                     materials.PushBack(material, allocator);
@@ -1595,7 +1623,7 @@ bool project_persistence_system::load_impl(
     std::string snapshot, snapshot_error;
     m_saved_states.erase(saved_state_key(path));
     if (serialize_project(path, snapshot_error, false, snapshot))
-        m_saved_states[saved_state_key(path)] = {std::move(snapshot), m_scene_path};
+        remember_saved_state(path, std::move(snapshot));
 
     return true;
 }

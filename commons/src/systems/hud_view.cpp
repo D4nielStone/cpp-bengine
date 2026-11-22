@@ -41,7 +41,10 @@ public:
             const float unit=bgui::get_global_scale();
             const auto x=std::isfinite(data->position.x) ? std::clamp(data->position.x,-100000.f,100000.f) : 0.f;
             const auto y=std::isfinite(data->position.y) ? std::clamp(data->position.y,-100000.f,100000.f) : 0.f;
-            set_final_rect(origin.x+int(x*unit),origin.y+int(y*unit),int(std::max(1.f,bounded(data->width))*unit),int(std::max(1.f,bounded(data->height))*unit));
+            const int width = int(std::max(1.f,bounded(data->width))*unit);
+            const int height = int(std::max(1.f,bounded(data->height))*unit);
+            set_final_rect(origin.x + int(x*unit) + (origin.z-width)*data->anchor_x/2,
+                origin.y + int(y*unit) + (origin.w-height)*data->anchor_y/2, width, height);
         }
         bgui::linear::arrange();
         if(visual) { const auto r=processed_rect(); visual->set_final_rect(r.x,r.y,r.z,r.w); visual->arrange(); }

@@ -548,7 +548,7 @@ TEST_F(EditorInteractionTest, EdgeOnRotationRemainsFiniteAndReversesWithDrag) {
             EXPECT_NEAR(actual[c][r], c == r ? 1.f : 0.f, 0.001f);
 }
 
-TEST_F(EditorInteractionTest, InspectorComponentsAreIndependentTreesAndAddButtonIsLast) {
+TEST_F(EditorInteractionTest, InspectorComponentsAreIndependentTreesAndPickerFollowsThem) {
     auto entity = registry->create();
     context->selected_entity = entity.id;
     auto& dock = bgui::get_layout().add<bgui::dock>();
@@ -558,8 +558,8 @@ TEST_F(EditorInteractionTest, InspectorComponentsAreIndependentTreesAndAddButton
     auto* transform = find_element<bgui::tree>(dock, [](auto& item) {
         return item.label().get_buffer() == "Transform";
     });
-    auto* add = find_element<bgui::button>(dock, [](auto& item) {
-        return item.get_label().get_buffer() == "Add Component";
+    auto* add = find_element<bgui::combo_box>(dock, [](auto& item) {
+        return item.has_class("component-picker");
     });
     ASSERT_NE(transform, nullptr);
     ASSERT_NE(add, nullptr);
@@ -577,18 +577,19 @@ TEST_F(EditorInteractionTest, InspectorAddsAndEditsSoundComponents) {
     panel.build(dock);
     panel.update();
 
-    const auto click = [&](const std::string& label) {
-        auto* button = find_element<bgui::button>(dock, [&](auto& item) {
-            return item.get_label().get_buffer() == label;
+    const auto choose = [&](const std::string& label) {
+        auto* picker=find_element<bgui::combo_box>(dock, [](auto& item){return item.has_class("component-picker");});
+        ASSERT_NE(picker,nullptr);
+        picker->on_clicked();
+        auto* option=find_element<bgui::button>(bgui::get_layout(),[&](auto& item){
+            return item.has_class("combo-box-option") && item.get_label().get_buffer()==label;
         });
-        ASSERT_NE(button, nullptr) << label;
-        button->on_pressed();
-        button->on_released();
+        ASSERT_NE(option,nullptr);
+        option->on_released();
         bgui::on_update();
+        panel.update();
     };
-
-    click("Add Component");
-    click("Sound Player");
+    choose("Sound Player");
     auto player = registry->get<commons::sound_player>(entity.id);
     ASSERT_NE(player, nullptr);
     EXPECT_NE(find_element<bgui::tree>(dock, [](auto& item) {
@@ -605,8 +606,7 @@ TEST_F(EditorInteractionTest, InspectorAddsAndEditsSoundComponents) {
     ASSERT_TRUE(context->redo());
     EXPECT_FLOAT_EQ(player->radius, 24.f);
 
-    click("Add Component");
-    click("Sound Listener");
+    choose("Sound Listener");
     EXPECT_NE(registry->get<commons::sound_listener>(entity.id), nullptr);
     EXPECT_NE(find_element<bgui::tree>(dock, [](auto& item) {
         return item.label().get_buffer() == "Sound Listener";
@@ -1847,4 +1847,131 @@ TEST_F(EditorInteractionTest, InspectorHudAssetsAndOpacitySupportUndo) {
     opacity->get_inputbox().m_enter_func("0.4"); EXPECT_FLOAT_EQ(widget->opacity,.4f);
     ASSERT_TRUE(context->undo()); EXPECT_FLOAT_EQ(widget->opacity,1.f);
     EXPECT_NE(find_element<bgui::combo_box>(dock,[](auto& value){return value.get_selected_option()=="parent_text";}),nullptr);
+}
+
+TEST_F(EditorInteractionTest, StereoPanCurveResetUsesHistoryAndRejectsReplacedComponent) {
+    auto entity = registry->create();
+    registry->add<commons::sound_player>(entity);
+    auto player = registry->get<commons::sound_player>(entity.id);
+    player->pan_curve[1].left = .25f;
+    const auto custom = player->pan_curve;
+    Bubble::stereo_pan_editor curve(context,player);
+    curve.reset();
+    EXPECT_EQ(player->pan_curve,Bubble::default_stereo_pan_curve());
+    ASSERT_TRUE(context->undo());
+    EXPECT_EQ(player->pan_curve,custom);
+    ASSERT_TRUE(context->redo());
+    EXPECT_EQ(player->pan_curve,Bubble::default_stereo_pan_curve());
+    registry->remove<commons::sound_player>(entity.id);
+    registry->add<commons::sound_player>(entity);
+    auto replacement = registry->get<commons::sound_player>(entity.id);
+    ASSERT_TRUE(context->undo());
+    EXPECT_EQ(replacement->pan_curve,Bubble::default_stereo_pan_curve());
+    EXPECT_EQ(player->pan_curve,Bubble::default_stereo_pan_curve());
+    const auto history = context->undo_stack.size();
+    curve.reset();
+    EXPECT_EQ(context->undo_stack.size(),history);
+}
+
+TEST_F(EditorInteractionTest, StereoPanCurveInspectorOffersPreviewMirrorAndReset) {
+    auto entity = registry->create();
+    registry->add<commons::sound_player>(entity);
+    context->selected_entity=entity.id;
+    auto& dock=bgui::get_layout().add<bgui::dock>();
+    editor::ui::components_view panel(context);
+    panel.build(dock); panel.update();
+    auto* curve=find_element<Bubble::stereo_pan_editor>(dock,[](auto&) { return true; });
+    ASSERT_NE(curve,nullptr);
+    auto* mirror=find_element<bgui::checkbox>(dock,[](auto& item) {
+        return item.get_label().get_buffer()=="Mirror pan edits";
+    });
+    ASSERT_NE(mirror,nullptr);
+    EXPECT_NE(find_element<bgui::button>(dock,[](auto& item) {
+        return item.get_label().get_buffer()=="Reset stereo pan";
+    }),nullptr);
+    curve->preview_pan=-1;
+    EXPECT_FLOAT_EQ(curve->preview().left,1);
+    EXPECT_FLOAT_EQ(curve->preview().right,0);
+    curve->preview_pan=1;
+    EXPECT_FLOAT_EQ(curve->preview().left,0);
+    EXPECT_FLOAT_EQ(curve->preview().right,1);
+}
+
+TEST_F(EditorInteractionTest, StereoPanCurveDragsMirrorAndCommitOneUndoStep) {
+    auto entity=registry->create();
+    registry->add<commons::sound_player>(entity);
+    auto player=registry->get<commons::sound_player>(entity.id);
+    auto& window=bgui::get_layout().add<bgui::window>("Audio",true);
+    window.style.layout.require_size(500.f,400.f);
+    auto& curve=window.add<Bubble::stereo_pan_editor>(context,player);
+    bgui::on_update();
+    ASSERT_GT(curve.processed_width(),16);
+    const auto original=player->pan_curve;
+    const auto drag_left = [&](float gain, std::size_t index = 1) {
+        const auto p=player->pan_curve[index];
+        auto& mouse=bgui::get_context().m_mouse_position;
+        mouse={int(curve.processed_x()+8+(p.pan+1)*.5f*(curve.processed_width()-16)-3*bgui::get_global_scale()),
+            int(curve.processed_y()+8+(1-p.left)*(curve.processed_height()-16))};
+        curve.on_clicked();
+        mouse.y=int(curve.processed_y()+8+(1-gain)*(curve.processed_height()-16));
+        curve.set_drag({0,0});
+        EXPECT_EQ(player->pan_curve[index].left,p.left);
+        curve.on_released();
+    };
+    const auto history=context->undo_stack.size();
+    drag_left(.4f);
+    EXPECT_NEAR(player->pan_curve[1].left,.4f,.02f);
+    EXPECT_FLOAT_EQ(player->pan_curve[3].right,player->pan_curve[1].left);
+    EXPECT_FLOAT_EQ(player->pan_curve[3].pan,-player->pan_curve[1].pan);
+    EXPECT_EQ(context->undo_stack.size(),history+1);
+    ASSERT_TRUE(context->undo());
+    EXPECT_EQ(player->pan_curve,original);
+    ASSERT_TRUE(context->redo());
+    player->mirror_pan=false;
+    const auto opposite=player->pan_curve[3];
+    drag_left(.2f);
+    EXPECT_NEAR(player->pan_curve[1].left,.2f,.02f);
+    EXPECT_EQ(player->pan_curve[3],opposite);
+    player->pan_curve=Bubble::default_stereo_pan_curve();
+    player->pan_curve[1].pan=-.0005f;
+    player->pan_curve[3].pan=.0005f;
+    drag_left(.3f,2);
+    EXPECT_NEAR(player->pan_curve[2].left,.3f,.02f);
+    EXPECT_TRUE(Bubble::valid_stereo_pan_curve(player->pan_curve));
+}
+
+TEST_F(EditorInteractionTest, RemovingSelectedHudBranchPreservesSiblingHierarchyAndUndo) {
+    auto owner=registry->create();
+    registry->add<commons::hud>(owner);
+    auto hud=registry->get<commons::hud>(owner.id);
+    auto branch=hud->add("column","");
+    auto child=hud->add("text","remove",0);
+    auto sibling=hud->add("row","");
+    auto retained=hud->add("text","keep",2);
+    context->selected_entity=owner.id;
+    context->selected_hud_widget=branch;
+    auto& dock=bgui::get_layout().add<bgui::dock>();
+    editor::ui::components_view panel(context);
+    panel.build(dock);
+    panel.update();
+    auto* section=find_element<bgui::tree>(dock,[&](auto& tree) {
+        return tree.label().get_buffer()=="column / "+branch->id;
+    });
+    ASSERT_TRUE(section);
+    auto* remove=find_element<bgui::button>(section->header(),[](auto& button){
+        return button.has_class("component-remove-button");
+    });
+    ASSERT_TRUE(remove);
+    remove->on_released();
+    bgui::on_update();
+    ASSERT_EQ(hud->elements.size(),2u);
+    EXPECT_EQ(hud->elements[0],sibling);
+    EXPECT_EQ(retained->parent,0);
+    ASSERT_TRUE(context->undo());
+    ASSERT_EQ(hud->elements.size(),4u);
+    EXPECT_EQ(hud->elements[1],child);
+    EXPECT_EQ(retained->parent,2);
+    ASSERT_TRUE(context->redo());
+    EXPECT_EQ(hud->elements.size(),2u);
+    EXPECT_EQ(retained->parent,0);
 }

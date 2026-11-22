@@ -7,18 +7,18 @@
     "model_orbital": false,
     "orbital": true,
     "colliders": false,
-    "selected": 282,
+    "selected": 267,
     "inspector": {
-        "HUD": true,
-        "Sound Listener": true,
-        "Physics": true,
-        "Animation": true,
-        "Camera": true,
-        "Renderer": true,
-        "Camera Post-processing": true,
-        "Lua Script 1": true,
+        "Directional Light": true,
         "Transform": true,
-        "Directional Light": true
+        "Camera Post-processing": true,
+        "Renderer": true,
+        "Camera": true,
+        "Animation": true,
+        "Physics": true,
+        "Lua Script 1": true,
+        "Sound Listener": true,
+        "HUD": true
     },
     "camera": {
         "post_processing": {
@@ -68,13 +68,13 @@
     },
     "transform": {
         "position": [
-            0.860302746295929,
-            4.680838108062744,
-            24.5097713470459
+            0.1491045206785202,
+            2.1914186477661133,
+            18.613187789916992
         ],
         "rotation": [
-            -29.20004653930664,
-            -179.34945678710938,
+            -17.800045013427734,
+            -103.74942779541016,
             0.0
         ],
         "scale": [

@@ -126,6 +126,8 @@ private:
     std::function<void()> m_show_scene_workflow, m_show_scripting;
     files_view* m_files{};
     std::function<void()> m_scene_loaded;
+    bool m_tab_shortcut_down{};
+    bool m_close_tab_shortcut_down{};
     std::shared_ptr<editor_context> m_context;
     std::function<bool(std::string&)> m_project_unloading_callback;
     std::shared_ptr<editor_commands> m_commands;

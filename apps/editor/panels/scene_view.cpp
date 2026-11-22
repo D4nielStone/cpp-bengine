@@ -1,3 +1,6 @@
+#define GLFW_INCLUDE_NONE
+#include <glad.h>
+
 #include "../core/localization.hpp"
 #include "scene_view.hpp"
 
@@ -14,6 +17,11 @@
 #include <utility>
 
 #include "viewport_input_state.hpp"
+#include "context_action_button.hpp"
+#include "primitive_entities.hpp"
+#include "components/camera.hpp"
+#include "components/directional_light.hpp"
+#include "components/spot_light.hpp"
 
 namespace editor::ui {
 
@@ -64,7 +72,7 @@ public:
         const auto rect = m_state->image->processed_rect();
         const float scale = bgui::get_global_scale();
         set_final_rect(rect.x + int(8 * scale), rect.y + int(8 * scale),
-            std::min(std::max(0, rect.z - int(16 * scale)), int(160 * scale)), int(34 * scale));
+            std::min(std::max(0, rect.z - int(16 * scale)), int(242 * scale)), int(34 * scale));
     }
 private:
     std::shared_ptr<scene_view_state> m_state;
@@ -154,7 +162,8 @@ scene_view::scene_view(
     std::shared_ptr<commons::camera> camera,
     std::shared_ptr<editor_context> context
 )
-    : m_presenter(std::make_shared<scene_presenter>(window, std::move(camera), std::move(context))),
+    : m_context(context),
+      m_presenter(std::make_shared<scene_presenter>(window, std::move(camera), std::move(context))),
       m_state(std::make_shared<scene_view_state>()) {}
 
 
@@ -218,6 +227,44 @@ void scene_view::build(bgui::dock& dock) {
         m_presenter
     );
     auto& tools = bgui::panel_content(scene_window).add<tools_container, bgui::layer::overlay>(m_state);
+    auto& add = tools.add<context_action_button>(tr("Add Entity"), .30f, [] {});
+    add.style.layout.require_size(74.f, 26.f);
+    add.set_function([&add] { add.open_context(); });
+    add.context_options = [context = m_context] {
+        if (context->is_playing) return context_actions{};
+        const auto create = [context](const char* name, const auto& configure) {
+            if (context->is_playing) return;
+            auto& registry = *context->registry;
+            auto entity = registry.create();
+            configure(registry, entity);
+            registry.entity_names[entity.id] = context->entity_names[entity.id] = name;
+            context->record_entity_creation(entity.id);
+            context->select_entity(entity.id);
+        };
+        context_actions actions;
+        for (std::size_t index = 0; index < primitive_entities.size(); ++index)
+            actions.emplace_back(primitive_entities[index].name, [context, index] {
+                try {
+                    if (const auto id = create_primitive_entity(context, index)) context->select_entity(*id);
+                } catch (const std::exception& error) {
+                    auto& modal = bgui::get_layout().add<bgui::modal, bgui::layer::overlay>();
+                    modal.add<bgui::text>(error.what(), .30f);
+                }
+            });
+        actions.emplace_back("Câmera", [create] {
+            create("Câmera", [](auto& registry, auto entity) { registry.template add<commons::camera>(entity); });
+        });
+        actions.emplace_back("Luz direcional", [create] {
+            create("Luz direcional", [](auto& registry, auto entity) {
+                registry.template add<commons::directional_light>(entity, bgui::vec3{-.5f, -1.f, -.3f},
+                    bgui::vec3{.15f, .15f, .15f}, bgui::vec3{1.f, 1.f, 1.f}, 1.f);
+            });
+        });
+        actions.emplace_back("Spotlight", [create] {
+            create("Spotlight", [](auto& registry, auto entity) { registry.template add<commons::spot_light>(entity); });
+        });
+        return actions;
+    };
     auto& mode = tools.add<bgui::button>(tr("View: Normal"), .30f, [] {});
     mode.style.layout.require_size(150.f, 26.f);
     mode.add<bgui::icon>("eye", 0.28f).receives_input(false);

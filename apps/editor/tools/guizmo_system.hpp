@@ -12,6 +12,7 @@
 #include "guizmo/grid_gizmo.hpp"
 
 #include <bgui.hpp>
+#include <glm/gtx/euler_angles.hpp>
 #include <elem/image.hpp>
 #include <os/os.hpp>
 
@@ -25,10 +26,13 @@ namespace editor::ui {
 
 class guizmo_system final : public bgui::element {
     struct transform_snapshot {
+        std::uint32_t id{};
         std::shared_ptr<commons::transform> transform;
         bgui::vec3 position;
         bgui::vec3 rotation;
         bgui::vec3 scale;
+        glm::mat4 world{1.f};
+        glm::mat4 parent_inverse{1.f};
     };
 
 private:
@@ -45,42 +49,113 @@ private:
 
     bool m_mouse_position_initialized{false};
     bool m_left_was_down{false};
-    std::optional<transform_snapshot> m_drag_snapshot;
+    std::vector<transform_snapshot> m_drag_snapshots;
+    std::weak_ptr<commons::transform> m_active_transform;
+    std::unordered_set<editor_context::entity_id> m_drag_selection;
+    commons::transform m_group_transform;
+    glm::mat4 m_group_start{1.f};
 
     static bool same_vector(const bgui::vec3& left, const bgui::vec3& right) {
         return left.x == right.x && left.y == right.y && left.z == right.z;
     }
 
     void finish_transform_action() {
-        if (!m_drag_snapshot)
+        if (m_drag_snapshots.empty())
             return;
-
-        auto snapshot = std::move(*m_drag_snapshot);
-        m_drag_snapshot.reset();
-        const auto position = snapshot.transform->get_position();
-        const auto rotation = snapshot.transform->get_rotation();
-        const auto scale = snapshot.transform->get_scale();
-        if (same_vector(snapshot.position, position) &&
-            same_vector(snapshot.rotation, rotation) &&
-            same_vector(snapshot.scale, scale))
+        auto before = std::move(m_drag_snapshots);
+        m_drag_snapshots.clear();
+        auto after = before;
+        bool changed = false;
+        for (auto& item : after) {
+            item.position = item.transform->get_position();
+            item.rotation = item.transform->get_rotation();
+            item.scale = item.transform->get_scale();
+        }
+        for (std::size_t i = 0; i < before.size(); ++i)
+            changed |= !same_vector(before[i].position, after[i].position) ||
+                       !same_vector(before[i].rotation, after[i].rotation) ||
+                       !same_vector(before[i].scale, after[i].scale);
+        if (!changed)
             return;
+        const std::weak_ptr<commons::ecs> registry = m_context->registry;
+        const auto apply = [registry](const auto& items) {
+            if (const auto live = registry.lock())
+                for (const auto& item : items) {
+                    if (live->get<commons::transform>(item.id) != item.transform)
+                        continue;
+                    item.transform->set_position(item.position);
+                    item.transform->set_rotation(item.rotation);
+                    item.transform->set_scale(item.scale);
+                }
+        };
+        m_context->record_action([before, apply] { apply(before); }, [after, apply] { apply(after); });
+    }
 
-        const auto transform = snapshot.transform;
-        const auto old_position = snapshot.position;
-        const auto old_rotation = snapshot.rotation;
-        const auto old_scale = snapshot.scale;
-        m_context->record_action(
-            [transform, old_position, old_rotation, old_scale]() {
-                transform->set_position(old_position);
-                transform->set_rotation(old_rotation);
-                transform->set_scale(old_scale);
-            },
-            [transform, position, rotation, scale]() {
-                transform->set_position(position);
-                transform->set_rotation(rotation);
-                transform->set_scale(scale);
+    void capture_selection(bool group) {
+        m_drag_snapshots.clear();
+        m_drag_selection = m_context->selected_entities;
+        auto ids = m_drag_selection;
+        if (ids.empty() && m_context->selected_entity)
+            ids.insert(*m_context->selected_entity);
+        for (const auto id : ids) {
+            const auto target = m_context->registry->get<commons::transform>(id);
+            if (!target || m_context->locked_entities.contains(id))
+                continue;
+            bool inherited = false;
+            auto parent = target->parent_id;
+            for (std::size_t depth = 0; parent && depth < m_context->registry->entities.size(); ++depth) {
+                if (ids.contains(parent) && !m_context->locked_entities.contains(parent)) {
+                    inherited = true;
+                    break;
+                }
+                const auto ancestor = m_context->registry->get<commons::transform>(parent);
+                if (!ancestor)
+                    break;
+                parent = ancestor->parent_id;
             }
-        );
+            if (inherited)
+                continue;
+            const auto world = target->get_world_model_matrix();
+            if (!group) {
+                m_drag_snapshots.push_back(
+                    {id, target, target->get_position(), target->get_rotation(), target->get_scale(), world});
+                continue;
+            }
+            commons::transform local(target->get_position(), target->get_rotation(), target->get_scale());
+            local.rig_joint_id = target->rig_joint_id;
+            const auto matrix = local.get_world_model_matrix();
+            if (std::abs(glm::determinant(matrix)) < 1e-8f)
+                continue;
+            const auto parent_matrix = world * glm::inverse(matrix);
+            if (std::abs(glm::determinant(parent_matrix)) < 1e-8f)
+                continue;
+            m_drag_snapshots.push_back({id, target, target->get_position(), target->get_rotation(),
+                                        target->get_scale(), world, glm::inverse(parent_matrix)});
+        }
+    }
+
+    void apply_group_transform() {
+        if (std::abs(glm::determinant(m_group_start)) < 1e-8f)
+            return;
+        const auto delta = m_group_transform.get_world_model_matrix() * glm::inverse(m_group_start);
+        for (const auto& item : m_drag_snapshots) {
+            if (m_context->registry->get<commons::transform>(item.id) != item.transform)
+                continue;
+            const auto result = item.parent_inverse * delta * item.world;
+            glm::vec3 scale, position, skew;
+            glm::vec4 perspective;
+            glm::quat rotation;
+            if (!glm::decompose(result, scale, rotation, position, skew, perspective))
+                continue;
+            float x, y, z;
+            glm::extractEulerAngleXYZ(glm::mat4_cast(glm::normalize(rotation)), x, y, z);
+            item.transform->set_position({position.x, position.y, position.z});
+            const auto euler =
+                item.transform->rig_joint_id.empty() ? glm::vec3(x, y, z) : glm::eulerAngles(rotation);
+            item.transform->set_rotation(
+                {glm::degrees(euler.x), glm::degrees(euler.y), glm::degrees(euler.z)});
+            item.transform->set_scale({scale.x, scale.y, scale.z});
+        }
     }
 
     std::vector<bgui::vec4i> visible_viewport_regions(
@@ -206,9 +281,8 @@ public:
             return;
         }
 
-        const bool left_down = bgui::get_pressed(
-            bgui::input_key::mouse_left
-        ) && !viewport_camera_modifier();
+        const bool left_down = bgui::get_pressed(bgui::input_key::mouse_left) &&
+                               !bgui::get_pressed(bgui::input_key::mouse_right);
 
         const bgui::vec2i mouse_position =
             bgui::get_mouse_position();
@@ -404,30 +478,47 @@ public:
             );
         }
 
+        if (m_context->selected_entity && m_context->locked_entities.contains(*m_context->selected_entity))
+            selected_transform.reset();
+        if (m_guizmo.is_dragging() && (m_active_transform.lock() != selected_transform ||
+                                       m_drag_selection != m_context->selected_entities)) {
+            m_guizmo.update(*m_camera, nullptr, viewport, {}, mouse_position, mouse_delta, false, false,
+                            false);
+            finish_transform_action();
+        }
         if (selected_transform) {
             const bool was_dragging = m_guizmo.is_dragging();
-            m_guizmo.update(
-                *m_camera,
-                selected_transform.get(),
-                viewport,
-                visible_regions,
-                mouse_position,
-                mouse_delta,
-                mouse_over_view,
-                left_just_pressed && mouse_over_view,
-                left_down && (was_dragging || viewport_owns_mouse(m_image))
-            );
+            const bool group = m_context->selected_entities.size() > 1;
+            if (group && !was_dragging) {
+                m_group_transform.set_position(selected_transform->get_world_position());
+                glm::vec3 scale, position, skew;
+                glm::vec4 perspective;
+                glm::quat rotation(1.f, 0.f, 0.f, 0.f);
+                glm::decompose(selected_transform->get_world_model_matrix(), scale, rotation, position, skew,
+                               perspective);
+                float rx, ry, rz;
+                glm::extractEulerAngleXYZ(glm::mat4_cast(glm::normalize(rotation)), rx, ry, rz);
+                m_group_transform.set_rotation({glm::degrees(rx), glm::degrees(ry), glm::degrees(rz)});
+                m_group_transform.set_scale({1.f, 1.f, 1.f});
+                m_group_start = m_group_transform.get_world_model_matrix();
+            }
+            m_guizmo.update(*m_camera, group ? &m_group_transform : selected_transform.get(), viewport,
+                            visible_regions, mouse_position, mouse_delta, mouse_over_view,
+                            left_just_pressed && mouse_over_view,
+                            left_down && (was_dragging || viewport_owns_mouse(m_image)));
             const bool is_dragging = m_guizmo.is_dragging();
             if (!was_dragging && is_dragging && m_context->selected_entity) {
-                m_drag_snapshot = transform_snapshot{
-                    selected_transform,
-                    selected_transform->get_position(),
-                    selected_transform->get_rotation(),
-                    selected_transform->get_scale()
-                };
+                m_active_transform = selected_transform;
+                capture_selection(group);
             } else if (was_dragging && !is_dragging) {
                 finish_transform_action();
             }
+            if (group && is_dragging && was_dragging)
+                apply_group_transform();
+        } else if (m_guizmo.is_dragging()) {
+            m_guizmo.update(*m_camera, nullptr, viewport, {}, mouse_position, mouse_delta, false, false,
+                            false);
+            finish_transform_action();
         }
 
         if (m_input_state) {

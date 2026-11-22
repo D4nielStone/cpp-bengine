@@ -6,3 +6,6 @@ target_compile_definitions(bengine_ui_benchmark PRIVATE
 
 add_executable(bengine_profiler_benchmark profiler_benchmark.cpp)
 target_link_libraries(bengine_profiler_benchmark PRIVATE commons)
+
+add_executable(bengine_foliage_benchmark foliage_benchmark.cpp)
+target_link_libraries(bengine_foliage_benchmark PRIVATE commons)

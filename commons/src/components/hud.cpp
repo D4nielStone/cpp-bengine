@@ -48,6 +48,7 @@ bool hud_element::set_screen_position(const bgui::vec3& pixel) {
     if (!std::isfinite(layout_position.x) || !std::isfinite(layout_position.y)) return false;
     absolute = true;
     relative = false;
+    anchor_x = anchor_y = 0;
     position = layout_position;
     return true;
 }
@@ -91,6 +92,8 @@ bool hud::serialize(rapidjson::Value& out, rapidjson::Document::AllocatorType& a
             v.AddMember(rapidjson::Value(key,a),c,a);
         }
         v.AddMember("padding", e->padding, a); v.AddMember("margin", e->margin, a);
+        v.AddMember("anchor_x", e->anchor_x, a);
+        v.AddMember("anchor_y", e->anchor_y, a);
         v.AddMember("alignment", e->alignment, a);
         rapidjson::Value color(rapidjson::kArrayType);
         for (int i=0;i<4;++i) color.PushBack(e->color[i],a);
@@ -129,7 +132,7 @@ bool hud::analyze(const rapidjson::Value& v) {
         try {
             auto e = pending.add(old_world_text ? "text" : kind, item["text"].GetString(), item["parent"].GetInt());
             e->absolute = false;
-            e->relative = false; // Scenes without this field retain viewport coordinates.
+            e->relative = false;
             for (auto [key, field] : {std::pair{"font", &e->font}, {"image", &e->image}, {"shader", &e->shader}}) {
                 if (item.HasMember(key)) {
                     if(!item[key].IsString()) return false;
@@ -159,6 +162,11 @@ bool hud::analyze(const rapidjson::Value& v) {
             for (auto key : {"padding", "margin"}) if(item.HasMember(key)) {
                 if(!item[key].IsNumber() || !std::isfinite(item[key].GetFloat()) || item[key].GetFloat()<0 || item[key].GetFloat()>10000) return false;
                 (std::string(key)=="padding" ? e->padding : e->margin)=item[key].GetFloat();
+            }
+            for (auto [key, field] : {std::pair{"anchor_x", &e->anchor_x}, {"anchor_y", &e->anchor_y}}) {
+                if (!item.HasMember(key)) continue;
+                if (!item[key].IsInt() || item[key].GetInt()<0 || item[key].GetInt()>2) return false;
+                *field = item[key].GetInt();
             }
             if(item.HasMember("alignment")) { if(!item["alignment"].IsInt() || item["alignment"].GetInt()<0 || item["alignment"].GetInt()>2) return false; e->alignment=item["alignment"].GetInt(); }
             if(item.HasMember("color")) {

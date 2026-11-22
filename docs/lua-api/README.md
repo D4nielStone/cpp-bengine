@@ -25,7 +25,7 @@ que a contém. A implementação de referência está em
 | Valores | `Vector3`, `Color` |
 | Entidades | `gameObject`, `GameObject.Find`, `GetComponent`, `SetParent`, `IsCollidingWith`, `IsOverlappingTrigger`, `Destroy` |
 | Componentes | `Transform`, `Renderer`, `Rigidbody`, `Camera`, `DirectionalLight`, `PointLight`, `SpotLight`, `SoundListener`, `SoundPlayer`, `HUD`, `Animation`, `Pathfinder` |
-| Entrada e tempo | `Input.GetKey`, `Input.GetAxis`, `Input.GetMouseDelta`, `Input.SetMouseCaptured`, `Time.deltaTime`, `Time.time` |
+| Entrada e tempo | `Input.GetKey`, `Input.GetAxis`, `Input.GetMouseDelta`, `Input.SetMouseCaptured`, `Time.deltaTime`, `Time.time`, `Time.Wait(secs)` |
 | Cenas | `SceneManager.LoadScene`, `ReloadScene`, `GetActiveScene`, `IsLoading`, `GetLastError` |
 | Dados compartilhados | `Globals.Set`, `Get`, `Has`, `Remove`, `Clear` |
 | Shaders | `Shader.GetUniforms`, `Renderer:SetShader`, `SetUniform`, `RemoveUniform`, `Camera.postProcessShader`, `Camera:SetUniform`, `RemoveUniform` |
@@ -42,3 +42,9 @@ reprodução/controle de áudio. A lista não presume APIs comuns em outras engi
 - [Gerenciamento de cenas e Pathfinder para inimigos](./scenes-and-navigation.md)
 
 Exemplo: [áudio espacial com reprodução por código](examples/spatial_audio.lua).
+
+## Tutoriais
+
+- [HUD com anchorX e anchorY](../tutoriais/hud.md)
+- [Terreno Perlin e grama sobre uma grade de alturas](../tutoriais/terreno.md)
+- [Gaussian blur, bloom e flare](../tutoriais/shaders.md)

@@ -1832,9 +1832,99 @@ TEST_F(EditorRenderTest, InstancingBatchesBeyond128AndCullsUsingInstanceBounds) 
     renderer->m_modelo->meshes[0].setInstances(std::move(instances));
     registry->get<commons::transform>(entity.id)->set_position({1000,0,0});
     commons::render_system rendering;rendering.update(registry);
-    EXPECT_EQ(calls.counts(),(std::vector<int>{128,128,1}));
+    EXPECT_EQ(calls.counts(),(std::vector<int>{1}));
     glBindFramebuffer(GL_READ_FRAMEBUFFER,camera->fbo);
     unsigned char pixel[4]{};glReadPixels(32,32,1,1,GL_RGBA,GL_UNSIGNED_BYTE,pixel);
     EXPECT_GT(pixel[0],200);EXPECT_EQ(pixel[1],0);
+    calls.counts().clear();
+    renderer->m_modelo->meshes[0].setInstances(std::vector<commons::transform>(257));
+    rendering.update(registry);
+    EXPECT_EQ(calls.counts(),(std::vector<int>{128,128,1}));
     EXPECT_EQ(glGetError(),static_cast<GLenum>(GL_NO_ERROR));
+}
+
+TEST_F(EditorRenderTest, FoliageUsesGL33ResidentBuffersAndRestoresInteractionState) {
+    Bubble::foliage field;
+    Bubble::foliage_settings settings;
+    settings.width=4; settings.depth=4; settings.density=4; settings.chunk_size=2;
+    ASSERT_TRUE(field.configure(settings));
+    const auto* resident=field.instances().data();
+    glViewport(3,4,31,29); glEnable(GL_BLEND); glEnable(GL_SCISSOR_TEST);
+    glColorMask(GL_FALSE,GL_TRUE,GL_FALSE,GL_TRUE);
+    field.prepare(0,glm::vec3{0,0,0});
+    field.prepare(.016,glm::vec3{2,0,0});
+    field.prepare(2,std::nullopt);
+    EXPECT_EQ(field.instances().data(),resident);
+    GLint viewport[4]; glGetIntegerv(GL_VIEWPORT,viewport);
+    EXPECT_EQ(viewport[0],3); EXPECT_EQ(viewport[2],31);
+    EXPECT_TRUE(glIsEnabled(GL_BLEND)); EXPECT_TRUE(glIsEnabled(GL_SCISSOR_TEST));
+    GLboolean mask[4]; glGetBooleanv(GL_COLOR_WRITEMASK,mask); EXPECT_FALSE(mask[0]); EXPECT_TRUE(mask[1]);
+    commons::mesh mesh({{{-.2f,0,0},{0,0,1},{0,0}},{{.2f,0,0},{0,0,1},{1,0}},{{0,1,0},{0,0,1},{.5f,1}}}, {0,1,2},commons::material{});
+    const auto view=glm::lookAt(glm::vec3{0,3,8},glm::vec3{0,0,0},glm::vec3{0,1,0});
+    const auto projection=glm::perspective(glm::radians(60.f),1.f,.1f,100.f);
+    for (const char* fragment : {"pbr.frag","foliage_shadow.frag"}) {
+        commons::shader shader("foliage.vert",fragment);
+        ASSERT_NE(shader.ID,0u);
+        shader.use(); shader.setMat4("view",glm::value_ptr(view)); shader.setMat4("projection",glm::value_ptr(projection));
+        commons::material_binding binding(mesh.material_configuration(),shader);
+        field.draw(mesh,0,shader,glm::mat4{1},projection*view,{0,3,8},false);
+        EXPECT_EQ(glGetError(),GL_NO_ERROR);
+    }
+    field.release_graphics_resources();
+    field.prepare(3,glm::vec3{0,0,0}); EXPECT_EQ(glGetError(),GL_NO_ERROR);
+    glColorMask(1,1,1,1); glDisable(GL_BLEND); glDisable(GL_SCISSOR_TEST);
+}
+
+TEST_F(EditorRenderTest, FoliageSweptGpuInteractionRecoversAndChunksCull) {
+    Bubble::foliage field; Bubble::foliage_settings settings;
+    settings.width=4; settings.depth=4; settings.chunk_size=2; settings.density=24;
+    settings.wind=0; settings.radius=1; settings.recovery=.5;
+    ASSERT_TRUE(field.configure(settings));
+    const auto path=std::filesystem::temp_directory_path()/"bengine-foliage-mask.frag";
+    {std::ofstream stream(path);stream<<"#version 330 core\nout vec4 color;void main(){color=vec4(1);}";}
+    commons::shader shader("foliage.vert",path.c_str()); ASSERT_NE(shader.ID,0u);
+    commons::mesh mesh({{{-.07f,0,0},{0,0,1},{0,0}},{{.07f,0,0},{0,0,1},{1,0}},{{0,1,0},{0,0,1},{.5f,1}}},{0,1,2},commons::material{});
+    const glm::vec3 eye{0,3,6};
+    const auto view=glm::lookAt(eye,glm::vec3{0,.4f,0},glm::vec3{0,1,0});
+    const auto projection=glm::perspective(glm::radians(60.f),1.f,.1f,100.f);
+    const auto render=[&] {
+        glViewport(0,0,64,64); glDisable(GL_SCISSOR_TEST); glDisable(GL_BLEND); glDisable(GL_DEPTH_TEST);
+        glColorMask(1,1,1,1); glClearColor(0,0,0,1); glClear(GL_COLOR_BUFFER_BIT);
+        shader.use(); shader.setMat4("view",glm::value_ptr(view)); shader.setMat4("projection",glm::value_ptr(projection));
+        field.draw(mesh,0,shader,glm::mat4{1},projection*view,eye,false);
+        std::array<unsigned char,64*64*4> pixels{};
+        glReadPixels(0,0,64,64,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data()); return pixels;
+    };
+    field.prepare(0,std::nullopt); const auto initial=render();
+    field.prepare(.01,glm::vec3{-1.5f,0,0}); field.prepare(.02,glm::vec3{1.5f,0,0}); const auto bent=render();
+    field.prepare(20,std::nullopt); const auto recovered=render();
+    unsigned changed=0,remaining=0;
+    for(std::size_t i=0;i<initial.size();++i) {changed+=initial[i]!=bent[i];remaining+=initial[i]!=recovered[i];}
+    EXPECT_GT(changed,0u); EXPECT_LT(remaining,changed);
+    GLuint query; glGenQueries(1,&query); glBeginQuery(GL_PRIMITIVES_GENERATED,query);
+    field.draw(mesh,0,shader,glm::mat4{1},projection*view*glm::translate(glm::mat4{1},glm::vec3{10000,0,0}),eye,false);
+    glEndQuery(GL_PRIMITIVES_GENERATED); GLuint primitives=1;glGetQueryObjectuiv(query,GL_QUERY_RESULT,&primitives);
+    EXPECT_EQ(primitives,0u); glDeleteQueries(1,&query);
+    EXPECT_EQ(glGetError(),GL_NO_ERROR);std::filesystem::remove(path);
+}
+
+TEST_F(EditorRenderTest, FoliageSkipsUnreachableLodsEvenForTallDeformedPlants) {
+    Bubble::foliage field; Bubble::foliage_settings settings;
+    settings.width=4;settings.depth=4;settings.chunk_size=2;settings.density=1;
+    settings.lod1={1};settings.lod2={2};ASSERT_TRUE(field.configure(settings));
+    field.prepare(0,std::nullopt);
+    commons::mesh mesh({{{-.1f,0,0},{0,0,1},{0,0}},{{.1f,0,0},{0,0,1},{1,0}},{{0,3,0},{0,0,1},{.5f,1}}},{0,1,2},commons::material{});
+    commons::shader shader("foliage.vert","foliage_shadow.frag");shader.use();
+    const glm::vec3 eye{0,1.6f,6};
+    const auto view=glm::lookAt(eye,glm::vec3{0,1,0},glm::vec3{0,1,0});
+    const auto projection=glm::perspective(glm::radians(60.f),1.f,.1f,100.f);
+    shader.setMat4("view",glm::value_ptr(view));shader.setMat4("projection",glm::value_ptr(projection));
+    GLuint query;glGenQueries(1,&query);
+    for (std::size_t index:{0u,2u}) {
+        glBeginQuery(GL_PRIMITIVES_GENERATED,query);
+        field.draw(mesh,index,shader,glm::mat4{1},projection*view,eye,false);
+        glEndQuery(GL_PRIMITIVES_GENERATED);GLuint primitives{};glGetQueryObjectuiv(query,GL_QUERY_RESULT,&primitives);
+        if(index==0) EXPECT_GT(primitives,0u); else EXPECT_EQ(primitives,0u);
+    }
+    glDeleteQueries(1,&query);EXPECT_EQ(glGetError(),GL_NO_ERROR);
 }

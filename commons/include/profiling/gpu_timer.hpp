@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <string>
 namespace Bubble {
 // Owned by a renderer; destroy with its OpenGL context current.
 class gpu_timer {
@@ -12,7 +13,7 @@ public:
     bool begin();
     void end();
 private:
-    struct sample { unsigned query[2]{}; std::uint64_t frame{}; bool pending{}; };
+    struct sample { unsigned query[2]{}; std::uint64_t frame{}; bool pending{}; std::string view, detail; std::uint32_t camera{}; int width{}, height{}; };
     std::array<sample, 8> samples_{};
     sample* active_{};
     const char* pass_;

@@ -53,3 +53,37 @@ Erros de `setup` e `update` são registrados com o identificador da entidade.
 Uma falha de script impede novas atualizações daquele script durante a vida
 da instância do sistema de scripts; ela não encerra automaticamente o processo
 do runtime.
+
+### Esperar em um callback
+
+`Time.Wait(secs)` aceita um número finito maior ou igual a zero. A espera usa
+os segundos de jogo de `Time.deltaTime`. Zero cede até o próximo quadro.
+Enquanto `setup` ou `update` espera, a engine continua atualizando os outros
+scripts. Uma nova execução de `update` começa somente após a anterior terminar.
+Use a chamada dentro desses callbacks ou de funções chamadas por eles.
+
+```lua
+function setup()
+    Debug.Log("Abrindo a estufa")
+    Time.Wait(1.5)
+    Debug.Log("Porta aberta")
+end
+```
+
+No editor visual, o comando **Time → Aguardar** possui o campo **Segundos**.
+
+### Sugestões do editor
+
+O catálogo `commons/assets/lua/completion.json` lista nomes em `root` e membros
+por receptor e operador, como `Time.` e `transform:`. Em `details`, cada nome
+qualificado aceita `kind`, `detail` e `description`. A tabela `components` associa o nome passado a `GetComponent`
+ao receptor correspondente no catálogo. O editor lê o catálogo
+ao iniciar. A descrição aparece ao deixar o ponteiro sobre a sugestão.
+
+O editor também indexa declarações nos arquivos Lua do projeto e prioriza os
+nomes locais visíveis no cursor. O valor exibido vem do texto da atribuição.
+Um comentário Lua na linha anterior a uma função serve como descrição.
+Cada componente de script executa em seu próprio estado Lua. Para compartilhar
+valores entre componentes durante o jogo, use `Globals.Set` e `Globals.Get`.
+Ao digitar `Globals.Get("...`, o editor sugere chaves literais de letras, dígitos
+e sublinhados encontradas em chamadas a `Globals.Set`.

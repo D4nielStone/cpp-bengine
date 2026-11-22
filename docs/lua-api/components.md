@@ -114,6 +114,21 @@ solicitação aceita não garante que arquivo/dispositivo estejam disponíveis.
 Controles explícitos substituem playOnAwake até o componente ser recriado.
 Trocar clip recria a voz; um one-shot concluído só reinicia com Play. Estado de
 reprodução não é salvo nem copiado. Não há seek nem múltiplas vozes por componente.
+O listener segue a orientação global sem decomposição Euler; a câmera usa +X
+como frente e +Z como direita com rotação local zero. A direção lateral é normalizada,
+inclusive em hierarquias com escala não uniforme. Fonte coincidente usa pan central.
+O backend reduz os clipes espaciais a mono e aplica uma única curva estéreo, com
+potência constante por padrão e suavização por amostra de 20 ms. A atenuação continua
+linear, `max(0, 1 - distância / radius)`, separada do pan; `volume` multiplica ambos
+os canais. Essa correção altera o balanço audível de cenas existentes.
+
+No Inspector, arraste os pontos azuis (L) e laranja (R), clique no gráfico para ver
+os ganhos em um pan de -1 a +1, use **Mirror pan edits** para espelhar as edições e
+**Reset stereo pan** para restaurar o padrão. A interpolação é linear em potência
+(quadrado do ganho), com continuidade nos pontos. Curvas personalizadas podem
+alterar a potência total. Os pontos e a opção de espelhamento são salvos na cena,
+copiados com a entidade e suportam desfazer/refazer. Cenas antigas recebem o padrão.
+Essas opções são exclusivas do Inspector; não adicionam campos nem comandos Lua.
 Veja [controle espacial de áudio](examples/spatial_audio.lua).
 
 ## `Animation`
@@ -137,3 +152,9 @@ e `RemoveUniform(malha, nome)` editam materiais com índice de malha começando 
 `Camera.postProcessShader` seleciona o filtro, `Camera:SetUniform(nome, tipo, valor)`
 e `RemoveUniform(nome)` controlam seus parâmetros. Consulte os
 [tipos aceitos e uniforms reservados](globals-and-shaders.md).
+
+### Renderer foliage
+
+`ConfigureFoliage(json)` and `ClearFoliage()` control a rectangular field using existing model meshes/materials. The JSON recipe is serialized with Renderer. See [Foliage fields](foliage.md) for defaults, bounds, coordinate conventions and a complete setup example.
+
+[Alinhar e dimensionar uma HUD](../tutoriais/hud.md) mostra como usar `HudElement.anchorX` e `anchorY`. [Gerar terreno e grama](../tutoriais/terreno.md) usa o campo opcional `heights` de `Renderer:ConfigureFoliage`. Os templates Empty e FPP podem receber os exemplos sem modificar os scripts iniciais.

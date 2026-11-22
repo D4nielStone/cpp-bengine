@@ -33,6 +33,7 @@ public:
     std::shared_ptr<viewport_input_state> input_state() const noexcept;
 
 private:
+    std::shared_ptr<editor_context> m_context;
     std::shared_ptr<scene_presenter> m_presenter;
     std::shared_ptr<scene_view_state> m_state;
 };

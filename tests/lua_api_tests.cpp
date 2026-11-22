@@ -999,8 +999,11 @@ TEST(Hud, LuaCreationPersistenceAndLifetime) {
         label = h:Add("text", "Vida: 100", 0)
         button = h:Add("button", "Usar", 0)
         prompt = h:Add("text", "Objetivo", -1)
+        label.anchorX, label.anchorY = 1, 2
+        assert(not pcall(function() label.anchorX = 3 end))
+        prompt.anchorX=2
         assert(prompt:SetScreenPosition(Vector3(60, 80, 1)))
-        assert(prompt.absolute)
+        assert(prompt.absolute and prompt.anchorX==0)
         assert(not prompt:SetScreenPosition(Vector3(1/0, 0, 0)))
         assert(not pcall(function() h:Add("text3d", "Obsoleto", -1) end))
         assert(h.count == 4); assert(h:Get(1).text == "Vida: 100"); assert(h:Get(-1) == nil)
@@ -1016,6 +1019,8 @@ TEST(Hud, LuaCreationPersistenceAndLifetime) {
     ASSERT_TRUE(restored.analyze(doc));
     ASSERT_EQ(restored.elements.size(),4u);
     EXPECT_EQ(restored.elements[1]->parent,0);
+    EXPECT_EQ(restored.elements[1]->anchor_x,1);
+    EXPECT_EQ(restored.elements[1]->anchor_y,2);
     EXPECT_TRUE(restored.elements[3]->absolute);
     EXPECT_EQ(restored.elements[3]->position, h->elements[3]->position);
     doc["elements"][0]["parent"].SetInt(0);
@@ -1429,4 +1434,55 @@ TEST(LuaApi, SoundTransportRejectsDetachedComponentsAndDoesNotSerializeRuntimeSt
         assert(not audio:Play() and not audio:Pause() and not audio:Resume() and not audio:Stop())
         assert(not audio.isPlaying)
     )").valid());
+}
+
+TEST(LuaApi, FoliageConfiguresAtomicallyAndRejectsRemovedRenderer) {
+    sol::state lua; lua.open_libraries(sol::lib::base);
+    auto registry=std::make_shared<commons::ecs>(); auto entity=registry->create();
+    auto model=new commons::model(); model->meshes.emplace_back();
+    registry->add<commons::renderer>(entity,model);
+    commons::api::setNamespaces(lua); lua["bubble"]["input"]=lua.create_table();
+    commons::api::setUpApi(lua,registry,entity.id);
+    ASSERT_TRUE(lua.safe_script(R"(
+        r=gameObject:GetComponent("Renderer")
+        r:ConfigureFoliage([[{"width":4,"depth":4,"density":2,"seed":12}]])
+        assert(not pcall(function() r:ConfigureFoliage([[{"species":[99]}]]) end))
+    )",sol::script_pass_on_error).valid());
+    ASSERT_TRUE(registry->get<commons::renderer>(entity.id)->foliage);
+    EXPECT_EQ(registry->get<commons::renderer>(entity.id)->foliage->instances().size(),32u);
+    EXPECT_EQ(registry->get<commons::renderer>(entity.id)->foliage->settings().seed,12u);
+    ASSERT_TRUE(lua.safe_script("r:ClearFoliage()",sol::script_pass_on_error).valid());
+    EXPECT_FALSE(registry->get<commons::renderer>(entity.id)->foliage);
+    registry->remove<commons::renderer>(entity.id);
+    EXPECT_TRUE(lua.safe_script("assert(not pcall(function() r:ClearFoliage() end))",sol::script_pass_on_error).valid());
+}
+
+TEST(LuaApi, WaitResumesSetupAndUpdateWithoutReentry) {
+    const auto path = std::filesystem::temp_directory_path() /
+        ("lua-wait-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".lua");
+    std::ofstream(path) << R"(
+        count = 0
+        function setup()
+            local saved = 3
+            Time.Wait(0.5)
+            count = saved
+        end
+        function update()
+            count = count + 1
+            Time.Wait(0)
+            count = count + 10
+        end
+    )";
+    auto registry = std::make_shared<commons::ecs>();
+    auto entity = registry->create();
+    registry->add<commons::code>(entity, path.string());
+    auto script = registry->get<commons::code>(entity.id);
+    commons::code_system system;
+    system.setup(registry);
+    std::filesystem::remove(path);
+    script->estado_lua["Time"]["deltaTime"] = .25;
+    for (int expected : {0, 3, 4, 14, 15}) {
+        script->update();
+        EXPECT_EQ(script->estado_lua["count"].get<int>(), expected);
+    }
 }

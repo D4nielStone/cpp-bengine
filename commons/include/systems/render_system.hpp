@@ -1,5 +1,6 @@
 #pragma once
 #include "system.hpp"
+#include <string>
 #include "profiling/gpu_timer.hpp"
 #include <memory>
 #include <cstddef>
@@ -37,6 +38,7 @@ namespace COMMONS_NS {
           const std::shared_ptr<transform>& replacement_transform);
 
       // An empty filter preserves rendering to every camera.
+      void set_profile_view(std::string name) { m_profile_view = std::move(name); }
       void set_camera_filter(std::function<bool(std::uint32_t)> filter) {
         m_camera_filter = std::move(filter);
       }
@@ -79,6 +81,7 @@ namespace COMMONS_NS {
           const directional_light& light, const glm::mat4& light_space, bool shadows,
           bool has_depth, camera_buffers& buffers);
       bool prepare_depth_map(depth_map& map, int width, int height);
+      std::string m_profile_view{"Unlabelled"};
       Bubble::gpu_timer m_profile_gpu;
       Bubble::gpu_timer m_profile_geometry{"Geometry and lighting"};
       Bubble::gpu_timer m_profile_shadows{"Shadows"};

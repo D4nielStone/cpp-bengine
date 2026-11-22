@@ -343,51 +343,41 @@ project_choice show_project_manager(
 
     auto& templates = project_dock.add_window("Templates", bgui::dock_area::right);
     templates.style.layout.padding = bgui::vec4i{16, 12, 16, 16};
-    auto& templates_title = bgui::panel_content(templates).add<bgui::text>("Project templates", 0.42f);
-    templates_title.style.layout.set_margin(0, 8);
-    bgui::panel_content(templates).add<bgui::text>(
-        "Empty Project",
-        0.34f
-    );
-    bgui::panel_content(templates).add<bgui::text>(
-        "A clean scene with the standard project folders.",
-        0.28f
-    ).add_class("project-manager-muted");
-    auto& empty_template_button = bgui::panel_content(templates).add<bgui::button>(
-        "Use Empty Project",
-        0.32f,
-        [&]() {
-            selected_template = editor::ui::project_template::empty;
-            template_selection_label->set_buffer("Template: Empty Project");
-            status->set_buffer("");
-        }
-    );
-    empty_template_button.style.layout.require_mode(
-        bgui::mode::match_parent,
-        bgui::mode::wrap_content
-    );
-    empty_template_button.style.layout.set_margin(0, 4);
+    auto presets = bgui::panel_content(templates);
+    presets.label("Project templates", 0.42f).style.layout.set_margin(0, 8);
+    const auto description = [&](const char* value) {
+        auto& label = presets.label(value, .28f);
+        label.add_class("project-manager-muted");
+        label.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
+        label.set_wrap(true);
+    };
+    presets.label("Empty Project", .34f);
+    description("A clean scene with standard asset folders.");
+    auto& empty_button = presets.add<bgui::button>("Use Empty Project", .32f, [] {});
+    empty_button.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
+    empty_button.style.layout.set_margin(0, 4);
+    empty_button.add_class("primary");
 
-    bgui::panel_content(templates).add<bgui::text>("FPP - First Person", 0.34f)
-        .style.layout.set_margin(0, 12);
-    bgui::panel_content(templates).add<bgui::text>(
-        "A capsule player with mouse look, WASD movement, and a physics floor.",
-        0.28f
-    ).add_class("project-manager-muted");
-    auto& fpp_template_button = bgui::panel_content(templates).add<bgui::button>(
-        "Use FPP Template",
-        0.32f,
-        [&]() {
-            selected_template = editor::ui::project_template::fpp;
-            template_selection_label->set_buffer("Template: FPP - First Person");
-            status->set_buffer("");
+    presets.label("FPP · Obstacle Course", .34f).style.layout.set_margin(0, 12);
+    description("A lit slalom course. Move with WASD and look with the mouse.");
+    auto& fpp_button = presets.add<bgui::button>("Use FPP Template", .32f, [] {});
+    fpp_button.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
+    fpp_button.style.layout.set_margin(0, 4);
+    const auto select_template = [&](editor::ui::project_template chosen) {
+        selected_template = chosen;
+        const bool fpp = chosen == editor::ui::project_template::fpp;
+        template_selection_label->set_buffer(fpp ? "Template: FPP · Obstacle Course" : "Template: Empty Project");
+        if (fpp) {
+            fpp_button.add_class("primary");
+            empty_button.remove_class("primary");
+        } else {
+            empty_button.add_class("primary");
+            fpp_button.remove_class("primary");
         }
-    );
-    fpp_template_button.style.layout.require_mode(
-        bgui::mode::match_parent,
-        bgui::mode::wrap_content
-    );
-    fpp_template_button.style.layout.set_margin(0, 4);
+        status->set_buffer("");
+    };
+    empty_button.set_function([select_template] { select_template(editor::ui::project_template::empty); });
+    fpp_button.set_function([select_template] { select_template(editor::ui::project_template::fpp); });
 
     window.loop(signal_update_ready);
     window.reopen();
@@ -618,6 +608,7 @@ public:
         });
         m_editor->setup_scene_management(*m_files, [this] {
             m_context->selected_entity.reset();
+            m_context->selected_entities.clear();
             m_context->clear_history();
             m_entities->refresh();
             m_components->refresh();
@@ -715,6 +706,7 @@ public:
         });
 
         m_render_system = m_window.add<commons::render_system>();
+        m_render_system->set_profile_view("Scene");
         m_render_system->set_camera_filter([this](std::uint32_t entity) {
             return m_scene->needs_camera_render(entity);
         });

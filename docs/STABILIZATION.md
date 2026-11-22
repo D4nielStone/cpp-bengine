@@ -1087,3 +1087,129 @@ code. See docs/GREENHOUSE_SCENE.md for implemented approximations, capture metho
 remaining effects and remote connection limits. Full baseline/final logs and the
 failure comparison are retained in that project's
 captures/before-cryo-20261117/validation directory. No BGUI sources were changed.
+
+## Profiler dock replacement (2026-11-20)
+
+Replaced Editor Diagnostics with the Profiler dock and removed the standalone
+runtime's old FPS/render overlay. Existing saved dock identity is preserved by
+`canonical_layout_titles`. Added the bounded `Bubble` collector, CPU RAII scopes,
+thread/parent IDs, self/total timing, frametime history/statistics, asynchronous
+OpenGL timestamp pairs, mesh submission counters, live Linux RSS/ECS counts,
+manual filtering/inspection/baseline comparison, fixed latency alerts and JSON /
+CPU Chrome Trace export. `BENGINE_PROFILING=OFF` removes instrumented operations.
+Runtime normal-exit captures use `--profile-json` / `--profile-trace`.
+
+Scope, counter definitions, controls and remaining requested features are explicit
+in [PROFILER.md](PROFILER.md). There are no fabricated VRAM, allocation/leak,
+shader-transition, contact or mixer measurements. CPU timings measure elapsed
+wall time; mesh draws exclude fullscreen/UI paths. No BGUI submodule files were
+modified for this change. Existing local changes were retained.
+
+Standalone collector checks passed under ASan/UBSan, including nested scopes,
+multiple threads, history bounds, overflow, pause and frame-crossing scopes.
+A hidden OpenGL 3.3 context successfully ran
+`ProfilerGPU.AsyncNestedTimersPublishOriginFrameAndPreserveBindings`.
+The collector microbenchmark was executed; it is not evidence of real-scene overhead.
+Integrated build/test evidence is recorded below after validation.
+
+## Spatial stereo panning and Inspector curve (0.1.5)
+
+The audio listener previously reconstructed its direction from decomposed world
+Euler angles. This loses the camera's local yaw convention and changes direction
+across Euler representation boundaries. The listener now composes ancestor
+rotations directly, normalizes its lateral axis, ignores scale in its orientation,
+and uses the existing camera convention (+X forward, +Z right at local zero).
+Roll rotates the listener's lateral axis around its forward direction. Coincident
+sources use central pan. Hierarchy traversal is bounded by the live registry size.
+
+Spatial clips decode to mono and feed one stereo gain node. Miniaudio spatialization
+and automatic output attachment are disabled for these voices. The gain node uses
+sample-based exponential smoothing with a 20 ms time constant, independent of the
+render/update frame rate. Audio processing does not allocate memory or acquire locks; settled
+gains snap within 1e-7 to avoid denormal tails. Pitch, transport and ownership cleanup
+remain with the existing miniaudio voice lifecycle.
+
+Sound Player stores an ordered `pan_curve` of `[pan, left, right]` points and the
+`mirror_pan` editing preference. The default curve maintains L² + R² = 1 through
+linear interpolation in power. Custom curves may change total power. The existing
+linear distance attenuation remains `max(0, 1 - distance / radius)` and multiplies
+both channels independently of the panning curve. Old scenes use the default curve;
+partial component updates preserve the current curve. Malformed points, ordering,
+endpoints, gains and excessive point counts are rejected. Component copying and
+project/runtime serialization preserve the configuration.
+
+The Inspector uses a native BGUI element inside the existing component section:
+blue L and orange R curves, draggable points, numeric L/R preview with a pan cursor,
+mirrored edits and reset. Each drag records one history action; callbacks and history
+validate component identity before applying edits. Preview does not create history
+entries. No BGUI submodule files or Lua bindings/visual commands were changed; the
+Markdown API reference documents the corrected audio behavior and Inspector controls.
+
+Validation evidence (Linux, GCC 13):
+
+- A fresh CMake configuration succeeded with editor, runtime and tests enabled.
+- The isolated Release build completed `commons`, `project_persistence`,
+  `editor_services`, `runtime_app` and the native export template. The final
+  `editor_app` compilation was interrupted before linking; its completed build
+  is not claimed. No compiler errors were reported in that attempt.
+- CTest in the isolated build passed all 8 SoundSystem/SpatialAudio tests and
+  `ProjectPersistenceTest.RoundTripsSoundComponents` (9/9 selected tests).
+- The full `scripts/build.sh ... --test` run did not complete: the shared `out`
+  attempt reported a missing `commons/libcommons.a` build prerequisite while the
+  build directory was changing; the fresh isolated run was interrupted during
+  compilation. Consequently the complete CTest suite has not been validated.
+- A focused build of the updated audio implementation passed all 8 SoundSystem and
+  SpatialAudio tests, including offline rendering through the production gain node.
+- A focused build passed all 3 new Inspector tests, including actual point dragging,
+  mirroring, reset, preview and rejection of history edits on replaced components.
+- `ProjectPersistenceTest.RoundTripsSoundComponents` passed with a custom curve and
+  mirror preference through project save/load and runtime snapshot save/load.
+- The focused O2 benchmark processed 3,072,000 stereo frames in about 50 ms
+  (16.2 ns/frame in this run). This measures gain smoothing/multiplication only,
+  not decoding, mixing, device latency or the full engine frame.
+
+Changed files for this work:
+
+- `commons/include/audio/listener_pose.hpp`
+- `commons/include/audio/stereo_pan.hpp`
+- `commons/include/audio/stereo_node.hpp`
+- `commons/include/components/sound_player.hpp`
+- `commons/src/components/sound_player.cpp`
+- `commons/src/systems/sound_system.cpp`
+- `apps/editor/panels/stereo_pan_editor.hpp`
+- `apps/editor/panels/components_view.hpp` (audio section only)
+- `tests/sound_system_tests.cpp`
+- `tests/editor_interaction_tests.cpp`
+- `tests/editor_persistence_tests.cpp`
+- `tests/CMakeLists.txt` (audio backend link for offline tests only)
+- `docs/LUA_API.md`
+- `docs/lua-api/components.md`
+- `docs/lua-api/examples/spatial_audio.lua`
+- `docs/STABILIZATION.md` (this section)
+
+Manual listening on speakers/headphones and manual native-window interaction have
+not been performed. Stereo clips are intentionally downmixed for spatial placement;
+the corrected default panning balance may sound different in existing scenes.
+
+## Scene editor and FPP template build
+
+The scene viewport's entity menu introduced a dependency on GLAD through the
+primitive renderer. GLFW loaded the system OpenGL headers first and the editor
+failed to compile. The scene viewport now selects GLAD before the UI headers.
+
+The project relocation test caught a separate first-save issue. The project
+asset root was still empty when the FPP template serialized its materials. The
+first save now resolves models, material files and texture maps against the
+destination project directory. The template keeps the original Ground entity name.
+
+On Linux, the editor, runtime and MCP server built successfully. The editor
+opened a newly generated FPP project after moving its directory and ran for 30
+frames with software OpenGL. All 43 selected CTest entries passed, covering
+the dock, scene workflow, Git integration and persistence. The script dialog
+test explicitly selects the FPP preset before checking its generated contents.
+The full suite build was stopped after the editor menu test compilation
+exhausted available RAM and swap.
+
+### Inspector combo boxes
+
+A headless regression with 70 font entries reproduced a popup extending to y=1281 in a 240-pixel viewport. BGUI now chooses the side with space, caps the list height and allows scrolling. The seven ComboBoxTest cases passed on Linux, including popup teardown and selection callbacks.

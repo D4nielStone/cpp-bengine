@@ -116,7 +116,7 @@ TEST(LuaCompletion, OffersCameraAndHierarchyMethods) {
     const std::string camera_source = "local cam = gameObject:GetComponent(\"Camera\")\ncam:";
     const auto camera = complete_lua(camera_source, camera_source.size());
     ASSERT_TRUE(camera);
-    EXPECT_EQ(camera->members, (std::vector<std::string>{"screenToWorld", "traceRay", "worldToScreen"}));
+    EXPECT_EQ(camera->members, (std::vector<std::string>{"RemoveUniform", "SetUniform", "screenToWorld", "traceRay", "worldToScreen"}));
     const std::string object_source = "gameObject:SetP";
     const auto object = complete_lua(object_source, object_source.size());
     ASSERT_TRUE(object);
@@ -290,4 +290,50 @@ TEST(LuaCompletion, OffersSoundTransportAndPlaybackStatus) {
         ASSERT_TRUE(result);
         EXPECT_EQ(result->members, (std::vector<std::string>{expected}));
     }
+}
+
+TEST(LuaCompletion, ProjectGlobalsAndLexicalScope) {
+    const std::string library = "local secret = 2\n-- damage an entity\nfunction hit(amount) end\nhealth = 25";
+    const auto project = editor::ui::declared_lua_symbols(library,
+        editor::ui::mask_lua(library, library.size()).code, library.size(), true);
+    EXPECT_FALSE(project.contains("secret"));
+    auto hit = complete_lua("hi", 2, project);
+    ASSERT_TRUE(hit);
+    EXPECT_EQ(hit->symbols.at("hit").detail, "(amount)");
+    EXPECT_EQ(hit->description("hit"), "damage an entity");
+    const std::string source = "local health = 5\ndo local hidden = true end\nhe";
+    auto local = complete_lua(source, source.size(), project);
+    ASSERT_TRUE(local);
+    EXPECT_EQ(local->symbols.at("health").kind, "local");
+    EXPECT_EQ(local->symbols.at("health").detail, "5");
+    EXPECT_FALSE(local->symbols.contains("hidden"));
+}
+
+TEST(LuaCompletion, WorkspaceShortcutLeavesLuaAndPlainTextIntact) {
+    bgui::scoped_interface ui_scope;
+    auto& io = bgui::get_context();
+    editor::ui::lua_inputbox lua("Time.W");
+    lua.set_focused(true);
+    lua.on_update();
+    io.m_input_map[bgui::input_key::left_control] = bgui::input_action::press;
+    io.m_input_map[bgui::input_key::tab] = bgui::input_action::press;
+    lua.on_update();
+    EXPECT_EQ(lua.get_buffer(), "Time.W");
+    editor::ui::document_inputbox plain("text", "", .30f, nullptr, bgui::input_mode::multiline);
+    plain.set_focused(true);
+    plain.on_update();
+    EXPECT_EQ(plain.get_buffer(), "text");
+    EXPECT_EQ(io.m_input_map[bgui::input_key::tab], bgui::input_action::press);
+    io.m_input_map.clear();
+}
+
+TEST(LuaCompletion, SharedKeysAreSuggestedOnlyInGlobalsCalls) {
+    const std::string library = "Globals.Set('score', 0)\n-- Globals.Set('secret', 1)";
+    const auto project = editor::ui::declared_lua_symbols(library,
+        editor::ui::mask_lua(library, library.size()).code, library.size(), true);
+    const std::string query = "Globals.Get('s')";
+    auto keys = complete_lua(query, query.size() - 2, project);
+    ASSERT_TRUE(keys);
+    EXPECT_EQ(keys->members, (std::vector<std::string>{"score"}));
+    EXPECT_FALSE(complete_lua("print('s", 8, project));
 }

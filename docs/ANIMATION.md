@@ -232,8 +232,7 @@ clipe anterior. Componentes removidos/substituídos são ignorados com seguranç
 Ao terminar, só o clipe de destino continua sendo avaliado. O tempo de transição
 é afetado por `speed`. Cada componente mantém reprodução independente.
 
-A referência **API Reference** da barra de menu indexa os arquivos Markdown em
-`docs/`, agrupa-os por pasta e pesquisa seus nomes e conteúdos.
+Abra **Arquivos → Documentação** para consultar os guias no repositório.
 
 ## Animação de ossos e rigs próprios
 

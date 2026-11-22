@@ -11,6 +11,8 @@ com zênite também cinza. Cores explícitas de cenas existentes são preservada
 Os templates Empty/FPP herdam esse padrão; o comando visual de cor da câmera
 e a dica da conclusão de código usam o mesmo valor.
 
+Em `setup` e `update`, `Time.Wait(secs)` suspende o callback e retoma na próxima linha após a espera. [Tempo e exemplos](./lua-api/input-time-debug.md)
+
 ## Início rápido
 
 ```lua
@@ -62,11 +64,7 @@ Novos campos de aparência e `id`/`callback` estão documentados no guia.
 
 `GetComponent("Animation")` expõe reprodução, pausa, busca e transições por
 `CrossFade`. Veja [controle Lua e blending](./ANIMATION.md#controle-lua-e-blending).
-Na barra de menu, **API Reference** indexa recursivamente os arquivos
-`.md` e `.markdown` de `docs/`, agrupa os resultados pela pasta e permite
-pesquisar tanto nomes quanto conteúdo. Selecione um documento para lê-lo no
-editor; novos guias Markdown aparecem no catálogo sem uma lista de tópicos
-codificada manualmente.
+No painel **Arquivos**, o botão **Documentação** abre os guias no repositório.
 
 - [Gerenciamento de cenas e Pathfinder para inimigos](./lua-api/scenes-and-navigation.md)
 
@@ -89,10 +87,22 @@ instanciado no Inspector e em Lua.
 ## Controle de áudio
 
 `SoundPlayer:Play()`, `Pause()`, `Resume()` e `Stop()` solicitam transporte ao
-backend espacial existente; `isPlaying` é somente leitura. Consulte o contrato
+backend espacial; `isPlaying` é somente leitura. O pan estéreo usa potência
+constante por padrão e suavização de 20 ms por amostra. A curva é configurada
+no Inspector e salva na cena, separada da atenuação linear por `radius`. Consulte o contrato
 [de áudio](./lua-api/components.md#áudio) e o [exemplo](./lua-api/examples/spatial_audio.lua).
 
 ## HUD: alinhamento de texto
 
 `HudElement.alignment` aplica Start/Center/End também ao texto renderizado,
 com os mesmos valores 0/1/2 já disponíveis. Veja [HUD](HUD.md).
+
+### GPU foliage
+
+`Renderer:ConfigureFoliage(json)` configures a GPU-instanced field on an existing model; `Renderer:ClearFoliage()` restores ordinary submission. Species indices in this JSON are zero-based. See [complete contract and example](lua-api/foliage.md).
+
+## Tutoriais
+
+- [HUD com anchorX e anchorY](./tutoriais/hud.md)
+- [Terreno Perlin e grama sobre uma grade de alturas](./tutoriais/terreno.md)
+- [Gaussian blur, bloom e flare](./tutoriais/shaders.md)

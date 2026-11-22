@@ -49,6 +49,8 @@ build-scene-validation/*
 !commons/assets/shaders/*.frag
 !commons/assets/models/
 !commons/assets/models/*.obj
+!commons/assets/lua/
+!commons/assets/lua/*.json
 !commons/assets/themes/
 !commons/assets/themes/*.theme
 !commons/assets/fonts/
