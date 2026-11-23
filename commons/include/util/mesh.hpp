@@ -18,6 +18,11 @@ namespace COMMONS_NS {
      */
      class mesh {
      public:
+        struct geometry_bounds {
+            glm::vec3 center{}, half_extent{};
+            float origin_radius{}, positive_height{};
+        };
+        const geometry_bounds& local_bounds() const noexcept { return m_bounds; }
         mesh() = default;
         mesh(const std::vector<vertex>& vertices, const std::vector<unsigned int> &indices, const material& material);
         std::vector<vertex>         getVertices() const;
@@ -47,6 +52,8 @@ namespace COMMONS_NS {
         ~mesh();
      private:
         friend class render_system;
+        void update_bounds();
+        geometry_bounds m_bounds;
         void draw_instances(shader& shader, const glm::mat4* instance_parent = nullptr, const std::array<glm::vec4,6>* planes = nullptr, float padding = 0) const;
         void draw(shader& shader, const glm::mat4* instance_parent, const std::array<glm::vec4,6>* planes = nullptr, float padding = 0);
         void draw_geometry(std::size_t instance_count = 0) const;

@@ -28,6 +28,8 @@ namespace editor::ui {
 struct scene_view_state {
     bgui::image* image{nullptr};
     bgui::button* mode_button{nullptr};
+    bgui::button* add_button{nullptr};
+    bgui::button* colliders_button{nullptr};
 };
 
 namespace {
@@ -38,27 +40,6 @@ public:
     bool clips_children() const override { return true; }
 };
 
-class navigation_hint final : public bgui::text {
-public:
-    explicit navigation_hint(std::shared_ptr<scene_view_state> state)
-        : bgui::text("Left drag: select    Shift: extend    Right drag: look / orbit\n"
-                     "Scroll: dolly    Left Ctrl + Shift + drag: pan", 0.25f),
-          m_state(std::move(state)) {
-        receives_input(false);
-        set_flex(false);
-        set_wrap(false);
-    }
-    void on_update() override {
-        if (!m_state->image)
-            return;
-        const auto rect = m_state->image->processed_rect();
-        set_final_rect(rect.x + 8, rect.y + std::max(0, rect.w - 32),
-            std::max(0, rect.z - 16), 28);
-    }
-private:
-    std::shared_ptr<scene_view_state> m_state;
-};
-
 class tools_container final : public bgui::linear {
 public:
     explicit tools_container(std::shared_ptr<scene_view_state> state)
@@ -67,12 +48,13 @@ public:
         set_flex(false);
         style.layout.padding = bgui::vec4i{4};
     }
+    bool clips_children() const override { return true; }
     void on_update() override {
         if (!m_state->image) return;
         const auto rect = m_state->image->processed_rect();
         const float scale = bgui::get_global_scale();
         set_final_rect(rect.x + int(8 * scale), rect.y + int(8 * scale),
-            std::min(std::max(0, rect.z - int(16 * scale)), int(242 * scale)), int(34 * scale));
+            std::min(std::max(0, rect.z - int(16 * scale)), int(340 * scale)), int(34 * scale));
     }
 private:
     std::shared_ptr<scene_view_state> m_state;
@@ -148,6 +130,8 @@ public:
     ~scene_view_surface() override {
         m_state->image = nullptr;
         m_state->mode_button = nullptr;
+        m_state->add_button = nullptr;
+        m_state->colliders_button = nullptr;
     }
 
 private:
@@ -228,7 +212,9 @@ void scene_view::build(bgui::dock& dock) {
     );
     auto& tools = bgui::panel_content(scene_window).add<tools_container, bgui::layer::overlay>(m_state);
     auto& add = tools.add<context_action_button>(tr("Add Entity"), .30f, [] {});
-    add.style.layout.require_size(74.f, 26.f);
+    m_state->add_button = &add;
+    add.style.layout.require_size(90.f, 26.f);
+    add.set_tooltip("Adicionar entidade", "Cria uma entidade na cena e seleciona o novo objeto.");
     add.set_function([&add] { add.open_context(); });
     add.context_options = [context = m_context] {
         if (context->is_playing) return context_actions{};
@@ -267,15 +253,25 @@ void scene_view::build(bgui::dock& dock) {
     };
     auto& mode = tools.add<bgui::button>(tr("View: Normal"), .30f, [] {});
     mode.style.layout.require_size(150.f, 26.f);
+    mode.set_tooltip("Modo de navegação (O)", "O: alternar navegação livre / órbita. Arrastar esquerdo: selecionar; Shift: ampliar seleção; botão direito: olhar; scroll: aproximar; Ctrl+Shift+arrastar: deslocar.");
     mode.add<bgui::icon>("eye", 0.28f).receives_input(false);
     m_state->mode_button = &mode;
     mode.set_function([presenter = m_presenter] {
         presenter->toggle_orbital();
     });
-    bgui::panel_content(scene_window).add<navigation_hint, bgui::layer::overlay>(m_state);
+    auto& colliders = tools.add<bgui::button>("F3", .30f, [context = m_context] {
+        context->show_colliders = !context->show_colliders;
+        context->events.publish(editor_event::viewport);
+    });
+    m_state->colliders_button = &colliders;
+    colliders.style.layout.require_size(70.f, 26.f);
+    colliders.set_tooltip("Colisores (F3)", "Mostra ou oculta os volumes de colisão da cena.");
 }
 
 void scene_view::update() {
+    if (m_state->add_button) m_state->add_button->set_enable(!m_context->is_playing);
+    if (m_state->colliders_button)
+        m_state->colliders_button->get_label().set_buffer(m_context->show_colliders ? "F3: On" : "F3: Off");
     if (m_state->mode_button)
         m_state->mode_button->get_label().set_buffer(
             m_presenter->orbital() ? "View: Orbital (O)" : "View: Normal (O)");

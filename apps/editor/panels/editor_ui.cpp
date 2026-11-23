@@ -1,3 +1,4 @@
+#include "command_search.hpp"
 #include "rig_entity_edit.hpp"
 #include "editor_features.hpp"
 #include "../core/localization.hpp"
@@ -150,9 +151,9 @@ public:
     }
 };
 
-class preferences_content final : public bgui::linear {
+class dialog_content final : public bgui::linear {
 public:
-    preferences_content() : bgui::linear(bgui::orientation::vertical) {
+    dialog_content() : bgui::linear(bgui::orientation::vertical) {
         set_scrollable(true);
     }
 
@@ -359,9 +360,11 @@ editor_ui::editor_ui(
     menu_bar.add_menu(
         tr("View"), 0.3f,
         [this, ui_persistence_ptr = &ui_persistence](bgui::context_menu& menu) {
-            menu.add_button(std::string(m_files && m_files->line_wrap_enabled() ? "[x] " : "[ ] ") +
-                tr("Wrap Lines"), [this]() {
-                    if (m_files) m_files->set_line_wrap(!m_files->line_wrap_enabled());
+            menu.add_button("Buscar comandos...    Ctrl Shift P", [this] { open_command_palette(); });
+            menu.add_button("Wrap Lines", [this]() {
+                if (m_files) {
+                    m_files->set_line_wrap(!m_files->line_wrap_enabled());
+                }
                 });
             menu.add_button(tr("Editor Camera..."), [this]() { open_editor_camera_modal(); });
             menu.add_button(tr("Show/Hide Colliders    F3"), [this]() {
@@ -1711,13 +1714,56 @@ void editor_ui::apply_layout(bool wide) {
     }
 }
 
+void editor_ui::open_command_palette() {
+    auto& modal = bgui::get_layout().add<bgui::modal, bgui::layer::overlay>();
+    modal.add<bgui::text>("Buscar comandos", .4f);
+    modal.set_confirmation_text(tr("Cancel"));
+    auto& query = modal.add<command_search>();
+    query.add_class("command-search");
+    auto& results = modal.add<dialog_content>();
+    const auto commands = m_commands ? m_commands : std::make_shared<editor_commands>(m_context);
+    context_actions actions{
+        {"Desfazer / Undo", [commands] { commands->execute(editor_command::undo); }},
+        {"Refazer / Redo", [commands] { commands->execute(editor_command::redo); }},
+        {"Viewport: alternar vista orbital", [commands] { commands->execute(editor_command::toggle_orbital); }},
+        {"Viewport: mostrar / ocultar colisores", [commands] { commands->execute(editor_command::toggle_colliders); }},
+        {"Layout: Standard", [this] { apply_layout(false); }},
+        {"Layout: Wide Scene", [this] { apply_layout(true); }},
+        {"Preferências do editor", [this] { open_preferences_modal(); }},
+        {"Configurar câmera do editor", [this] { open_editor_camera_modal(); }},
+        {"Iluminação global", [this] { open_global_lighting_modal(); }},
+        {"Física global", [this] { open_global_physics_modal(); }},
+        {"Exportar jogo", [this] { open_build_modal(); }},
+        {"Animação", [this] { if (m_animation_callback) m_animation_callback(); }},
+        {"Workspace: Editor", [this] { set_workspace_mode(editor_workspace_mode::editor); }},
+        {"Workspace: Modelos", [this] { set_workspace_mode(editor_workspace_mode::model_editing); }},
+        {"Workspace: Cenas", [this] { set_workspace_mode(editor_workspace_mode::scene_management); }}
+    };
+    if (m_visual_scripting_enabled)
+        actions.emplace_back("Workspace: Scripting visual", [this] { set_workspace_mode(editor_workspace_mode::visual_scripting); });
+    for (const auto& [label, action] : actions) {
+        auto& button = results.add<bgui::button>(label, .30f, [surface = &modal, action] {
+            surface->set_enable(false);
+            bgui::add_function([surface, action] {
+                bgui::get_layout().remove(surface);
+                action();
+            });
+        });
+        button.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
+        query.add_command(button);
+    }
+    query.set_focused(true);
+}
+
 void editor_ui::open_preferences_modal() {
     if (!m_context)
         return;
     auto& modal = bgui::get_layout().add<bgui::modal, bgui::layer::overlay>();
-    auto& content = modal.content().add<preferences_content>();
+    auto& content = modal.content().add<dialog_content>();
     content.add<bgui::text>(tr("Editor Preferences"), .4f);
-    content.add<bgui::text>(tr("Preferences apply to this editor session."), .30f);
+    const auto features = read_editor_features();
+    auto& startup = panel::add_checkbox(content, tr("Show startup screen"), .30f, features.startup_screen);
+    auto& loading = panel::add_checkbox(content, tr("Show asynchronous loading message"), .30f, features.loading_message);
     content.add<bgui::text>(tr("Default language (restart editor)"), .30f);
     const auto languages = available_languages();
     const auto saved_language = localization::read_preference(language_preference_path());
@@ -1749,7 +1795,7 @@ void editor_ui::open_preferences_modal() {
             inputs[i]->set_buffer(format_number(defaults[i]));
     });
     content.add<bgui::button>(tr("Apply"), .30f,
-        [context = m_context, inputs, &language, &grid, &status, &modal]() {
+        [context = m_context, inputs, &language, &grid, &startup, &loading, &status, &modal]() {
             editor_preferences candidate;
             candidate.show_grid = grid.checked();
             const std::array fields{&candidate.movement_speed, &candidate.sprint_multiplier,
@@ -1769,6 +1815,15 @@ void editor_ui::open_preferences_modal() {
             if (!localization::save_preference(language_preference_path(),
                     language.get_selected_option(), error)) {
                 status.set_buffer(error);
+                return;
+            }
+            try {
+                auto features = read_editor_features();
+                features.startup_screen = startup.checked();
+                features.loading_message = loading.checked();
+                save_editor_features(features);
+            } catch (const std::exception& failure) {
+                status.set_buffer(failure.what());
                 return;
             }
             context->preferences = candidate;
@@ -1958,6 +2013,10 @@ bool editor_ui::drop_managed_asset(const std::filesystem::path& path, bgui::vec2
 void editor_ui::update() {
     using bgui::input_key;
     const bool control = bgui::get_pressed(input_key::left_control) || bgui::get_pressed(input_key::right_control);
+    const bool palette = control && (bgui::get_pressed(input_key::left_shift) || bgui::get_pressed(input_key::right_shift)) && bgui::get_pressed(input_key::p);
+    if (palette && !m_palette_shortcut_down && !m_is_playing && !viewport_input_blocked_by_modal())
+        open_command_palette();
+    m_palette_shortcut_down = palette;
     const bool tab = control && bgui::get_pressed(input_key::tab);
     const bool close = control && bgui::get_pressed(input_key::w);
     if (!m_is_playing && !viewport_input_blocked_by_modal()) {

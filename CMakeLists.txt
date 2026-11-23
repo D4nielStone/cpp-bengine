@@ -5,6 +5,7 @@ project(
     VERSION 0.1.5
     LANGUAGES C CXX
 )
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 configure_file(cmake/engine_version.hpp.in ${CMAKE_BINARY_DIR}/generated/engine_version.hpp @ONLY)
 

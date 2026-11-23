@@ -421,14 +421,14 @@ TEST_F(EditorInteractionTest, InspectorUsesCompactAlignedPropertyRows) {
     ASSERT_NE(scale, nullptr);
     bgui::on_update();
     EXPECT_EQ(fov->get_inputbox().processed_x(), scale->get_inputbox().processed_x());
-    EXPECT_EQ(fov->get_inputbox().processed_height(), 22);
+    EXPECT_EQ(fov->get_inputbox().processed_height(), 26);
     auto* rotation = find_element<bgui::text>(dock, [](auto& item) {
         return item.get_buffer() == "Rotation";
     });
     ASSERT_NE(rotation, nullptr);
     const auto* position_row = position->get_parent();
     const auto* rotation_row = rotation->get_parent();
-    EXPECT_EQ(position_row->processed_height(), 22);
+    EXPECT_EQ(position_row->processed_height(), 26);
     EXPECT_EQ(rotation_row->processed_y() -
         (position_row->processed_y() + position_row->processed_height()), 2);
 }
@@ -1855,19 +1855,19 @@ TEST_F(EditorInteractionTest, StereoPanCurveResetUsesHistoryAndRejectsReplacedCo
     auto player = registry->get<commons::sound_player>(entity.id);
     player->pan_curve[1].left = .25f;
     const auto custom = player->pan_curve;
-    Bubble::stereo_pan_editor curve(context,player);
+    bubble::stereo_pan_editor curve(context,player);
     curve.reset();
-    EXPECT_EQ(player->pan_curve,Bubble::default_stereo_pan_curve());
+    EXPECT_EQ(player->pan_curve,bubble::default_stereo_pan_curve());
     ASSERT_TRUE(context->undo());
     EXPECT_EQ(player->pan_curve,custom);
     ASSERT_TRUE(context->redo());
-    EXPECT_EQ(player->pan_curve,Bubble::default_stereo_pan_curve());
+    EXPECT_EQ(player->pan_curve,bubble::default_stereo_pan_curve());
     registry->remove<commons::sound_player>(entity.id);
     registry->add<commons::sound_player>(entity);
     auto replacement = registry->get<commons::sound_player>(entity.id);
     ASSERT_TRUE(context->undo());
-    EXPECT_EQ(replacement->pan_curve,Bubble::default_stereo_pan_curve());
-    EXPECT_EQ(player->pan_curve,Bubble::default_stereo_pan_curve());
+    EXPECT_EQ(replacement->pan_curve,bubble::default_stereo_pan_curve());
+    EXPECT_EQ(player->pan_curve,bubble::default_stereo_pan_curve());
     const auto history = context->undo_stack.size();
     curve.reset();
     EXPECT_EQ(context->undo_stack.size(),history);
@@ -1880,7 +1880,7 @@ TEST_F(EditorInteractionTest, StereoPanCurveInspectorOffersPreviewMirrorAndReset
     auto& dock=bgui::get_layout().add<bgui::dock>();
     editor::ui::components_view panel(context);
     panel.build(dock); panel.update();
-    auto* curve=find_element<Bubble::stereo_pan_editor>(dock,[](auto&) { return true; });
+    auto* curve=find_element<bubble::stereo_pan_editor>(dock,[](auto&) { return true; });
     ASSERT_NE(curve,nullptr);
     auto* mirror=find_element<bgui::checkbox>(dock,[](auto& item) {
         return item.get_label().get_buffer()=="Mirror pan edits";
@@ -1903,7 +1903,7 @@ TEST_F(EditorInteractionTest, StereoPanCurveDragsMirrorAndCommitOneUndoStep) {
     auto player=registry->get<commons::sound_player>(entity.id);
     auto& window=bgui::get_layout().add<bgui::window>("Audio",true);
     window.style.layout.require_size(500.f,400.f);
-    auto& curve=window.add<Bubble::stereo_pan_editor>(context,player);
+    auto& curve=window.add<bubble::stereo_pan_editor>(context,player);
     bgui::on_update();
     ASSERT_GT(curve.processed_width(),16);
     const auto original=player->pan_curve;
@@ -1932,12 +1932,12 @@ TEST_F(EditorInteractionTest, StereoPanCurveDragsMirrorAndCommitOneUndoStep) {
     drag_left(.2f);
     EXPECT_NEAR(player->pan_curve[1].left,.2f,.02f);
     EXPECT_EQ(player->pan_curve[3],opposite);
-    player->pan_curve=Bubble::default_stereo_pan_curve();
+    player->pan_curve=bubble::default_stereo_pan_curve();
     player->pan_curve[1].pan=-.0005f;
     player->pan_curve[3].pan=.0005f;
     drag_left(.3f,2);
     EXPECT_NEAR(player->pan_curve[2].left,.3f,.02f);
-    EXPECT_TRUE(Bubble::valid_stereo_pan_curve(player->pan_curve));
+    EXPECT_TRUE(bubble::valid_stereo_pan_curve(player->pan_curve));
 }
 
 TEST_F(EditorInteractionTest, RemovingSelectedHudBranchPreservesSiblingHierarchyAndUndo) {

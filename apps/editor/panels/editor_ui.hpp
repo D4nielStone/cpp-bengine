@@ -126,6 +126,7 @@ private:
     std::function<void()> m_show_scene_workflow, m_show_scripting;
     files_view* m_files{};
     std::function<void()> m_scene_loaded;
+    bool m_palette_shortcut_down{};
     bool m_tab_shortcut_down{};
     bool m_close_tab_shortcut_down{};
     std::shared_ptr<editor_context> m_context;
@@ -188,6 +189,7 @@ private:
     void create_new_project_modal();
     void create_exit_modal();
     bool stop_runtime_for_edit(std::string& error);
+    void open_command_palette();
     void open_preferences_modal();
     void open_editor_camera_modal();
     void apply_layout(bool wide);

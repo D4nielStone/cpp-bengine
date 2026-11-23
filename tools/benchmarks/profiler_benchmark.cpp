@@ -5,7 +5,7 @@
 
 int main() {
     constexpr int frames = 120, scopes = 1000;
-    auto& profiler = Bubble::profiler::instance();
+    auto& profiler = bubble::profiler::instance();
     for (const int threads : {1,2,4}) for (const bool enabled : {false,true}) {
         if (enabled && !BENGINE_PROFILING) continue;
         profiler.enabled = enabled;
@@ -30,7 +30,7 @@ int main() {
     // Compare identical retained data with an external clock, alternating order.
     profiler.enabled=true;
     constexpr int snapshot_scopes=42;
-    Bubble::profile_context_scope view("Scene","Geometry and lighting");
+    bubble::profile_context_scope view("Scene","Geometry and lighting");
     std::cout << "snapshot workload: 240 frames x " << snapshot_scopes << " scopes\n";
     for(int frame=0;frame<240;++frame) {
         profiler.next_frame(1./60);

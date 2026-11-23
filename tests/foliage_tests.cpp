@@ -3,8 +3,8 @@
 #include "components/renderer.hpp"
 
 TEST(Foliage, DeterministicBoundedDistributionAndPrefixRanks) {
-    Bubble::foliage_settings s; s.width=16; s.depth=16; s.species={0,2};
-    Bubble::foliage a,b;
+    bubble::foliage_settings s; s.width=16; s.depth=16; s.species={0,2};
+    bubble::foliage a,b;
     ASSERT_TRUE(a.configure(s)); ASSERT_TRUE(b.configure(s));
     ASSERT_EQ(a.instances().size(),4096u); ASSERT_EQ(a.chunks().size(),8u);
     ASSERT_EQ(a.instances().size(),b.instances().size());
@@ -20,7 +20,7 @@ TEST(Foliage, DeterministicBoundedDistributionAndPrefixRanks) {
     s.seed++; ASSERT_TRUE(a.configure(s)); EXPECT_NE(previous,a.instances()[0].position_yaw);
 }
 TEST(Foliage, InvalidConfigurationIsAtomicAndAllocationBounded) {
-    Bubble::foliage f; ASSERT_TRUE(f.configure({}));
+    bubble::foliage f; ASSERT_TRUE(f.configure({}));
     const auto previous=f.instances().size();
     auto s=f.settings(); s.density=10000;
     EXPECT_FALSE(f.configure(s)); EXPECT_EQ(f.instances().size(),previous);
@@ -29,13 +29,13 @@ TEST(Foliage, InvalidConfigurationIsAtomicAndAllocationBounded) {
     s=f.settings(); s.chunk_size=1; s.width=1000; s.depth=1000; s.density=0; EXPECT_FALSE(s.valid());
 }
 TEST(Foliage, DensityIsContinuousMonotonicAndReachesZero) {
-    Bubble::foliage_settings s;
+    bubble::foliage_settings s;
     float previous=1;
     for(float d=0;d<50;d+=.01f) {
-        const float next=Bubble::foliage::density_at(d,s);
+        const float next=bubble::foliage::density_at(d,s);
         EXPECT_LE(next,previous+.00001f); EXPECT_GE(next,0); previous=next;
     }
-    EXPECT_FLOAT_EQ(Bubble::foliage::density_at(50,s),0);
+    EXPECT_FLOAT_EQ(bubble::foliage::density_at(50,s),0);
 }
 TEST(Foliage, RendererRoundTripAndMalformedDataPreserveField) {
     auto model=new commons::model();
@@ -55,21 +55,21 @@ TEST(Foliage, RendererRoundTripAndMalformedDataPreserveField) {
 }
 
 TEST(Foliage, LodMappingsValidateAndRoundTripWithoutRebuildingUnchangedFields) {
-    Bubble::foliage_settings settings;
+    bubble::foliage_settings settings;
     settings.species={0,1};settings.lod1={2}; EXPECT_FALSE(settings.valid());
     settings.lod1={2,3};settings.lod2={4,5};ASSERT_TRUE(settings.valid());
     rapidjson::Document data; settings.serialize(data,data.GetAllocator());
-    Bubble::foliage_settings restored;ASSERT_TRUE(restored.analyze(data));EXPECT_EQ(restored,settings);
-    Bubble::foliage field;ASSERT_TRUE(field.configure(settings));
+    bubble::foliage_settings restored;ASSERT_TRUE(restored.analyze(data));EXPECT_EQ(restored,settings);
+    bubble::foliage field;ASSERT_TRUE(field.configure(settings));
     const auto* instances=field.instances().data();ASSERT_TRUE(field.configure(settings));EXPECT_EQ(field.instances().data(),instances);
 }
 
 TEST(Foliage, RootsFollowBothTerrainTrianglesAndBoundsIncludeElevation) {
-    Bubble::foliage_settings s;
+    bubble::foliage_settings s;
     s.width=s.depth=2; s.heights={0,2,4,10};
     EXPECT_FLOAT_EQ(s.ground_height(-.5f,-.5f),1.5f);
     EXPECT_FLOAT_EQ(s.ground_height(.5f,.5f),6.5f);
-    Bubble::foliage field;
+    bubble::foliage field;
     ASSERT_TRUE(field.configure(s));
     for(const auto& chunk:field.chunks()) for(unsigned i=0;i<chunk.count;++i) {
         glm::vec3 p{field.instances()[chunk.first+i].position_yaw};
@@ -78,9 +78,23 @@ TEST(Foliage, RootsFollowBothTerrainTrianglesAndBoundsIncludeElevation) {
     }
     rapidjson::Document json;
     s.serialize(json,json.GetAllocator());
-    Bubble::foliage_settings restored;
+    bubble::foliage_settings restored;
     ASSERT_TRUE(restored.analyze(json));
     EXPECT_EQ(restored.heights,s.heights);
     restored.heights.pop_back();
     EXPECT_FALSE(restored.valid());
+}
+
+TEST(Foliage, MeshCullingBoundsTrackGeometryEdits) {
+    commons::mesh mesh({{{-3, 4, 0}, {}, {}}, {{1, -2, 0}, {}, {}}}, {}, {});
+    EXPECT_EQ(mesh.local_bounds().center, glm::vec3(-1, 1, 0));
+    EXPECT_EQ(mesh.local_bounds().half_extent, glm::vec3(2, 3, 0));
+    EXPECT_FLOAT_EQ(mesh.local_bounds().origin_radius, 5.f);
+    EXPECT_FLOAT_EQ(mesh.local_bounds().positive_height, 4.f);
+    mesh.set_vertices({{{0, -8, 0}, {}, {}}});
+    EXPECT_FLOAT_EQ(mesh.local_bounds().positive_height, 0.f);
+    EXPECT_FLOAT_EQ(mesh.local_bounds().origin_radius, 8.f);
+    mesh.set_vertices({});
+    EXPECT_EQ(mesh.local_bounds().center, glm::vec3(0));
+    EXPECT_FLOAT_EQ(mesh.local_bounds().origin_radius, 0.f);
 }

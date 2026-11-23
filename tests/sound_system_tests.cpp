@@ -61,21 +61,21 @@ TEST(SpatialAudio, FullRotationsStayContinuousAndKeepConstantPower) {
     auto registry = std::make_shared<commons::ecs>();
     const auto entity = registry->create();
     const auto pose = registry->get<commons::transform>(entity.id);
-    const auto curve = Bubble::default_stereo_pan_curve();
+    const auto curve = bubble::default_stereo_pan_curve();
     float last_pan = 0, last_side_pan = 0;
-    Bubble::stereo_gains last{};
+    bubble::stereo_gains last{};
     for (int degree=-7200; degree<=7200; ++degree) {
         const float yaw = degree*.1f;
         pose->set_rotation({23,yaw,0});
-        const auto right = Bubble::listener_right(*pose,*registry);
+        const auto right = bubble::listener_right(*pose,*registry);
         EXPECT_NEAR(glm::length(right),1,1e-6);
-        const float pan = Bubble::relative_stereo_pan({0,0,4},right);
+        const float pan = bubble::relative_stereo_pan({0,0,4},right);
         EXPECT_NEAR(pan,std::cos(glm::radians(yaw)),1e-5);
-        const float side_pan = Bubble::relative_stereo_pan({4,0,0},right);
+        const float side_pan = bubble::relative_stereo_pan({4,0,0},right);
         EXPECT_NEAR(side_pan,-std::sin(glm::radians(yaw)),1e-5);
         if (degree > -7200) EXPECT_LT(std::abs(side_pan-last_side_pan),.002f);
         last_side_pan = side_pan;
-        const auto gains = Bubble::sample_stereo_pan(curve,pan);
+        const auto gains = bubble::sample_stereo_pan(curve,pan);
         EXPECT_NEAR(gains.left*gains.left+gains.right*gains.right,1,1e-6);
         if (degree > -7200) {
             EXPECT_LT(std::abs(pan-last_pan),.002f);
@@ -84,8 +84,8 @@ TEST(SpatialAudio, FullRotationsStayContinuousAndKeepConstantPower) {
         }
         last_pan=pan; last=gains;
     }
-    EXPECT_FLOAT_EQ(Bubble::relative_stereo_pan({0,0,0},{0,0,1}),0);
-    const auto center = Bubble::sample_stereo_pan(curve,0);
+    EXPECT_FLOAT_EQ(bubble::relative_stereo_pan({0,0,0},{0,0,1}),0);
+    const auto center = bubble::sample_stereo_pan(curve,0);
     EXPECT_NEAR(center.left,std::sqrt(.5f),1e-6);
     EXPECT_NEAR(center.left,center.right,1e-6);
 }
@@ -105,12 +105,12 @@ TEST(SpatialAudio, ParentRotationsIgnoreScaleAndRemainStableAtPoles) {
             const auto expected = glm::angleAxis(glm::radians(17.f),glm::vec3(1,0,0)) *
                 glm::angleAxis(glm::radians(float(yaw)),glm::vec3(0,1,0)) *
                 glm::angleAxis(glm::radians(29.f),glm::vec3(0,0,1)) * local;
-            EXPECT_LT(glm::length(Bubble::listener_right(*listener,*registry)-expected),1e-5);
+            EXPECT_LT(glm::length(bubble::listener_right(*listener,*registry)-expected),1e-5);
         }
     }
     listener->set_rotation({0,0,90});
     root->set_rotation({0,0,0});
-    EXPECT_LT(glm::length(Bubble::listener_right(*listener,*registry)-glm::vec3(0,-1,0)),1e-5);
+    EXPECT_LT(glm::length(bubble::listener_right(*listener,*registry)-glm::vec3(0,-1,0)),1e-5);
 }
 
 TEST(SpatialAudio, CurveRoundTripCopyLegacyAndMalformedData) {
@@ -128,7 +128,7 @@ TEST(SpatialAudio, CurveRoundTripCopyLegacyAndMalformedData) {
     document.RemoveMember("pan_curve"); document.RemoveMember("mirror_pan");
     commons::sound_player legacy;
     ASSERT_TRUE(legacy.analyze(document));
-    EXPECT_EQ(legacy.pan_curve,Bubble::default_stereo_pan_curve());
+    EXPECT_EQ(legacy.pan_curve,bubble::default_stereo_pan_curve());
     EXPECT_TRUE(legacy.mirror_pan);
     ASSERT_TRUE(loaded.analyze(document));
     EXPECT_EQ(loaded.pan_curve,original.pan_curve);
@@ -143,22 +143,22 @@ TEST(SpatialAudio, CurveRoundTripCopyLegacyAndMalformedData) {
 }
 
 TEST(SpatialAudio, DistanceAndPanAreIndependent) {
-    const auto curve=Bubble::default_stereo_pan_curve();
-    EXPECT_FLOAT_EQ(Bubble::distance_gain(0,10),1);
-    EXPECT_FLOAT_EQ(Bubble::distance_gain(5,10),.5f);
-    EXPECT_FLOAT_EQ(Bubble::distance_gain(10,10),0);
-    EXPECT_FLOAT_EQ(Bubble::distance_gain(20,10),0);
-    EXPECT_FLOAT_EQ(Bubble::relative_stereo_pan({0,0,1},{0,0,1}),
-        Bubble::relative_stereo_pan({0,0,100},{0,0,1}));
+    const auto curve=bubble::default_stereo_pan_curve();
+    EXPECT_FLOAT_EQ(bubble::distance_gain(0,10),1);
+    EXPECT_FLOAT_EQ(bubble::distance_gain(5,10),.5f);
+    EXPECT_FLOAT_EQ(bubble::distance_gain(10,10),0);
+    EXPECT_FLOAT_EQ(bubble::distance_gain(20,10),0);
+    EXPECT_FLOAT_EQ(bubble::relative_stereo_pan({0,0,1},{0,0,1}),
+        bubble::relative_stereo_pan({0,0,100},{0,0,1}));
     for (float pan : {-1.f,-.7f,0.f,.3f,1.f}) {
-        const auto a=Bubble::sample_stereo_pan(curve,pan), b=Bubble::sample_stereo_pan(curve,-pan);
+        const auto a=bubble::sample_stereo_pan(curve,pan), b=bubble::sample_stereo_pan(curve,-pan);
         EXPECT_NEAR(a.left,b.right,1e-6);
     }
 }
 
 TEST(SpatialAudio, SmoothingDependsOnSamplesAndNotFrameOrBlockSize) {
     for (unsigned rate : {44100u,48000u,96000u}) {
-        Bubble::stereo_gain_smoother a,b;
+        bubble::stereo_gain_smoother a,b;
         a.set_sample_rate(rate); b.set_sample_rate(rate);
         a.set_target({1,.5f}); b.set_target({1,.5f});
         const unsigned count=rate/50;
@@ -192,7 +192,7 @@ TEST(SpatialAudio, BackendOfflineRendersSingleStereoGainStage) {
     config.channels = 2;
     config.sampleRate = 48000;
     ASSERT_EQ(ma_engine_init(&config,&backend.engine),MA_SUCCESS);
-    Bubble::stereo_audio_node node;
+    bubble::stereo_audio_node node;
     ASSERT_EQ(node.init(backend.engine),MA_SUCCESS);
     std::vector<float> pcm(48000,1.f);
     ma_audio_buffer_config buffer_config=ma_audio_buffer_config_init(ma_format_f32,1,pcm.size(),pcm.data(),nullptr);
@@ -228,7 +228,7 @@ TEST(SpatialAudio, BackendOfflineRendersSingleStereoGainStage) {
 TEST(SpatialAudio, ReportsGainProcessingThroughput) {
     constexpr unsigned frames=48000;
     std::vector<float> input(frames*2,1), output(frames*2);
-    Bubble::stereo_gain_smoother processor;
+    bubble::stereo_gain_smoother processor;
     processor.set_sample_rate(48000);
     const auto begin=std::chrono::steady_clock::now();
     float checksum=0;

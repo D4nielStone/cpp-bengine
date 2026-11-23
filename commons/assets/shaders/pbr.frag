@@ -66,6 +66,9 @@ uniform vec3 fogColor;
 uniform float fogDensity;
 uniform float fogMinDistance;
 uniform float fogMaxDistance;
+uniform float fogBaseHeight = 0.0;
+uniform float fogHeightFalloff = 0.0;
+uniform float fogScatteringStrength = 1.0;
 
 float shadowVisibility(vec3 normal, vec3 lightDirection, bool enabled, sampler2D depthMap,
                        mat4 matrix, float depthBias, float strength, vec2 offset, float scale) {
@@ -195,6 +198,111 @@ vec3 calculateLightLo(vec3 L, vec3 radiance, vec3 N, vec3 V, vec3 albedo, float 
     return (kD * albedo / PI + specular) * radiance * NdotL;
 }
 
+float fogHash(vec3 p) {
+    return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+}
+
+float fogNoise(vec3 p) {
+    vec3 cell = floor(p);
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float n000 = fogHash(cell);
+    float n100 = fogHash(cell + vec3(1.0, 0.0, 0.0));
+    float n010 = fogHash(cell + vec3(0.0, 1.0, 0.0));
+    float n110 = fogHash(cell + vec3(1.0, 1.0, 0.0));
+    float n001 = fogHash(cell + vec3(0.0, 0.0, 1.0));
+    float n101 = fogHash(cell + vec3(1.0, 0.0, 1.0));
+    float n011 = fogHash(cell + vec3(0.0, 1.0, 1.0));
+    float n111 = fogHash(cell + vec3(1.0, 1.0, 1.0));
+    float a = mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y);
+    float b = mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y);
+    return mix(a, b, f.z);
+}
+
+float fogSunVisibility(vec3 worldPosition) {
+    if (!shadowEnabled) return 1.0;
+    vec4 clip = lightSpaceMatrix * vec4(worldPosition, 1.0);
+    if (clip.w <= 0.0) return 1.0;
+    vec3 projected = clip.xyz / clip.w * 0.5 + 0.5;
+    if (any(lessThan(projected, vec3(0.0))) ||
+        any(greaterThan(projected, vec3(1.0)))) return 1.0;
+    float occluderDepth = texture(shadowMap, projected.xy).r;
+    return mix(1.0, projected.z - max(shadowBias, 0.0005) <= occluderDepth ? 1.0 : 0.0,
+               clamp(shadowStrength, 0.0, 1.0));
+}
+
+float fogPhase(float cosAngle) {
+    float g = 0.35;
+    float g2 = g * g;
+    return (1.0 - g2) / pow(max(1.0 + g2 - 2.0 * g * cosAngle, 0.001), 1.5);
+}
+
+vec3 applyVolumetricFog(vec3 surfaceColor) {
+    vec3 ray = Position - viewPos;
+    float totalDistance = length(ray);
+    float start = max(fogMinDistance, 0.0);
+    float endDistance = min(totalDistance, max(fogMaxDistance, start));
+    if (endDistance <= start || fogDensity <= 0.0) return surfaceColor;
+
+    const int FOG_STEPS = 12;
+    vec3 rayDirection = ray / max(totalDistance, 0.0001);
+    float stepLength = (endDistance - start) / float(FOG_STEPS);
+    float transmittance = 1.0;
+    vec3 inScattering = vec3(0.0);
+    vec3 fogTint = pow(max(fogColor, vec3(0.0)), vec3(2.2));
+    float sunPhase = fogPhase(dot(-rayDirection, normalize(-dirLight.direction)));
+
+    for (int i = 0; i < FOG_STEPS; ++i) {
+        float sampleDistance = start + (float(i) + 0.5) * stepLength;
+        vec3 samplePosition = viewPos + rayDirection * sampleDistance;
+        float heightFactor = exp(-max(samplePosition.y - fogBaseHeight, 0.0)
+                                 * max(fogHeightFalloff, 0.0));
+        float variation = mix(0.55, 1.45, fogNoise(samplePosition * 0.065));
+        float density = max(fogDensity, 0.0) * heightFactor * variation;
+        float opacity = 1.0 - exp(-density * stepLength);
+
+        vec3 illumination = vec3(0.30);
+        illumination += max(dirLight.ambient, vec3(0.0)) * 0.45;
+        illumination += max(dirLight.color, vec3(0.0)) *
+                        max(dirLight.intensity, 0.0) *
+                        fogSunVisibility(samplePosition) * sunPhase * 0.22;
+
+        for (int j = 0; j < min(pointLightCount, 4); ++j) {
+            PointLight light = pointLights[j];
+            vec3 towardLight = light.position - samplePosition;
+            float d = length(towardLight);
+            float attenuation = 1.0 / max(light.constant + light.linear * d +
+                                          light.quadratic * d * d, 0.0001);
+            float phase = fogPhase(dot(-rayDirection, towardLight / max(d, 0.0001)));
+            illumination += max(light.color, vec3(0.0)) * max(light.intensity, 0.0) *
+                            attenuation * phase * 0.12;
+        }
+
+        for (int j = 0; j < min(spotLightCount, 2); ++j) {
+            SpotLight light = spotLights[j];
+            vec3 fromLight = samplePosition - light.position;
+            float d = length(fromLight);
+            vec3 lightToSample = fromLight / max(d, 0.0001);
+            float cone = dot(lightToSample, normalize(light.direction));
+            float width = max(light.innerCutoff - light.outerCutoff, 0.0001);
+            float coneFactor = smoothstep(0.0, 1.0,
+                                         clamp((cone - light.outerCutoff) / width, 0.0, 1.0));
+            float attenuation = 1.0 / max(light.constant + light.linear * d +
+                                          light.quadratic * d * d, 0.0001);
+            float phase = fogPhase(dot(-rayDirection, -lightToSample));
+            illumination += max(light.color, vec3(0.0)) * max(light.intensity, 0.0) *
+                            attenuation * coneFactor * phase * 0.12;
+        }
+
+        vec3 scattered = fogTint * illumination * max(fogScatteringStrength, 0.0);
+        inScattering += transmittance * opacity * scattered;
+        transmittance *= 1.0 - opacity;
+        if (transmittance < 0.005) break;
+    }
+
+    return surfaceColor * transmittance + inScattering;
+}
+
 void main() {
     vec2 novoUv = Uv;
     if (uvMundo) {
@@ -278,16 +386,7 @@ void main() {
     }
 
     if (fogEnabled && fogDensity > 0.0) {
-        float start = max(fogMinDistance, 0.0);
-        float range = max(fogMaxDistance - start, 0.0001);
-        float distanceInFog = max(length(viewPos - Position) - start, 0.0);
-        float progress = clamp(distanceInFog / range, 0.0, 1.0);
-        float opticalDepth = max(fogDensity, 0.0) * distanceInFog;
-        float fogAmount = (1.0 - exp(-opticalDepth)) * smoothstep(0.0, 0.1, progress);
-        fogAmount = mix(fogAmount, 1.0, smoothstep(0.8, 1.0, progress));
-        // The configured color is in display space; lighting is still linear here.
-        vec3 linearFogColor = pow(max(fogColor, vec3(0.0)), vec3(2.2));
-        result = mix(result, linearFogColor, fogAmount);
+        result = applyVolumetricFog(result);
     }
     // Conversão gamma
     float gamma = 2.2;

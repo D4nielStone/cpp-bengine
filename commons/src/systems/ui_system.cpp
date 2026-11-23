@@ -38,7 +38,7 @@ void ui_system::setup(const std::shared_ptr<ecs>&)
     debugging::emit(debug, "ui", "cpp-bgui inicializado");
 
     bgui::get_context().m_refresh_func = [this]() {
-        Bubble::profile_context_scope ui_context("UI","UI update/layout");
+        bubble::profile_context_scope ui_context("UI","UI update/layout");
         bgui::glfw_update(bgui::get_context());
         bgui::load_font_queue();
 
@@ -48,8 +48,8 @@ void ui_system::setup(const std::shared_ptr<ecs>&)
         const GLboolean framebuffer_srgb_enabled = glIsEnabled(GL_FRAMEBUFFER_SRGB);
         glDisable(GL_FRAMEBUFFER_SRGB);
         {
-            Bubble::profile_context_scope submission(nullptr,"BGUI submission");
-            Bubble::gpu_scope gpu(m_profile_gpu);
+            bubble::profile_context_scope submission(nullptr,"BGUI submission");
+            bubble::gpu_scope gpu(m_profile_gpu);
             BUBBLE_PROFILE("BGUI render submission", "Editor");
             bgui::gl3_clear();
             bgui::gl3_render(bgui::get_draw_data());

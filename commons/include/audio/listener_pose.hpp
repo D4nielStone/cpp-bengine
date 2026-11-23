@@ -3,7 +3,7 @@
 #include "components/transform.hpp"
 #include "core/ecs.hpp"
 
-namespace Bubble {
+namespace bubble {
 inline glm::vec3 listener_right(const commons::transform& pose, commons::ecs& registry) {
     const auto r = pose.get_rotation();
     const float yaw = glm::radians(r.y), pitch = glm::radians(r.x);

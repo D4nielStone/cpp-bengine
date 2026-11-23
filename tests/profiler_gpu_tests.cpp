@@ -22,22 +22,22 @@ TEST(ProfilerGPU, AsyncNestedTimersPublishOriginFrameAndPreserveBindings) {
     if (!gladLoadGLLoader(reinterpret_cast<GLADloadproc>(glfwGetProcAddress))) {
         glfwDestroyWindow(window); glfwTerminate(); FAIL() << "OpenGL loader failed";
     }
-    auto& p = Bubble::profiler::instance(); p.enabled = true; p.next_frame(.01);
+    auto& p = bubble::profiler::instance(); p.enabled = true; p.next_frame(.01);
     const auto origin = p.frame_id.load();
-    Bubble::profile_context_scope view("Scene","Render",9,32,32);
+    bubble::profile_context_scope view("Scene","Render",9,32,32);
     {
-        Bubble::gpu_timer outer, inner("test pass");
+        bubble::gpu_timer outer, inner("test pass");
         GLint before{}, after{}; glGetIntegerv(GL_CURRENT_PROGRAM, &before);
         {
-            Bubble::gpu_scope a(outer);
-            Bubble::gpu_scope b(inner);
+            bubble::gpu_scope a(outer);
+            bubble::gpu_scope b(inner);
             glClear(GL_COLOR_BUFFER_BIT);
         }
         glFlush();
         bool found = false;
         for (int i=0; i<100 && !found; ++i) {
             p.next_frame(.001);
-            { Bubble::gpu_scope a(outer); Bubble::gpu_scope b(inner); }
+            { bubble::gpu_scope a(outer); bubble::gpu_scope b(inner); }
             glFlush();
             const auto frames = p.snapshot();
             for (const auto& f : frames) if (f.id == origin && f.gpu_ms >= 0) {
@@ -54,8 +54,8 @@ TEST(ProfilerGPU, AsyncNestedTimersPublishOriginFrameAndPreserveBindings) {
         EXPECT_EQ(glGetError(), GL_NO_ERROR);
     }
     // Also exercise destruction after the owning context is gone.
-    auto late = std::make_unique<Bubble::gpu_timer>("late timer");
-    { Bubble::gpu_scope scope(*late); }
+    auto late = std::make_unique<bubble::gpu_timer>("late timer");
+    { bubble::gpu_scope scope(*late); }
     glfwDestroyWindow(window); late.reset(); glfwTerminate();
     p.next_frame(.001);
     bool saw_skipped=false;

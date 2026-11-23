@@ -316,3 +316,27 @@ cantos arredondados e um indicador de seleção recuado das bordas.
 - **Source Control** consulta a branch e as alterações do projeto via Git. Selecione um arquivo para comparar a alteração preparada e a local no **Diff**. Use **Preparar** ou **Retirar** para alterar o índice. **Criar commit** usa os arquivos preparados e está disponível quando a pasta do projeto é a raiz do repositório.
 - Em **Modelagem**, **Animação de propriedades** abre o editor de `.banim`. **Clipes do modelo** abre a prévia das animações importadas. **Rig e pesos** abre as ferramentas de esqueleto e pintura de pesos.
 - O template **FPP · Circuito de obstáculos** está disponível no gerenciador inicial e na janela de novo projeto do editor. Use WASD e o mouse para atravessar o slalom e alcançar o portal laranja.
+
+### Navegação e apresentação do editor
+
+- **Ctrl+Shift+P** (ou View → Buscar comandos) abre a busca de comandos. Digite
+  parte do nome, clique em uma ação ou pressione Enter para executar o primeiro
+  resultado. A busca ignora diferenças entre maiúsculas e minúsculas ASCII.
+  O catálogo inicial inclui histórico, navegação/colisores, layouts,
+  preferências, câmera, iluminação, física, exportação, animação e workspaces; não inclui nomes de assets nem todas as
+  ações dos menus de contexto de cada painel.
+- O botão **Lista / Grade** do explorador mantém a pasta e a seleção. A lista
+  usa linhas de largura completa sem miniaturas; a grade preserva prévias de
+  imagens e materiais. A escolha permanece durante a sessão do painel.
+- As seções do Inspector continuam recolhíveis e preservam o estado por projeto.
+  Os campos compartilhados têm altura de 26 unidades; rótulos, cabeçalhos e
+  botões de remoção oferecem dicas. Remover um componente continua sendo uma
+  edição que pode ser desfeita.
+- A toolbar da cena oferece criação de entidades, modo de navegação e colisores
+  (F3), com indicação de visibilidade. A criação fica desabilitada durante a
+  execução. As instruções de navegação ficam na dica do botão de modo, evitando
+  texto permanente sobre a cena. Docking e janelas flutuantes continuam usando
+  a persistência por projeto e as ações View → Save/Load Layout.
+
+
+Em **Preferências do editor**, desmarque **Mostrar tela de abertura** para pular a animação do ícone Bubble na próxima inicialização. **Mostrar mensagem de carregamento assíncrono** controla o diálogo de progresso nas operações seguintes, inclusive na preparação do Play. As duas opções também ficam em **Configurações** no gerenciador de projetos. Para personalizar a imagem durante uma troca de cena do jogo, consulte [Cenas e navegação](lua-api/scenes-and-navigation.md).

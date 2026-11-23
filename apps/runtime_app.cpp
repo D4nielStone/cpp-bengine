@@ -35,6 +35,7 @@
 #include "runtime/game_bootstrap.hpp"
 #include "runtime/test_capture.hpp"
 #include "editor/systems/scene_loading_modal.hpp"
+#include "editor/systems/loading_screen.hpp"
 #include "editor/systems/runtime_scene_preview.hpp"
 #include <chrono>
 #include <thread>
@@ -152,7 +153,7 @@ int main(const int argc, char** argv) {
         else return 2;
     }
     if (argc != 1 && project_path.empty()) return 2;
-    Bubble::runtime_test_spec test_spec;
+    bubble::runtime_test_spec test_spec;
     bool test_failed = false;
     if (!test_spec_path.empty()) {
         try { test_spec.load(std::filesystem::absolute(test_spec_path)); }
@@ -285,11 +286,40 @@ int main(const int argc, char** argv) {
             initial_scene = snapshot["runtime_source_scene"].GetString();
         }
     }
+    std::optional<editor::ui::loading_screen> transition_screen;
     if (!project_path.empty()) {
         registry->scenes = std::make_shared<commons::scene_control>();
         auto control = registry->scenes;
         const auto root_path = std::filesystem::absolute(scene_project).parent_path();
         control->active = initial_scene.lexically_relative(root_path).generic_string();
+        control->set_loading_screen = [&, root_path, weak = std::weak_ptr(control)](const std::string& name) {
+            auto scenes = weak.lock();
+            if (!scenes) return false;
+            try {
+                if (name.empty()) {
+                    transition_screen.reset();
+                } else {
+                    const std::filesystem::path relative(name);
+                    if (relative.has_root_path() || name.find('\0') != std::string::npos)
+                        throw std::runtime_error("Choose a loading image inside the project.");
+                    auto root = root_path.lexically_normal();
+                    auto image = (root / relative).lexically_normal();
+                    if (!bgui::resource_files::embedded()) {
+                        root = std::filesystem::weakly_canonical(root);
+                        image = std::filesystem::weakly_canonical(image);
+                    }
+                    const auto local = image.lexically_relative(root);
+                    if (local.empty() || *local.begin() == ".." || !bgui::resource_files::exists(image))
+                        throw std::runtime_error("Loading image missing or outside the project.");
+                    transition_screen = editor::ui::loading_screen(image.string());
+                }
+                scenes->last_error.clear();
+                return true;
+            } catch (const std::exception& failure) {
+                scenes->last_error = failure.what();
+                return false;
+            }
+        };
         control->load = [&, weak_control = std::weak_ptr<commons::scene_control>(control), root_path, scripts, sound](const std::string& requested) {
             const auto control = weak_control.lock();
             if (!control || control->loading) return false;
@@ -304,7 +334,12 @@ int main(const int argc, char** argv) {
             control->last_error.clear();
             window.defer([&, control, relative, root_path, scripts, sound] {
                 try {
-                    if (project->load_runtime_scene(scene_project, root_path / relative, control->last_error)) {
+                    const auto target = root_path / relative;
+                    const bool loaded = transition_screen
+                        ? editor::ui::run_project_with_modal(*project, scene_project, control->last_error,
+                            false, target, [&](float fraction) { transition_screen->draw(fraction); }, true)
+                        : project->load_runtime_scene(scene_project, target, control->last_error);
+                    if (loaded) {
                         game_camera = registry->get<commons::camera>(camera_entity.id);
                         for (const auto& [id, components] : registry->entities)
                             if (id != camera_entity.id && registry->get<commons::camera>(id)) {
@@ -338,14 +373,17 @@ int main(const int argc, char** argv) {
         std::cerr << "[runtime] Could not create the game camera framebuffer.\n";
         return 1;
     }
-    if (!test_spec_path.empty()) window.add<Bubble::runtime_test_capture>(window, game_camera, test_spec, test_failed);
+    if (!test_spec_path.empty()) window.add<bubble::runtime_test_capture>(window, game_camera, test_spec, test_failed);
     window.loop();
 
-    if (registry->scenes) registry->scenes->load = {};
+    if (registry->scenes) {
+        registry->scenes->load = {};
+        registry->scenes->set_loading_screen = {};
+    }
     for (const auto& [path, chrome] : {std::pair{profile_json, false}, std::pair{profile_trace, true}}) {
         if (path.empty()) continue;
         std::string error;
-        if (!Bubble::profiler::instance().export_capture(path, chrome, error)) {
+        if (!bubble::profiler::instance().export_capture(path, chrome, error)) {
             std::cerr << "[profiler] " << error << '\n'; test_failed = true;
         }
     }

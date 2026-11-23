@@ -10,7 +10,7 @@ namespace COMMONS_NS {
 	class renderer : public component {
     public:
         model* m_modelo{nullptr};
-        std::shared_ptr<Bubble::foliage> foliage;
+        std::shared_ptr<bubble::foliage> foliage;
 	    bool visible{true};
         bool cast_shadows{true};
         bool receive_shadows{true};

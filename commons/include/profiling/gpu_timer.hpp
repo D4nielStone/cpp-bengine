@@ -2,7 +2,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
-namespace Bubble {
+namespace bubble {
 // Owned by a renderer; destroy with its OpenGL context current.
 class gpu_timer {
 public:

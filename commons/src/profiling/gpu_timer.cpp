@@ -3,7 +3,7 @@
 #include <glad.h>
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
-namespace Bubble {
+namespace bubble {
 namespace {
 constexpr GLenum timestamp_query = 0x8E28; // GL_TIMESTAMP (core 3.3 / ARB_timer_query).
 using query_counter = void (APIENTRY*)(GLuint, GLenum);

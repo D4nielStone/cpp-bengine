@@ -89,9 +89,9 @@ TEST(ProjectPersistenceTest, ReloadsSceneInstancesAndRendererFlags) {
     source->local_instances = true;
     source->particle_layer = true;
     source->bounds_padding = 1.25f;
-    Bubble::foliage_settings foliage_settings;
+    bubble::foliage_settings foliage_settings;
     foliage_settings.width=4; foliage_settings.depth=4; foliage_settings.density=2; foliage_settings.seed=77;
-    source->foliage=std::make_shared<Bubble::foliage>();
+    source->foliage=std::make_shared<bubble::foliage>();
     ASSERT_TRUE(source->foliage->configure(foliage_settings));
     std::vector<commons::transform> instances(2);
     instances[1].set_position({1, 2, 3});

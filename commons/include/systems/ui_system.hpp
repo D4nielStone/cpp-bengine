@@ -14,7 +14,7 @@ namespace COMMONS_NS {
         void update(const std::shared_ptr<ecs>&) override;
 
     private:
-        Bubble::gpu_timer m_profile_gpu{"BGUI"};
+        bubble::gpu_timer m_profile_gpu{"BGUI"};
         bool m_initialized{false};
     };
 }

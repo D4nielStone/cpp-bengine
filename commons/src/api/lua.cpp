@@ -22,12 +22,12 @@
 #include <rapidjson/writer.h>
 #include <rapidjson/stringbuffer.h>
 #include <stdexcept>
-#include <unordered_set>
 
 namespace commons::api {
 
 void setClasses(sol::state& lua) {
     lua.open_libraries(sol::lib::math);
+    luaL_openlibs(lua.lua_state());
 }
 
 void setNamespaces(sol::state& lua) {
@@ -455,11 +455,11 @@ void register_types(sol::state& lua) {
             require_live(value);
             if (!value.m_modelo || json.size()>65536) throw std::invalid_argument("Foliage requires a model and at most 65536 JSON bytes.");
             rapidjson::Document source; source.Parse(json.c_str(),json.size());
-            Bubble::foliage_settings settings;
+            bubble::foliage_settings settings;
             if (source.HasParseError() || !settings.analyze(source)) throw std::invalid_argument("Invalid foliage settings.");
             for (const auto* indices : {&settings.species,&settings.lod1,&settings.lod2}) for (auto index:*indices) if (index>=value.m_modelo->meshes.size())
                 throw std::invalid_argument("Foliage species mesh index is out of range (zero based).");
-            if (!value.foliage) value.foliage=std::make_shared<Bubble::foliage>();
+            if (!value.foliage) value.foliage=std::make_shared<bubble::foliage>();
             if (!value.foliage->configure(settings)) throw std::invalid_argument("Foliage budget exceeded.");
         },
         "ClearFoliage", [](renderer& value) { require_live(value); value.foliage.reset(); },
@@ -725,6 +725,10 @@ void setUpApi(sol::state& lua, const std::shared_ptr<ecs>& registry, std::uint32
     scenes.set_function("LoadScene", +[](const std::string& path, sol::this_state state) {
         auto control = script_scenes(state);
         return control && control->load && control->load(path);
+    });
+    scenes.set_function("SetLoadingScreen", +[](const std::string& path, sol::this_state state) {
+        auto control = script_scenes(state);
+        return control && control->set_loading_screen && control->set_loading_screen(path);
     });
     scenes.set_function("ReloadScene", +[](sol::this_state state) {
         auto control = script_scenes(state);

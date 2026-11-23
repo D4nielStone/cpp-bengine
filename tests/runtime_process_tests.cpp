@@ -198,12 +198,16 @@ TEST_F(RuntimeProcessTest, LuaSwitchesScenesFromSetupAndPlansEnemyRoute) {
     auto enemy=registry->create(3); registry->add<commons::pathfinder>(enemy);
     std::ofstream(root/"first.lua") << R"(
         function setup()
+            assert(not SceneManager.SetLoadingScreen("../outside.png"))
+            assert(not SceneManager.SetLoadingScreen("missing.png"))
+            assert(SceneManager.SetLoadingScreen("loading.png"), SceneManager.GetLastError())
             assert(SceneManager.LoadScene("next.scene"))
         end
     )";
     std::ofstream(root/"next.lua") << R"(
         function setup()
             assert(SceneManager.GetActiveScene()=="next.scene")
+            assert(SceneManager.SetLoadingScreen(""))
             local p=gameObject:GetComponent("Pathfinder")
             assert(p:FindPath(Vector3(2,0,0)))
             assert(#p:GetPath()>1)
@@ -214,6 +218,7 @@ TEST_F(RuntimeProcessTest, LuaSwitchesScenesFromSetupAndPlansEnemyRoute) {
     editor::ui::project_persistence_system persistence(registry,editor_camera.id);
     std::string error;
     fs::create_directory(root/"source");
+    fs::copy_file(fs::path(COMMONS_ASSET_DIR) / "bubble-engine.png", root/"source/loading.png");
     const auto source_project=root/"source/project.bengine";
     ASSERT_TRUE(persistence.save(source_project.string(),error)) << error;
     const auto original=editor::ui::project_files::read(source_project);

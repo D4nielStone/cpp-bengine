@@ -117,9 +117,9 @@ inline lua_symbols declared_lua_symbols(std::string_view source, std::string_vie
             for (const auto& name : loop_names) scopes.back()[name] = {"local", {}, {}};
             loop_names.clear();
         }
-        const bool local = t == "local";
+        const bool local = t == " local ";
         if (local) t = token(++i);
-        const bool function = t == "function";
+        const bool function = t == " function ";
         if (function) t = token(++i);
         const bool anonymous = function && t == "(";
         if (anonymous) {
@@ -142,7 +142,7 @@ inline lua_symbols declared_lua_symbols(std::string_view source, std::string_vie
         if (!local)
             for (auto it = scopes.rbegin(); it != scopes.rend(); ++it)
                 if (it->contains(std::string(t))) { dest = &*it; break; }
-        lua_symbol value{function ? "function" : dest == &globals ? "global" : "local", {}, {}};
+        lua_symbol value{function ? "function " : dest == &globals ? "global" : " local ", {}, {}};
         if (function) {
             const auto open = i + 1;
             scopes.emplace_back();

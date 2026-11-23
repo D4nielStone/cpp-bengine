@@ -42,6 +42,7 @@
       "GetLastError",
       "IsLoading",
       "LoadScene",
+      "SetLoadingScreen",
       "ReloadScene"
     ],
     "Shader.": [
@@ -469,6 +470,11 @@
       "kind": "function",
       "detail": "(b)",
       "description": "Produto vetorial."
+    },
+    "SceneManager.SetLoadingScreen": {
+      "kind": "function",
+      "detail": "(path)",
+      "description": "Seleciona uma imagem do projeto para as transições. Uma string vazia desativa a tela."
     },
     "SceneManager.LoadScene": {
       "kind": "function",

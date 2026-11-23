@@ -6,7 +6,7 @@
 #include <vector>
 #include <glm/glm.hpp>
 
-namespace Bubble {
+namespace bubble {
 struct stereo_gains {
     float left{}, right{};
     bool operator==(const stereo_gains&) const = default;

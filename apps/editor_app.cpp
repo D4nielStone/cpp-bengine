@@ -2,6 +2,7 @@
 #include "editor/core/editor_features.hpp"
 #include "editor/core/distribution_paths.hpp"
 #include "editor/systems/scene_loading_modal.hpp"
+#include "editor/systems/loading_screen.hpp"
 #include "editor/systems/runtime_scene_preview.hpp"
 #include "editor/systems/release_indicator.hpp"
 #include "components/camera.hpp"
@@ -34,6 +35,7 @@
 #include "mcp/editor_connection.hpp"
 #include "editor/panels/runtime_tools_view.hpp"
 #include "editor/panels/game_view.hpp"
+#include "editor/systems/game_camera.hpp"
 #include "editor/panels/entities_view.hpp"
 #include "editor/panels/components_view.hpp"
 #include "editor/systems/ui_persistence_system.hpp"
@@ -122,7 +124,8 @@ project_choice show_project_manager(
     bgui::linear*& manager_root,
     const std::shared_future<std::string>& release_check,
     bool allow_return = false,
-    const std::filesystem::path& active_project = {}
+    const std::filesystem::path& active_project = {},
+    const std::function<void()>& on_ready = {}
 ) {
     project_choice choice;
     const auto resolve_project_path = [](std::filesystem::path selected) {
@@ -152,12 +155,15 @@ project_choice show_project_manager(
     header.add<bgui::button>("Configurações", .30f, [] {
         auto& modal = bgui::get_layout().add<bgui::modal, bgui::layer::overlay>();
         auto& content = modal.content();
+        const auto features = editor::ui::read_editor_features();
         auto& enabled = content.add<bgui::checkbox>("Ativar programação por blocos", .30f,
-            editor::ui::visual_scripting_enabled());
+            features.visual_scripting);
+        auto& startup = content.add<bgui::checkbox>("Exibir tela de início", .30f, features.startup_screen);
+        auto& loading = content.add<bgui::checkbox>("Exibir mensagem de carregamento assíncrono", .30f, features.loading_message);
         auto& status = content.add<bgui::text>("", .30f);
-        content.add<bgui::button>("Aplicar", .30f, [&enabled, &status, &modal] {
+        content.add<bgui::button>("Aplicar", .30f, [&enabled, &startup, &loading, &status, &modal] {
             try {
-                editor::ui::save_visual_scripting_enabled(enabled.checked());
+                editor::ui::save_editor_features({enabled.checked(), startup.checked(), loading.checked()});
                 modal.set_enable(false);
             } catch (const std::exception& error) { status.set_buffer(error.what()); }
         });
@@ -379,7 +385,8 @@ project_choice show_project_manager(
     empty_button.set_function([select_template] { select_template(editor::ui::project_template::empty); });
     fpp_button.set_function([select_template] { select_template(editor::ui::project_template::fpp); });
 
-    window.loop(signal_update_ready);
+    if (on_ready) on_ready();
+    if (!bgui::should_close_glfw()) window.loop(signal_update_ready);
     window.reopen();
     bgui::get_layout().remove(manager_root);
     manager_root = nullptr;
@@ -463,9 +470,10 @@ public:
         m_window.set_close_request_callback([this]() { m_editor->confirm_exit(); });
     }
 
-    bool load_project(std::string& error, const std::string& path = {}) {
+    bool load_project(std::string& error, const std::string& path = {},
+                      const std::function<void(float)>& present = {}) {
         if (!path.empty()) m_project_path = path;
-        if (!editor::ui::load_project_with_modal(*m_project_persistence, m_project_path, error))
+        if (!editor::ui::run_project_with_modal(*m_project_persistence, m_project_path, error, false, {}, present))
             return false;
         m_context->project_root = std::filesystem::absolute(m_project_path).parent_path();
         m_editor->set_loaded_project_path(m_project_path);
@@ -710,6 +718,9 @@ public:
         m_render_system->set_camera_filter([this](std::uint32_t entity) {
             return m_scene->needs_camera_render(entity);
         });
+        m_render_system->set_instance_culling_camera([this](std::uint32_t view) {
+            return m_context->editor_camera_entity == view ? editor::ui::game_camera(*m_context) : nullptr;
+        });
         m_runtime_tools = &m_editor->add_panel<editor::ui::runtime_tools_view>(
             m_window, m_context, m_render_system
         );
@@ -943,13 +954,30 @@ int main(int argc, char** argv) {
         600
     );
     window.add<commons::ui_system>();
+    std::optional<editor::ui::loading_screen> splash;
+    if (editor::ui::read_editor_features().startup_screen) {
+        try {
+            splash.emplace(editor::distribution::path("assets/bubble-engine.png",
+                COMMONS_ASSET_DIR "/bubble-engine.png").string());
+            splash->fade(true, 0.f);
+        } catch (const std::exception& failure) {
+            splash.reset();
+            std::cerr << "[editor] " << failure.what() << '\n';
+        }
+    }
+    const auto finish_splash = [&] {
+        if (splash) splash->fade(false, 1.f);
+        splash.reset();
+    };
+    if (bgui::should_close_glfw()) return 0;
     bgui::get_layout().add<editor::ui::ui_scale_system>();
     const auto last_project = editor::ui::recent_projects(
         editor::distribution::user_path("editor-recent-projects.cfg")).last();
     if (argc == 1 && last_project) project_path = *last_project;
+    if (splash) splash->draw(.15f, true);
     if (argc == 1 && !last_project) {
         bgui::linear* manager_root = nullptr;
-        const auto choice = show_project_manager(window, manager_root, release_check);
+        const auto choice = show_project_manager(window, manager_root, release_check, false, {}, finish_splash);
         if (choice.path.empty())
             return 0;
         project_path = choice.path;
@@ -965,7 +993,11 @@ int main(int argc, char** argv) {
         release_check
     );
     std::string error;
-    if (!application.load_project(error)) {
+    std::function<void(float)> startup_progress;
+    if (splash) startup_progress = [&](float progress) { splash->draw(.3f + .5f * progress, true); };
+    if (!application.load_project(error, {}, startup_progress)) {
+        finish_splash();
+        if (bgui::should_close_glfw()) return 0;
         std::cerr << "[editor] Could not load project: " << error << '\n';
         // A stale or malformed recent project must not prevent recovery through the manager.
         for (;;) {
@@ -976,7 +1008,10 @@ int main(int argc, char** argv) {
         }
     }
     application.register_default_panels();
+    if (splash) splash->draw(.9f, true);
     if (!application.load_workspace(error))
         std::cerr << "[editor] " << error << '\n';
+    finish_splash();
+    if (bgui::should_close_glfw()) return 0;
     return application.run();
 }

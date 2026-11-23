@@ -2,6 +2,7 @@
 #define GLFW_INCLUDE_NONE
 #include <gtest/gtest.h>
 #include "files_view.hpp"
+#include "command_search.hpp"
 #include "scene_asset_drop.hpp"
 #include "scene_asset_paths.hpp"
 #include "asset_drop_overlay.hpp"
@@ -1280,4 +1281,62 @@ TEST_F(EditorAssetWorkflowTest, MovingHudAssetsUpdatesLiveAndSavedReferences) {
     EXPECT_STREQ(saved["image"].GetString(),"destination/icon.png");
     EXPECT_STREQ(saved["shader"].GetString(),"destination/pulse.frag");
     EXPECT_STREQ(scene["image"].GetString(),"icon.png");
+}
+
+TEST_F(EditorAssetWorkflowTest, ListModeKeepsFilesAndCanReturnToThumbnailGrid) {
+    write_test_png(folder / "color.png");
+    std::ofstream(folder / "script.lua") << "return {}";
+    auto& dock = bgui::get_layout().add<bgui::dock>();
+    editor::ui::files_view files(folder);
+    std::filesystem::path selected;
+    files.set_file_selection_callback([&](const auto& file) { selected = file; });
+    files.build(dock);
+    auto* tile = find<bgui::button>(dock, [](auto& item) { return item.get_tooltip() == "color.png"; });
+    ASSERT_NE(tile, nullptr);
+    tile->on_released();
+    bgui::on_update();
+    files.update();
+    EXPECT_EQ(selected, folder / "color.png");
+    auto toggle = [&] {
+        auto* button = find<bgui::button>(dock, [](auto& item) { return item.has_class("file-view-toggle"); });
+        ASSERT_NE(button, nullptr);
+        button->on_released();
+        bgui::on_update();
+        files.update();
+    };
+    toggle();
+    EXPECT_EQ(selected, folder / "color.png");
+    auto* selected_row = find<bgui::button>(dock, [](auto& item) { return item.get_tooltip() == "color.png"; });
+    ASSERT_NE(selected_row, nullptr);
+    ASSERT_TRUE(selected_row->style.visual.background.normal.has_value());
+    EXPECT_FLOAT_EQ(selected_row->style.visual.background.normal->b, .42f);
+    EXPECT_EQ(find<bgui::grid>(dock, [](auto& item) { return item.has_class("file-image-grid"); }), nullptr);
+    EXPECT_NE(find<bgui::text>(dock, [](auto& item) { return item.get_buffer() == "color.png"; }), nullptr);
+    EXPECT_NE(find<bgui::text>(dock, [](auto& item) { return item.get_buffer() == "script.lua"; }), nullptr);
+    toggle();
+    EXPECT_NE(find<bgui::grid>(dock, [](auto& item) { return item.has_class("file-image-grid"); }), nullptr);
+}
+
+TEST_F(EditorAssetWorkflowTest, CommandSearchFiltersAndExecutesFirstMatchingAction) {
+    auto& modal = bgui::get_layout().add<bgui::modal>();
+    auto& search = modal.add<editor::ui::command_search>();
+    int executed = 0;
+    auto& undo = modal.add<bgui::button>("Undo", .30f, [&] { executed = 1; });
+    auto& layout = modal.add<bgui::button>("Layout: Standard", .30f, [&] { executed = 2; });
+    search.add_command(undo);
+    search.add_command(layout);
+    search.set_buffer("LAYOUT");
+    search.on_update();
+    EXPECT_FALSE(undo.is_enabled());
+    EXPECT_TRUE(layout.is_enabled());
+    search.m_enter_func(search.get_buffer());
+    bgui::on_update();
+    EXPECT_EQ(executed, 2);
+    search.set_buffer("missing");
+    search.m_enter_func(search.get_buffer());
+    bgui::on_update();
+    EXPECT_EQ(executed, 2);
+    search.set_buffer("");
+    search.on_update();
+    EXPECT_TRUE(undo.is_enabled());
 }

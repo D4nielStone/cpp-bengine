@@ -2,6 +2,8 @@
     "Wrap Lines": "Quebra automática de linha",
   "language": "pt-BR",
   "strings": {
+    "Show startup screen": "Mostrar tela de abertura",
+    "Show asynchronous loading message": "Mostrar mensagem de carregamento assíncrono",
     "Profiler": "Profiler",
     "Font (.ttf / .otf)": "Fonte (.ttf / .otf)",
     "Image": "Imagem",

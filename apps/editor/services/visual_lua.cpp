@@ -167,6 +167,7 @@ std::string emit(const std::vector<block>& blocks) {
 }
 bool validate(const std::string& source, std::string& error) {
     std::unique_ptr<lua_State, decltype(&lua_close)> state(luaL_newstate(), &lua_close);
+    luaL_openlibs(state.get());
     if (!state) { error = "Não foi possível criar o verificador Lua."; return false; }
     const int status = luaL_loadbufferx(state.get(), source.data(), source.size(), "visual", "t");
     if (status != LUA_OK) { error = lua_tostring(state.get(), -1); return false; }
@@ -408,6 +409,7 @@ const std::vector<command>& commands() {
         {"Entrada", "Ler eixo", "local resultado = Input.GetAxis(\"Horizontal\")", {"Eixo"}},
         {"Entrada", "Movimento do mouse", "local resultado = Input.GetMouseDelta()", {}},
         {"Entrada", "Capturar mouse", "Input.SetMouseCaptured(true)", {"Capturado"}},
+        {"Scenes", "Definir tela de carregamento", "local resultado = SceneManager.SetLoadingScreen(\"assets/loading.png\")", {"Imagem"}},
         {"Scenes", "Trocar cena", "local resultado = SceneManager.LoadScene(\"cena.scene\")", {"Caminho"}},
         {"Scenes", "Recarregar cena", "local resultado = SceneManager.ReloadScene()", {}},
         {"Scenes", "Cena atual", "local resultado = SceneManager.GetActiveScene()", {}},

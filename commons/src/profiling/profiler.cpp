@@ -8,7 +8,7 @@
 #include <string_view>
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
-namespace Bubble {
+namespace bubble {
 namespace {
 std::atomic<std::uint64_t> sequence{1};
 thread_local profile_context context;

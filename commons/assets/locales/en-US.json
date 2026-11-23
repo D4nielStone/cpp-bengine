@@ -2,6 +2,8 @@
     "Wrap Lines": "Wrap Lines",
   "language": "en-US",
   "strings": {
+    "Show startup screen": "Show startup screen",
+    "Show asynchronous loading message": "Show asynchronous loading message",
     "Profiler": "Profiler",
     "Font (.ttf / .otf)": "Font (.ttf / .otf)",
     "Image": "Image",

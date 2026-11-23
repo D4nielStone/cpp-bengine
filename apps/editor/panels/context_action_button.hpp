@@ -68,31 +68,52 @@ inline void show_action_popup(context_actions actions, std::weak_ptr<bool> alive
 
 class context_action_surface : public bgui::linear {
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
+    bool m_right_down{false};
+
 public:
     using bgui::linear::linear;
+
     std::function<context_actions()> context_options;
+
     void open_context() {
-        if (context_options) show_action_popup(context_options(), m_alive);
+        if (context_options)
+            show_action_popup(context_options(), m_alive);
     }
-    void on_released() override {
-        bgui::linear::on_released();
-        if (bgui::get_mouse_target() == this) open_context();
+
+    void on_update() override {
+        bgui::linear::on_update();
+
+        const bool right =
+            bgui::get_pressed(bgui::input_key::mouse_right);
+
+        if (right && !m_right_down &&
+            bgui::get_mouse_target() == this &&
+            context_options) {
+            open_context();
+        }
+
+        m_right_down = right;
     }
 };
 
 class context_action_button : public bgui::button {
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
     bool m_right_down{false};
+    bgui::input_key m_action_key{bgui::input_key::mouse_right};
 public:
     using bgui::button::button;
     std::function<context_actions()> context_options;
     std::weak_ptr<bool> lifetime() const { return m_alive; }
+    void set_action_key(const bgui::input_key key) {
+        m_right_down = false;
+        m_action_key = key;
+    }
     void open_context() {
         if (context_options) show_action_popup(context_options(), m_alive);
     }
     void on_update() override {
         bgui::button::on_update();
-        const bool right = bgui::get_pressed(bgui::input_key::mouse_right);
+        const bool right = bgui::get_pressed(m_action_key);
         bool targeted = false;
         for (auto* target = bgui::get_mouse_target(); target; target = target->get_parent())
             if (target == this) targeted = true;

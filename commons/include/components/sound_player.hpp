@@ -17,7 +17,7 @@ namespace COMMONS_NS {
         float volume{1.f};
         float pitch{1.f};
         float radius{10.f};
-        Bubble::stereo_pan_curve pan_curve{Bubble::default_stereo_pan_curve()};
+        bubble::stereo_pan_curve pan_curve{bubble::default_stereo_pan_curve()};
         bool mirror_pan{true};
         bool looping{false};
         bool play_on_awake{false};

@@ -89,6 +89,11 @@ public:
 
     static void configure_property_label(bgui::text& label) {
         label.add_class("editor-property-label");
+        const auto& name = label.get_buffer();
+        label.set_tooltip(name);
+        if (name == "Position") label.set_tooltip(name, "Posição local em relação ao objeto pai (X, Y, Z).");
+        else if (name == "Rotation") label.set_tooltip(name, "Rotação local nos eixos X, Y e Z.");
+        else if (name == "Scale") label.set_tooltip(name, "Escala local nos eixos X, Y e Z; 1 mantém o tamanho original.");
         label.style.layout.require_mode(bgui::mode::pixel, bgui::mode::wrap_content);
         label.style.layout.require_width(bgui::mode::pixel, 88.f);
         label.style.layout.margin = bgui::vec4i{0, 0, 4, 0};
@@ -104,7 +109,7 @@ public:
     static void configure_property_input(bgui::inputbox& input) {
         input.add_class("editor-input");
         input.style.layout.require_mode(bgui::mode::stretch, bgui::mode::pixel);
-        input.style.layout.require_height(bgui::mode::pixel, 22.f);
+        input.style.layout.require_height(bgui::mode::pixel, 26.f);
         input.style.layout.margin = bgui::vec4i{0, 0, 0, 0};
         input.style.layout.padding = bgui::vec4i{4, 2, 4, 2};
     }
@@ -113,6 +118,7 @@ public:
         configure_property_row(field);
         configure_property_label(field.get_label());
         configure_property_input(field.get_inputbox());
+        field.get_inputbox().set_tooltip(field.get_label().get_tooltip(), field.get_label().get_tooltip_description());
     }
 
     void add_vec_field(
@@ -124,7 +130,7 @@ public:
     ) {
         auto& row = parent.add<bgui::linear>(bgui::orientation::horizontal);
         configure_property_row(row);
-        row.style.layout.require_height(bgui::mode::pixel, 22.f);
+        row.style.layout.require_height(bgui::mode::pixel, 26.f);
         row.style.layout.margin = bgui::vec4i{0, 1, 0, 1};
         auto& name = row.add<bgui::text>(label, .30f);
         configure_property_label(name);
@@ -182,6 +188,7 @@ public:
                 bgui::input_mode::inputbox
             );
             configure_property_input(input);
+            input.set_tooltip(label + " / " + axes[axis], name.get_tooltip_description());
             track_property_input(input, [get_value, axis]() {
                 return format_value(get_value()[axis]);
             });

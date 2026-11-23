@@ -3,7 +3,7 @@
 #include <miniaudio.h>
 #include <type_traits>
 
-namespace Bubble {
+namespace bubble {
 struct stereo_audio_node {
     ma_node_base base{};
     stereo_gain_smoother gains;

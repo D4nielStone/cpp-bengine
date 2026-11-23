@@ -37,7 +37,7 @@ scope sums can exceed frametime with concurrent work. Instrumented sites include
 window systems, render, Lua updates (script filename), physics, animation, skeleton
 updates, audio updates, BGUI update/layout and render submission, project/scene
 loading and asset import. This is explicit RAII instrumentation, not sampling of
-all C++ functions. `Bubble::profile_scope` scopes must be stack-bound and destroyed
+all C++ functions. `bubble::profile_scope` scopes must be stack-bound and destroyed
 on their creating thread. Application task names can be supplied as scope names.
 
 GPU timestamp query pairs measure renderer intervals and shadows, combined geometry
@@ -64,7 +64,7 @@ samples of the frozen frame.
 
 Configure `-DBENGINE_PROFILING=OFF` to remove CPU scope macros, GPU query operations,
 frame collection and mesh counter updates. ON is the default. Runtime pause uses
-an atomic enable flag. The shared `Bubble::profiler` singleton is the sole collector;
+an atomic enable flag. The shared `bubble::profiler` singleton is the sole collector;
 a mutex protects cross-thread recording and snapshots. Names are copied (up to 256
 bytes, categories 64, preserving UTF-8 character boundaries); no component references are retained.
 

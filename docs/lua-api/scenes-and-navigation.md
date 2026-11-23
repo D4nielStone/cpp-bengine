@@ -7,13 +7,16 @@ editor, que abre o runtime). Use ponto nas chamadas:
 
 | Chamada | Retorno |
 |---|---|
+| `SceneManager.SetLoadingScreen("assets/loading.png")` | Seleciona a imagem das próximas trocas de cena. Retorna sucesso ou falha. |
 | `SceneManager.LoadScene("assets/levels/arena.scene")` | `true` se a solicitação foi enfileirada |
 | `SceneManager.ReloadScene()` | Enfileira a cena ativa novamente |
 | `SceneManager.GetActiveScene()` | Caminho da cena relativo à pasta do `.bengine` |
 | `SceneManager.IsLoading()` | Há uma solicitação pendente/em processamento |
 | `SceneManager.GetLastError()` | Último erro; string vazia quando não há erro |
 
-Os caminhos são relativos à pasta do projeto, com extensão `.scene` ou `.world`.
+A imagem (PNG ou JPEG) é relativa à pasta do projeto. Ela aparece centralizada, com a proporção original e uma barra de progresso. A escolha vale para `LoadScene` e `ReloadScene` até o jogo terminar ou outro script alterá-la. Passe `""` para desativar. Se a imagem falhar, a seleção anterior continua ativa e `GetLastError()` informa o motivo. Durante a troca, os scripts de gameplay ficam pausados.
+
+Os caminhos das cenas são relativos à pasta do projeto, com extensão `.scene` ou `.world`.
 Caminhos absolutos, externos ao projeto ou inexistentes são rejeitados. Apenas
 uma solicitação fica pendente. A troca ocorre entre frames, depois que a execução
 do script retorna; `true` significa aceitação, não conclusão do carregamento.
@@ -28,6 +31,12 @@ não salva o estado do jogo e não altera a cena inicial no manifesto. Os mesmos
 caminhos funcionam nos recursos empacotados no executável.
 
 ```lua
+function setup()
+    if not SceneManager.SetLoadingScreen("assets/loading.png") then
+        Debug.Log(SceneManager.GetLastError())
+    end
+end
+
 function update()
     if Input.GetKey("N") and not SceneManager.IsLoading() then
         if not SceneManager.LoadScene("assets/levels/arena.scene") then

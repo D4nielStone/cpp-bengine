@@ -27,7 +27,7 @@ int main(int argc,char** argv) {
     if(!query_result) return 4;
     std::cout<<"GPU: "<<glGetString(GL_RENDERER)<<"\nOpenGL: "<<glGetString(GL_VERSION)<<'\n';
     {
-    Bubble::foliage field; Bubble::foliage_settings settings;
+    bubble::foliage field; bubble::foliage_settings settings;
     settings.width=32; settings.depth=32; settings.density=32; field.configure(settings);
     commons::mesh mesh({{{-.1f,0,0},{0,0,1},{0,0}},{{.1f,0,0},{0,0,1},{1,0}},{{0,.8f,0},{0,0,1},{.5f,1}}},{0,1,2},commons::material{});
     std::vector<commons::transform> poses(field.instances().size());
@@ -45,14 +45,14 @@ int main(int argc,char** argv) {
         std::vector<GLuint> queries(frames); glGenQueries(frames,queries.data());
         std::vector<double> cpu,gpu; std::vector<std::uint64_t> frame_ids;
         auto previous_frame=std::chrono::steady_clock::now();
-        Bubble::profiler::instance().enabled=true;
+        bubble::profiler::instance().enabled=true;
         for(int i=-warmup;i<frames;++i) {
             glViewport(0,0,1280,720); glClearColor(0,0,0,1); glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
             glEnable(GL_DEPTH_TEST); glDisable(GL_CULL_FACE); glDisable(GL_BLEND);
             const auto frame_start=std::chrono::steady_clock::now();
-            Bubble::profiler::instance().next_frame(std::chrono::duration<double>(frame_start-previous_frame).count());
+            bubble::profiler::instance().next_frame(std::chrono::duration<double>(frame_start-previous_frame).count());
             previous_frame=frame_start;
-            if(i>=0) frame_ids.push_back(Bubble::profiler::instance().frame_id.load());
+            if(i>=0) frame_ids.push_back(bubble::profiler::instance().frame_id.load());
             const auto start=std::chrono::steady_clock::now();
             if(i>=0) glBeginQuery(0x88BF,queries[i]);
             if(foliage) field.prepare((i+warmup)/60.,glm::vec3{float(std::sin(i*.02)*4),0,0});
@@ -69,27 +69,27 @@ int main(int argc,char** argv) {
             const double elapsed=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
             if(i>=0) cpu.push_back(elapsed);
         }
-        Bubble::profiler::instance().next_frame(std::chrono::duration<double>(std::chrono::steady_clock::now()-previous_frame).count());
+        bubble::profiler::instance().next_frame(std::chrono::duration<double>(std::chrono::steady_clock::now()-previous_frame).count());
         glFinish(); // Benchmark completion only; the runtime path has no synchronous readback.
         for(std::size_t i=0;i<queries.size();++i) {
             GLuint64 ns{};query_result(queries[i],GL_QUERY_RESULT,&ns);gpu.push_back(ns/1.e6);
-            Bubble::profiler::instance().gpu(frame_ids[i],ns/1.e6);
+            bubble::profiler::instance().gpu(frame_ids[i],ns/1.e6);
         }
         auto report=[](std::vector<double> values) {std::sort(values.begin(),values.end());std::cout<<std::accumulate(values.begin(),values.end(),0.)/values.size()<<", p95 "<<values[std::size_t(values.size()*.95)];};
         std::cout<<(foliage?"foliage":"uniform_batches")<<" CPU submission ms ";report(cpu);std::cout<<" GPU ms ";report(gpu);
-        auto snapshot=Bubble::profiler::instance().snapshot();
+        auto snapshot=bubble::profiler::instance().snapshot();
         if(!snapshot.empty()) {const auto& frame=snapshot.back();std::cout<<" mesh draws "<<frame.draw_calls;
             for(const auto& counter:frame.counters) if(counter.name=="instances_submitted" || counter.name=="foliage_interaction_passes")
                 std::cout<<" "<<counter.name<<" "<<counter.value;
             std::cout<<"\n";}
         std::string error;
-        if(!Bubble::profiler::instance().export_capture(output/(foliage?"foliage.capture.json":"instances.capture.json"),false,error)) {
+        if(!bubble::profiler::instance().export_capture(output/(foliage?"foliage.capture.json":"instances.capture.json"),false,error)) {
             std::cerr<<error<<'\n'; return 5;
         }
         glDeleteQueries(frames,queries.data());
     }
     std::cout<<"baseline CPU transform storage lower bound "<<mesh.instances().size()*sizeof(commons::transform)<<" bytes (excludes pointed allocations)\n";
-    std::cout<<"resident plants "<<field.instances().size()<<" compact bytes "<<field.instances().size()*sizeof(Bubble::foliage_instance)<<" interaction bytes "<<256*256*8*2<<'\n';
+    std::cout<<"resident plants "<<field.instances().size()<<" compact bytes "<<field.instances().size()*sizeof(bubble::foliage_instance)<<" interaction bytes "<<256*256*8*2<<'\n';
     commons::desload_shaders();
     }
     glfwDestroyWindow(window);glfwTerminate();

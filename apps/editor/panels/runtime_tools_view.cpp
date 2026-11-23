@@ -15,7 +15,7 @@ namespace editor::ui {
 namespace {
 class profiler_graph final : public bgui::element {
 public:
-    const std::vector<Bubble::profile_frame>* frames{};
+    const std::vector<bubble::profile_frame>* frames{};
     bool supports_render_cache() const override { return false; }
     void get_requires(bgui::draw_data* data) override {
         bgui::element::get_requires(data);
@@ -55,11 +55,11 @@ void runtime_tools_view::build(bgui::dock& dock) {
     content.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::match_parent);
     content.refresh = [this] { update(); };
     content.add<bgui::button>("Pause / resume capture", .30f, [this] {
-        if (!m_paused) { m_capture = Bubble::profiler::instance().snapshot(); if (!m_capture.empty()) m_selected = m_capture.size()-1; }
-        m_paused = !m_paused; Bubble::profiler::instance().enabled = !m_paused && BENGINE_PROFILING;
+        if (!m_paused) { m_capture = bubble::profiler::instance().snapshot(); if (!m_capture.empty()) m_selected = m_capture.size()-1; }
+        m_paused = !m_paused; bubble::profiler::instance().enabled = !m_paused && BENGINE_PROFILING;
     });
-    content.add<bgui::button>("Previous frame", .30f, [this] { if(m_selected) { if (!m_paused) m_capture=Bubble::profiler::instance().snapshot(); m_paused = true; Bubble::profiler::instance().enabled = false; --m_selected; } });
-    content.add<bgui::button>("Next frame", .30f, [this] { if(m_selected+1 < m_capture.size()) { if (!m_paused) m_capture=Bubble::profiler::instance().snapshot(); m_paused = true; Bubble::profiler::instance().enabled = false; ++m_selected; } });
+    content.add<bgui::button>("Previous frame", .30f, [this] { if(m_selected) { if (!m_paused) m_capture=bubble::profiler::instance().snapshot(); m_paused = true; bubble::profiler::instance().enabled = false; --m_selected; } });
+    content.add<bgui::button>("Next frame", .30f, [this] { if(m_selected+1 < m_capture.size()) { if (!m_paused) m_capture=bubble::profiler::instance().snapshot(); m_paused = true; bubble::profiler::instance().enabled = false; ++m_selected; } });
     content.add<bgui::inputbox>("", "Filter name/category/thread", .30f,
         [this](const std::string& value) { m_filter = value.substr(0, 256); }, bgui::input_mode::inputbox);
     content.add<bgui::button>("Set comparison baseline", .30f, [this] { m_baseline = m_capture; });
@@ -68,8 +68,8 @@ void runtime_tools_view::build(bgui::dock& dock) {
         const auto stamp = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
         const auto path = m_context->project_root / ("profiler-" + std::to_string(stamp) + (chrome ? ".trace.json" : ".json"));
         std::string error;
-        const auto saved = m_paused ? Bubble::profiler::export_frames(m_capture, path, chrome, error)
-            : Bubble::profiler::instance().export_capture(path, chrome, error);
+        const auto saved = m_paused ? bubble::profiler::export_frames(m_capture, path, chrome, error)
+            : bubble::profiler::instance().export_capture(path, chrome, error);
         m_status = saved ? path.string() : error;
     });
     auto& graph = content.add<profiler_graph>();
@@ -104,11 +104,11 @@ void runtime_tools_view::update() {
     }
     {
         BUBBLE_PROFILE("Profiler snapshot", "Editor");
-        if (!m_paused) { m_capture = Bubble::profiler::instance().summaries(); if(!m_capture.empty()) m_selected = m_capture.size()-1; }
+        if (!m_paused) { m_capture = bubble::profiler::instance().summaries(); if(!m_capture.empty()) m_selected = m_capture.size()-1; }
     }
     if (m_paused) {
         // Complete already-submitted queries without changing the inspected CPU capture.
-        const auto completed = Bubble::profiler::instance().summaries();
+        const auto completed = bubble::profiler::instance().summaries();
         for (auto& frozen : m_capture) {
             const auto found = std::find_if(completed.begin(), completed.end(), [&](const auto& f) { return f.id == frozen.id; });
             if (found != completed.end()) { frozen.gpu_ms = found->gpu_ms; frozen.gpu_passes = found->gpu_passes; frozen.queries=found->queries; }
@@ -116,8 +116,8 @@ void runtime_tools_view::update() {
     }
     if (m_capture.empty()) { m_summary->set_buffer(BENGINE_PROFILING ? "Waiting for frames" : "Profiling disabled at build time"); return; }
     m_selected = std::min(m_selected, m_capture.size()-1);
-    const auto stats = [&] { BUBBLE_PROFILE("Profiler statistics", "Editor"); return Bubble::summarize_frames(m_capture); }();
-    const auto selected = m_paused ? std::optional<Bubble::profile_frame>{} : Bubble::profiler::instance().inspect(m_capture[m_selected].id);
+    const auto stats = [&] { BUBBLE_PROFILE("Profiler statistics", "Editor"); return bubble::summarize_frames(m_capture); }();
+    const auto selected = m_paused ? std::optional<bubble::profile_frame>{} : bubble::profiler::instance().inspect(m_capture[m_selected].id);
     const auto& frame = selected ? *selected : m_capture[m_selected];
     BUBBLE_PROFILE("Profiler formatting", "Editor");
     std::ostringstream out; out << std::fixed << std::setprecision(2);
@@ -142,7 +142,7 @@ void runtime_tools_view::update() {
     if (frame.ms > 33.333) out << "\nALERT: frame over 33.33 ms";
     if (frame.ms > stats.median*2 && frame.ms > 16.667) out << " | Stutter (>2x median)";
     if(frame.dropped) out << "\nDropped scope events: " << frame.dropped;
-    if(!m_baseline.empty()) out << "\nMean delta from baseline: " << stats.mean-Bubble::summarize_frames(m_baseline).mean << " ms";
+    if(!m_baseline.empty()) out << "\nMean delta from baseline: " << stats.mean-bubble::summarize_frames(m_baseline).mean << " ms";
     out << "\nVRAM / asset bytes / allocation tracking: unavailable";
     out << "\n" << m_status;
     double cpu = 0;

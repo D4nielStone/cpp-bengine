@@ -1322,6 +1322,9 @@ TEST(EditorSceneManagement, CreatesOpensAndDeletesScenesThroughTheWorkspace) {
     editor::ui::ui_persistence_system layout;
     editor::ui::editor_ui editor(dock, models, management, menu, side, layout, persistence,
         registry, project.string(), folder);
+    auto context = std::make_shared<editor::ui::editor_context>(registry);
+    context->project_root = folder;
+    editor.set_editor_context(context);
     auto& files = editor.add_panel<editor::ui::files_view>(project);
     int scene_changes = 0;
     editor.setup_scene_management(files, [&] { ++scene_changes; });
@@ -1521,6 +1524,10 @@ TEST_F(EditorMenuTest, SidebarCentersButtonsAndIconsAtDifferentScales) {
                 return item.id == "workspace-mode-" + std::to_string(mode);
             });
             ASSERT_NE(button, nullptr);
+            if (!button->is_enabled()) {
+                EXPECT_EQ(mode, 3);
+                continue;
+            }
             auto* icon = find<bgui::icon>(*button, [](auto&) { return true; });
             ASSERT_NE(icon, nullptr);
             EXPECT_NEAR(button->processed_width(), 26.f * scale, 1.f);
@@ -1588,6 +1595,10 @@ TEST(EditorAppearanceNative, RendersCompactInspectorTabsAndCenteredModeGlyphs) {
                 return item.id == "workspace-mode-" + std::to_string(mode);
             });
             ASSERT_NE(button, nullptr);
+            if (!button->is_enabled()) {
+                EXPECT_EQ(mode, 3);
+                continue;
+            }
             auto* icon = find<bgui::icon>(*button, [](auto&) { return true; });
             ASSERT_NE(icon, nullptr);
             bgui::draw_data data;
@@ -1608,7 +1619,7 @@ TEST(EditorAppearanceNative, RendersCompactInspectorTabsAndCenteredModeGlyphs) {
             return item.get_label().get_buffer() == editor::ui::tr("Field of View");
         });
         ASSERT_NE(fov, nullptr);
-        EXPECT_EQ(fov->get_inputbox().processed_height(), static_cast<int>(22.f * scale));
+        EXPECT_EQ(fov->get_inputbox().processed_height(), static_cast<int>(26.f * scale));
         auto& input = fov->get_inputbox();
         const auto& padding = input.computed_style.layout.padding;
         EXPECT_GT(input.get_label().get_content_size().y, 0);
@@ -2077,6 +2088,26 @@ TEST(ModelEditorTools, DragsExtrusionCutsInEachModeAndExtractsMeshSelection) {
     EXPECT_EQ(loaded.meshes.size(), 2u);
 }
 
+TEST_F(EditorMenuTest, LoadingPreferencesPreserveLegacyAndUnknownSettings) {
+    const auto path = editor::distribution::user_path("editor-features.json");
+    std::ofstream(path) << R"({"visual_scripting":true,"other":42})";
+    auto features = editor::ui::read_editor_features();
+    EXPECT_TRUE(features.startup_screen);
+    EXPECT_TRUE(features.loading_message);
+    features.startup_screen = false;
+    editor::ui::save_editor_features(features);
+    features = editor::ui::read_editor_features();
+    EXPECT_FALSE(features.startup_screen);
+    EXPECT_TRUE(features.loading_message);
+    features.loading_message = false;
+    editor::ui::save_editor_features(features);
+    editor::ui::save_visual_scripting_enabled(false);
+    features = editor::ui::read_editor_features();
+    EXPECT_FALSE(features.startup_screen);
+    EXPECT_FALSE(features.loading_message);
+    EXPECT_EQ(editor::ui::feature_document()["other"].GetInt(), 42);
+}
+
 TEST_F(EditorMenuTest, VisualScriptingDefaultsOffAndCanBeEnabledAndDisabled) {
     EXPECT_FALSE(editor::ui::visual_scripting_enabled());
     editor.set_workspace_mode(editor::ui::editor_workspace_mode::visual_scripting);
@@ -2166,4 +2197,22 @@ TEST(ModelEditorSelection, LocalGizmoFollowsRotatedModelAndKeepsGeometryHistory)
     EXPECT_EQ(transform->get_rotation(), (bgui::vec3{0.f, 0.f, 60.f}));
     registry->entities.clear();
     std::filesystem::remove_all(context->project_root);
+}
+
+TEST_F(EditorMenuTest, CommandPaletteShortcutOpensOnceAndExecutesWorkspaceAction) {
+    auto& input = bgui::get_context().m_input_map;
+    input[bgui::input_key::left_control] = bgui::input_action::press;
+    input[bgui::input_key::left_shift] = bgui::input_action::press;
+    input[bgui::input_key::p] = bgui::input_action::press;
+    editor.update();
+    auto* search = find<bgui::inputbox>(bgui::get_layout(), [](auto& item) { return item.has_class("command-search"); });
+    ASSERT_NE(search, nullptr);
+    editor.update();
+    EXPECT_EQ(search, find<bgui::inputbox>(bgui::get_layout(), [](auto& item) { return item.has_class("command-search"); }));
+    input.clear();
+    search->set_buffer("Workspace: Modelos");
+    search->m_enter_func(search->get_buffer());
+    bgui::on_update();
+    EXPECT_EQ(context->workspace_mode, static_cast<int>(editor::ui::editor_workspace_mode::model_editing));
+    EXPECT_EQ(find<bgui::inputbox>(bgui::get_layout(), [](auto& item) { return item.has_class("command-search"); }), nullptr);
 }

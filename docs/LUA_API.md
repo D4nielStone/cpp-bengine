@@ -4,6 +4,8 @@ Esta página é o ponto de entrada legado e compatível para a referência Lua.
 Consulte o [índice da documentação Lua](./lua-api/README.md) para a API
 completa, organizada por tópico.
 
+`SceneManager.SetLoadingScreen(caminho)` define a imagem de transição em Play e no jogo exportado. Passe `""` para desativar. [Exemplo de troca de cena](./lua-api/scenes-and-navigation.md)
+
 ## Céu padrão
 
 Novas câmeras usam `Color(0.16, 0.16, 0.16, 1)` em `Camera.backgroundColor`,

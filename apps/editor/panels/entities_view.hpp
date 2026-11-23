@@ -179,7 +179,7 @@ private:
 
     void update_row_styles() {
         const bgui::color transparent{0.f, 0.f, 0.f, 0.f};
-        const bgui::color selected_background{0.216f, 0.216f, 0.216f, 1.f};
+        const bgui::color selected_background{0.16f, 0.28f, 0.42f, 1.f};
 
         for (auto& item : m_rows) {
             if (!item.selection || !item.node->is_enabled())

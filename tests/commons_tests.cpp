@@ -86,13 +86,13 @@ TEST(SceneTest, OwnsAnIndependentEcs)
     EXPECT_NE(first.get_ecs(), second.get_ecs());
 }
 
-TEST(EditorThemeTest, UsesNeutralColorsAndCompactTabPadding)
+TEST(EditorThemeTest, UsesNeutralSurfacesWithDistinctFocusAndCompactTabs)
 {
     const auto theme = bgui::load_theme((std::filesystem::path(BENGINE_SOURCE_DIR) /
         "commons/assets/themes/editor-dark.theme").string());
     const auto check_color = [](const bgui::state_color& states) {
         for (const auto& color : {states.normal, states.hover, states.pressed,
-                                  states.focused, states.disabled}) {
+                                  states.disabled}) {
             if (!color) continue;
             EXPECT_FLOAT_EQ(color->r, color->g);
             EXPECT_FLOAT_EQ(color->g, color->b);
@@ -107,8 +107,16 @@ TEST(EditorThemeTest, UsesNeutralColorsAndCompactTabPadding)
     for (const auto* styles : {&theme.types, &theme.classes, &theme.ids})
         for (const auto& [name, style] : *styles) {
             SCOPED_TRACE(name);
+            if (name == "dock-tab-active-indicator" || name == "api-category" ||
+                name == "api-code" || name == "api-tutorials") continue;
             check_style(style);
         }
+    for (const auto* type : {"button", "inputarea", "combobox"}) {
+        const auto& focus = theme.types.at(type).visual.border.focused;
+        ASSERT_TRUE(focus.has_value());
+        EXPECT_GT(focus->b, focus->g);
+        EXPECT_GT(focus->g, focus->r);
+    }
     const auto& tabs = theme.classes.at("dock-tab");
     ASSERT_TRUE(tabs.layout.padding.has_value());
     EXPECT_EQ(tabs.layout.padding->y, 1);

@@ -25,7 +25,7 @@ struct voice {
     bgui::resource_files::bytes encoded;
     ma_decoder decoder{};
     ma_sound sound{};
-    Bubble::stereo_audio_node stereo;
+    bubble::stereo_audio_node stereo;
     bool playable{false};
     std::uint64_t restart_revision{};
     bool decoder_ready{false};
@@ -123,7 +123,7 @@ void sound_system::update(const std::shared_ptr<ecs>& registry) {
     if (listener) {
         const auto position = listener->get_world_position();
         listener_position = {position.x, position.y, position.z};
-        right = Bubble::listener_right(*listener, *registry);
+        right = bubble::listener_right(*listener, *registry);
     }
 
     registry->cada<sound_player>([&](std::uint32_t id) {
@@ -172,10 +172,10 @@ void sound_system::update(const std::shared_ptr<ecs>& registry) {
 
         const auto source = pose->get_world_position();
         const glm::vec3 offset = glm::vec3(source.x, source.y, source.z)-listener_position;
-        const float pan = Bubble::relative_stereo_pan(offset, right);
-        const auto gains = Bubble::sample_stereo_pan(player->pan_curve, pan);
+        const float pan = bubble::relative_stereo_pan(offset, right);
+        const auto gains = bubble::sample_stereo_pan(player->pan_curve, pan);
         const float volume = listener ? bounded(player->volume, 0.f, 1.f, 1.f) *
-            Bubble::distance_gain(glm::length(offset), bounded(player->radius, .1f, 10000.f, 10.f)) : 0.f;
+            bubble::distance_gain(glm::length(offset), bounded(player->radius, .1f, 10000.f, 10.f)) : 0.f;
         slot->stereo.gains.set_target({volume*bounded(gains.left, 0.f, 1.f, 0.f),
             volume*bounded(gains.right, 0.f, 1.f, 0.f)});
         ma_sound_set_pitch(&slot->sound, bounded(player->pitch, 0.1f, 3.f, 1.f));

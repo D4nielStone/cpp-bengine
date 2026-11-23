@@ -164,7 +164,7 @@ void window::refresh() {
         if (m_file_drop_callback) m_file_drop_callback(drop.paths, drop.x, drop.y);
 
     m_time.calculateDT();
-    Bubble::profiler::instance().next_frame(delta_time());
+    bubble::profiler::instance().next_frame(delta_time());
     BUBBLE_PROFILE("Window systems", "CPU");
 
     for (const auto& instance : m_systems) {

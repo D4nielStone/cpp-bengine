@@ -68,14 +68,8 @@ std::pair<glm::vec3, float> model_bounds_in_world_space(const renderer& renderer
         const auto parent = transform_component.get_world_model_matrix();
         for (const auto& mesh : renderer_component.m_modelo->meshes) {
             if (mesh.vertices().empty()) continue;
-            glm::vec3 a{std::numeric_limits<float>::infinity()}, b{-std::numeric_limits<float>::infinity()};
-            BUBBLE_COUNTER("cull_vertices_visited",mesh.vertices().size());
-            for (const auto& vertex : mesh.vertices()) {
-                const glm::vec3 p{vertex.position.x,vertex.position.y,vertex.position.z};
-                a=glm::min(a,p); b=glm::max(b,p);
-            }
-            const auto midpoint = (a + b) * 0.5f;
-            const auto half = (b - a) * 0.5f;
+            const auto& midpoint = mesh.local_bounds().center;
+            const auto& half = mesh.local_bounds().half_extent;
             const auto extend = [&](const glm::mat4& matrix) {
                 const auto center = glm::vec3(matrix * glm::vec4(midpoint, 1.f));
                 const auto extent = glm::abs(glm::vec3(matrix[0])) * half.x +
@@ -461,9 +455,9 @@ void render_system::render_view(const std::shared_ptr<ecs>& reg, camera& view,
 void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_view,
     std::uint32_t replacement_entity, const std::shared_ptr<renderer>& replacement,
     const std::shared_ptr<transform>& replacement_transform) {
-    Bubble::profile_context_scope render_context(m_profile_view.c_str(),"Render");
+    bubble::profile_context_scope render_context(m_profile_view.c_str(),"Render");
     BUBBLE_PROFILE("Render", "Render");
-    Bubble::gpu_scope gpu_profile(m_profile_gpu);
+    bubble::gpu_scope gpu_profile(m_profile_gpu);
     const auto start_time = std::chrono::steady_clock::now();
     m_last_camera_count = 0;
     m_last_rendered_entity_count = 0;
@@ -511,7 +505,7 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
     std::vector<renderable> renderables;
     std::unordered_map<const model*, bool> available_models;
     {
-        Bubble::profile_context_scope phase(nullptr,"Preparation");
+        bubble::profile_context_scope phase(nullptr,"Preparation");
         BUBBLE_PROFILE("Render preparation", "Render");
         reg->cada<renderer, transform>([&](const uint32_t render_entity) {
             const bool replace = render_entity == replacement_entity;
@@ -549,9 +543,9 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
     glm::vec3 foliage_shadow_eye{};
     const auto draw_depth = [&](const depth_map& map, const glm::mat4& matrix, int x, int y,
                                 int width, int height, const std::vector<renderable>& geometry, const char* detail) {
-        Bubble::profile_context_scope shadow_context(nullptr,detail);
+        bubble::profile_context_scope shadow_context(nullptr,detail);
         BUBBLE_PROFILE("Shadows", "Render");
-        Bubble::gpu_scope gpu_shadows(m_profile_shadows);
+        bubble::gpu_scope gpu_shadows(m_profile_shadows);
         GLint framebuffer, viewport[4], depth_function, scissor_box[4], vertex_array, array_buffer, program;
         GLboolean depth_mask;
         const bool depth_test = glIsEnabled(GL_DEPTH_TEST);
@@ -679,18 +673,30 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
     const bool foliage_scene=std::any_of(renderables.begin(),renderables.end(),[](const auto& item) {return item.first && item.first->foliage;});
     const auto draw_camera = [&](camera* camera_component) {
         if (!camera_component) return;
-        foliage_shadow_eye={camera_component->position.x,camera_component->position.y,camera_component->position.z};
         if (foliage_scene) spot_shadows_prepared=false;
-        Bubble::profile_context_scope camera_context(m_profile_view.c_str(),"Render",camera_component->my_object,
+        bubble::profile_context_scope camera_context(m_profile_view.c_str(),"Render",camera_component->my_object,
             camera_component->viewportFBO.x,camera_component->viewportFBO.y);
         BUBBLE_COUNTER("view_renders",1);
-        if (!spot_shadows_prepared) prepare_spot_shadows();
         ++m_last_camera_count;
         camera_component->drawFB();
 
         const auto view = camera_component->getViewMatrix();
         const auto projection = camera_component->obtProjectionMatrix();
-        const auto frustum = extract_frustum_planes(projection*view);
+        auto instance_clip = projection * view;
+        glm::vec3 instance_eye{camera_component->position.x, camera_component->position.y, camera_component->position.z};
+        const auto frustum = extract_frustum_planes(instance_clip);
+        auto instance_frustum = frustum;
+        if (m_instance_culling_camera) {
+            if (auto source = m_instance_culling_camera(camera_component->my_object)) {
+                if (const auto clip = source->view_projection()) {
+                    instance_clip = *clip;
+                    instance_frustum = extract_frustum_planes(instance_clip);
+                    instance_eye = {source->position.x, source->position.y, source->position.z};
+                }
+            }
+        }
+        foliage_shadow_eye = instance_eye;
+        if (!spot_shadows_prepared) prepare_spot_shadows();
         if (!camera_component->m_skybox) camera_component->m_skybox = new skybox();
         camera_component->m_skybox->draw_background(view, projection,
             camera_component->skybox_faces, camera_component->skybox_asset_root,
@@ -740,7 +746,7 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
         std::vector<renderable> visible_geometry;
         visible_geometry.reserve(renderables.size());
         {
-        Bubble::profile_context_scope cull_context(nullptr,"Cull");
+        bubble::profile_context_scope cull_context(nullptr,"Cull");
         BUBBLE_PROFILE("Cull", "Render");
         BUBBLE_COUNTER("cull_candidates",renderables.size());
         BUBBLE_COUNTER("cull_vertices_visited",0);
@@ -826,9 +832,9 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
         };
 
         const auto draw_geometry = [&](bool particles, bool has_depth) {
-            Bubble::profile_context_scope geometry_context(nullptr, particles ? "Particles" : "Geometry and lighting");
+            bubble::profile_context_scope geometry_context(nullptr, particles ? "Particles" : "Geometry and lighting");
             BUBBLE_PROFILE("Geometry and lighting", "Render");
-            Bubble::gpu_scope gpu_geometry(m_profile_geometry);
+            bubble::gpu_scope gpu_geometry(m_profile_geometry);
             std::optional<material_binding> binding;
             const material* bound_material = nullptr;
             GLuint bound_program = 0;
@@ -842,12 +848,11 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
                     binding.reset(); bound_material=nullptr;
                     commons::shader foliage_shader("foliage.vert","pbr.frag");
                     set_camera_uniforms(foliage_shader,render_component->receive_shadows);
-                    const glm::vec3 eye{camera_component->position.x,camera_component->position.y,camera_component->position.z};
                     for (std::size_t i=0;i<model.meshes.size();++i) {
                         material_binding material(model.meshes[i].material_configuration(),foliage_shader);
                         foliage_shader.setBool("foliageEnabled",true);
                         render_component->foliage->draw(model.meshes[i],i,foliage_shader,
-                            transform_component->get_world_model_matrix(),projection*view,eye,false);
+                            transform_component->get_world_model_matrix(),instance_clip,instance_eye,false);
                     }
                     ++m_last_rendered_entity_count;
                     continue;
@@ -878,7 +883,7 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
                                 custom.setVec2("viewportOrigin", viewport[0], viewport[1]);
                                 custom.setMat4("inverseProjection", glm::value_ptr(glm::inverse(projection)));
                             }
-                            mesh.draw(custom, instance_parent,&frustum,render_component->bounds_padding);
+                            mesh.draw(custom, instance_parent,&instance_frustum,render_component->bounds_padding);
                             continue;
                         }
                         set_camera_uniforms(shader, receive_shadows);
@@ -902,7 +907,7 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
                         bound_program = shader.ID;
                         mesh.draw_geometry();
                     } else {
-                        mesh.draw(shader, instance_parent,&frustum,render_component->bounds_padding);
+                        mesh.draw(shader, instance_parent,&instance_frustum,render_component->bounds_padding);
                     }
                 }
                 ++m_last_rendered_entity_count;
@@ -924,9 +929,9 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
         }
         const bool has_depth = buffers && capture_camera_depth(*buffers);
         if (has_depth && has_occlusion) {
-            Bubble::profile_context_scope ao_context(nullptr,"SSAO/HBAO");
+            bubble::profile_context_scope ao_context(nullptr,"SSAO/HBAO");
             BUBBLE_PROFILE("SSAO/HBAO", "Render");
-            Bubble::gpu_scope gpu_ao(m_profile_ao);
+            bubble::gpu_scope gpu_ao(m_profile_ao);
             apply_camera_occlusion(*camera_component, *buffers);
         }
         if (has_particles) {
@@ -960,9 +965,9 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
         }
         if (has_post_shader)
         {
-            Bubble::profile_context_scope post_context(nullptr,"Post processing");
+            bubble::profile_context_scope post_context(nullptr,"Post processing");
             BUBBLE_PROFILE("Post processing", "Render");
-            Bubble::gpu_scope gpu_post(m_profile_post);
+            bubble::gpu_scope gpu_post(m_profile_post);
             apply_camera_shader(*camera_component, view, direction_light, light_space, shadows, has_depth, *buffers);
         }
 

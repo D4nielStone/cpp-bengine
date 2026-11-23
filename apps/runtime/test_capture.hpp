@@ -8,7 +8,7 @@
 #include <cstdio>
 #include <iostream>
 
-namespace Bubble {
+namespace bubble {
 struct runtime_test_spec {
     unsigned width{}, height{}, frames{}, timeout{};
     rapidjson::Document document;

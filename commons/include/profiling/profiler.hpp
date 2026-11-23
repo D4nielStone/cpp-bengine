@@ -13,7 +13,7 @@
 #ifndef BENGINE_PROFILING
 #define BENGINE_PROFILING 1
 #endif
-namespace Bubble {
+namespace bubble {
 struct profile_context { const char* view{""}; const char* phase{""}; std::uint32_t camera{}; int width{}, height{}; };
 profile_context current_profile_context() noexcept;
 class profile_context_scope {
@@ -94,13 +94,13 @@ private:
 #define BUBBLE_PROFILE_JOIN_(a,b) a##b
 #define BUBBLE_PROFILE_JOIN(a,b) BUBBLE_PROFILE_JOIN_(a,b)
 #if BENGINE_PROFILING
-#define BUBBLE_PROFILE(name,category) ::Bubble::profile_scope BUBBLE_PROFILE_JOIN(bubble_scope_,__LINE__)(name,category)
+#define BUBBLE_PROFILE(name,category) ::bubble::profile_scope BUBBLE_PROFILE_JOIN(bubble_scope_,__LINE__)(name,category)
 #else
 #define BUBBLE_PROFILE(name,category) ((void)0)
 #endif
 
 #if BENGINE_PROFILING
-#define BUBBLE_COUNTER(name,amount) ::Bubble::profiler::instance().counter(name,amount)
+#define BUBBLE_COUNTER(name,amount) ::bubble::profiler::instance().counter(name,amount)
 #else
 #define BUBBLE_COUNTER(name,amount) ((void)0)
 #endif

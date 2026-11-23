@@ -8,7 +8,7 @@
 #include "commons_namespace.hpp"
 
 namespace COMMONS_NS { class mesh; class shader; }
-namespace Bubble {
+namespace bubble {
 struct foliage_settings {
     float width{32}, depth{32}, chunk_size{8}, density{16};
     float near_distance{8}, middle_distance{20}, far_distance{45}, transition{3};

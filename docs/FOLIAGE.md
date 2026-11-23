@@ -1,6 +1,6 @@
 # Foliage implementation and validation
 
-The specialized field lives in `Bubble::foliage`, attached to the existing `commons::renderer`. Ordinary mesh instances and their Lua API remain compatible. A field submits its existing model meshes through resident texture buffers, with one compact 32-byte record per plant. No plant entities, colliders or per-frame CPU transform updates are created.
+The specialized field lives in `bubble::foliage`, attached to the existing `commons::renderer`. Ordinary mesh instances and their Lua API remain compatible. A field submits its existing model meshes through resident texture buffers, with one compact 32-byte record per plant. No plant entities, colliders or per-frame CPU transform updates are created.
 
 Distribution is rectangular in the entity's local XZ plane. Generation, allocation and upload happen on configuration changes. Chunks/species groups are bounded, tested against camera or light frusta, and submitted with OpenGL instanced draws. Stable prefix ranks reduce distant density; the vertex shader smoothly transitions both density and optional authored LOD meshes. This avoids discrete LOD state oscillation. Species, scale, rotation and brightness are seeded deterministically.
 

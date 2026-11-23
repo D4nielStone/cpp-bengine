@@ -120,13 +120,13 @@ bool renderer::analyze_instances(const rapidjson::Value& value) {
     if (!value.IsObject()) return false;
     for (const auto* key : {"local_instances", "particle_layer"})
         if (value.HasMember(key) && !value[key].IsBool()) return false;
-    std::shared_ptr<Bubble::foliage> staged_foliage;
+    std::shared_ptr<bubble::foliage> staged_foliage;
     if (value.HasMember("foliage")) {
-        Bubble::foliage_settings settings;
+        bubble::foliage_settings settings;
         if (!settings.analyze(value["foliage"])) return false;
         if (m_modelo) for (const auto* indices : {&settings.species,&settings.lod1,&settings.lod2}) for (auto index : *indices)
             if (index >= m_modelo->meshes.size()) return false;
-        staged_foliage = std::make_shared<Bubble::foliage>();
+        staged_foliage = std::make_shared<bubble::foliage>();
         if (!staged_foliage->configure(settings)) return false;
     }
     const auto apply_settings = [&](float padding) {

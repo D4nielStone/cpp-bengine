@@ -14,6 +14,7 @@ using namespace COMMONS_NS;
 
 mesh::mesh(const std::vector<vertex>& vertices, const std::vector<unsigned int>& indices, const material& material) :
     m_vertices(vertices), m_indices(indices), m_material(std::make_shared<commons::material>(material)) {
+    update_bounds();
 }
 
 std::vector<vertex> mesh::getVertices() const {
@@ -51,8 +52,26 @@ unsigned int mesh::getVertexBuffer() const {
     return m_VBO;
 }
 
+void mesh::update_bounds() {
+    m_bounds = {};
+    if (m_vertices.empty()) return;
+    glm::vec3 low{std::numeric_limits<float>::max()}, high{-low};
+    float radius_squared = 0.f;
+    for (const auto& vertex : m_vertices) {
+        const glm::vec3 p{vertex.position.x, vertex.position.y, vertex.position.z};
+        low = glm::min(low, p);
+        high = glm::max(high, p);
+        radius_squared = std::max(radius_squared, glm::dot(p, p));
+    }
+    m_bounds.center = (low + high) * .5f;
+    m_bounds.half_extent = (high - low) * .5f;
+    m_bounds.origin_radius = std::sqrt(radius_squared);
+    m_bounds.positive_height = std::max(high.y, 0.f);
+}
+
 void mesh::set_vertices(const std::vector<vertex>& v) {
     m_vertices = v;
+    update_bounds();
     if (m_loaded) {
         GLint previous = 0;
         glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &previous);
@@ -161,13 +180,6 @@ void mesh::draw_instances(shader& shader, const glm::mat4* instance_parent, cons
             glGetActiveUniformsiv(shader.ID, 1, &index, GL_UNIFORM_SIZE, &size);
         batch_size = std::clamp<std::size_t>(size, 1, maximum_batch);
     }
-    glm::vec3 low{std::numeric_limits<float>::max()},high{-std::numeric_limits<float>::max()};
-    if (planes) for(const auto& vertex:m_vertices) {
-        const glm::vec3 p{vertex.position.x,vertex.position.y,vertex.position.z};
-        low=glm::min(low,p); high=glm::max(high,p);
-    }
-    const glm::vec3 midpoint=(high+low)*.5f;
-    const glm::vec3 half=planes && !m_vertices.empty() ? (high-low)*.5f : glm::vec3{};
     size_t count=0;
     auto flush=[&] {
         if(location>=0) glUniformMatrix4fv(location,count,GL_FALSE,glm::value_ptr(matrices.front()));
@@ -178,12 +190,12 @@ void mesh::draw_instances(shader& shader, const glm::mat4* instance_parent, cons
         auto pose=instance.get_world_model_matrix();
         if(instance_parent) pose=*instance_parent*pose;
         if(planes && location>=0) {
-            const glm::vec3 center=glm::vec3(pose*glm::vec4(midpoint,1));
-            const glm::vec3 extent=glm::abs(glm::vec3(pose[0]))*half.x+
-                glm::abs(glm::vec3(pose[1]))*half.y+glm::abs(glm::vec3(pose[2]))*half.z;
-            if(std::any_of(planes->begin(),planes->end(),[&](glm::vec4 plane) {
-                const glm::vec3 n{plane};
-                return glm::dot(n,center)+plane.w+glm::dot(glm::abs(n),extent)+padding<0;
+            const glm::vec3 center = glm::vec3(pose * glm::vec4(m_bounds.center, 1.f));
+            const auto world_to_local_normal = glm::transpose(glm::mat3(pose));
+            if (std::any_of(planes->begin(), planes->end(), [&](glm::vec4 plane) {
+                const glm::vec3 normal{plane};
+                const float radius = glm::dot(glm::abs(world_to_local_normal * normal), m_bounds.half_extent);
+                return glm::dot(normal, center) + plane.w + radius + padding < 0.f;
             })) continue;
         }
         matrices[count++]=pose;
@@ -202,7 +214,7 @@ void mesh::draw_geometry(std::size_t instance_count) const {
 #if BENGINE_PROFILING
     const auto submitted_instances = m_instances.empty() ? 1 :
         (instance_count ? instance_count : std::min<std::size_t>(128, m_instances.size()));
-    Bubble::profiler::instance().draw_instanced(m_indices.size() * submitted_instances,
+    bubble::profiler::instance().draw_instanced(m_indices.size() * submitted_instances,
         (m_indices.size() / 3) * submitted_instances, submitted_instances);
 #endif
     glBindVertexArray(m_VAO);

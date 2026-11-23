@@ -878,7 +878,7 @@ private:
         option(std::type_identity<commons::physics>{}, "Physics");
         auto& picker = m_root->add<bgui::combo_box>(labels, .30f);
         picker.add_class("component-picker");
-        picker.style.layout.require_width(bgui::mode::match_parent);
+        picker.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
         picker.set_on_change([actions=std::move(actions)](size_t index, const std::string&) {
             if (index && index <= actions.size()) actions[index-1]();
         });
@@ -909,6 +909,11 @@ private:
             write(after);
             m_context->record_action([write,before] { write(before); }, [write,after] { write(after); });
         });
+        content.style.layout.align = bgui::vec<2, bgui::alignment>{
+            bgui::alignment::center,
+            bgui::alignment::start
+        };
+        content.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
     }
 
     bgui::tree& add_section(
@@ -922,7 +927,8 @@ private:
             : expansion->second;
         auto& section = m_root->add<bgui::tree>(name, .30f, expanded);
         section.add_class("editor-section");
-        section.header().style.layout.padding = bgui::vec4i{4, 1, 4, 1};
+        section.header().style.layout.padding = bgui::vec4i{6, 4, 6, 4};
+        section.header().set_tooltip(name, "Clique para expandir ou recolher as propriedades deste componente.");
         section.set_icon(name == "Transform" ? "directory_open" :
             name == "Renderer" ? "cube" : name == "Camera" ? "camera" :
             name == "Directional Light" || name == "Spot Light" ? "lightbulb" :
@@ -943,6 +949,7 @@ private:
             );
             remove_button.add_class("editor-icon-button");
             remove_button.add_class("component-remove-button");
+            remove_button.set_tooltip("Remover " + name, "Remove o componente. Use Desfazer para restaurá-lo.");
             remove_button.style.layout.require_size(18.f, 18.f);
             remove_button.get_label().set_enable(false);
             remove_button.add<bgui::icon>("trash_alt", 0.25f).receives_input(false);
@@ -1028,17 +1035,17 @@ private:
         auto& foliage_toggle=panel::add_checkbox(section.children(),"Foliage Field",.30f,bool(renderer->foliage));
         foliage_toggle.set_on_change([this,renderer](bool enabled) {
             const auto previous=renderer->foliage;
-            std::shared_ptr<Bubble::foliage> next;
+            std::shared_ptr<bubble::foliage> next;
             if(enabled) {
                 if(!renderer->m_modelo || renderer->m_modelo->meshes.empty()) { refresh(); return; }
-                next=std::make_shared<Bubble::foliage>(); next->configure({});
+                next=std::make_shared<bubble::foliage>(); next->configure({});
             }
             renderer->foliage=next;
             record_edit([renderer,previous]{renderer->foliage=previous;},[renderer,next]{renderer->foliage=next;});
             refresh();
         });
         if (renderer->foliage) {
-            for (const auto& [label,member] : {std::pair{"Foliage Seed",&Bubble::foliage_settings::seed},{"Player Entity ID (0 = none)",&Bubble::foliage_settings::player}}) {
+            for (const auto& [label,member] : {std::pair{"Foliage Seed",&bubble::foliage_settings::seed},{"Player Entity ID (0 = none)",&bubble::foliage_settings::player}}) {
                 auto& field=panel::add_field(section.children(),label,std::to_string(renderer->foliage->settings().*member),.30f);
                 configure_property_field(field);
                 field.get_inputbox().m_enter_func=[this,renderer,member](const std::string& text) {
@@ -1051,8 +1058,8 @@ private:
                 };
                 track_property_input(field.get_inputbox(),[renderer,member]{return renderer->foliage?std::to_string(renderer->foliage->settings().*member):"0";});
             }
-            for (const auto& [label,member] : {std::pair{"Species Meshes (zero based)",&Bubble::foliage_settings::species},
-                {"LOD 1 Meshes",&Bubble::foliage_settings::lod1},{"LOD 2 Meshes",&Bubble::foliage_settings::lod2}}) {
+            for (const auto& [label,member] : {std::pair{"Species Meshes (zero based)",&bubble::foliage_settings::species},
+                {"LOD 1 Meshes",&bubble::foliage_settings::lod1},{"LOD 2 Meshes",&bubble::foliage_settings::lod2}}) {
                 const auto read=[renderer,member] {
                     std::string text="[";
                     if(renderer->foliage) for(auto index:renderer->foliage->settings().*member) {if(text.size()>1) text+=",";text+=std::to_string(index);}
@@ -1072,14 +1079,14 @@ private:
             }
         }
         if (renderer->foliage) {
-            for (const auto& [label,member] : {std::pair{"Foliage Width",&Bubble::foliage_settings::width},
-                {"Foliage Depth",&Bubble::foliage_settings::depth},{"Chunk Size",&Bubble::foliage_settings::chunk_size},
-                {"Plants / m2",&Bubble::foliage_settings::density},{"Near LOD",&Bubble::foliage_settings::near_distance},
-                {"Middle LOD",&Bubble::foliage_settings::middle_distance},{"Far LOD",&Bubble::foliage_settings::far_distance},
-                {"LOD Transition",&Bubble::foliage_settings::transition},{"Foliage Shadow Distance",&Bubble::foliage_settings::shadow_distance},
-                {"Foliage Wind",&Bubble::foliage_settings::wind},{"Recovery Seconds",&Bubble::foliage_settings::recovery},
-                {"Player Radius",&Bubble::foliage_settings::radius},{"Minimum Scale",&Bubble::foliage_settings::min_scale},
-                {"Maximum Scale",&Bubble::foliage_settings::max_scale}}) {
+            for (const auto& [label,member] : {std::pair{"Foliage Width",&bubble::foliage_settings::width},
+                {"Foliage Depth",&bubble::foliage_settings::depth},{"Chunk Size",&bubble::foliage_settings::chunk_size},
+                {"Plants / m2",&bubble::foliage_settings::density},{"Near LOD",&bubble::foliage_settings::near_distance},
+                {"Middle LOD",&bubble::foliage_settings::middle_distance},{"Far LOD",&bubble::foliage_settings::far_distance},
+                {"LOD Transition",&bubble::foliage_settings::transition},{"Foliage Shadow Distance",&bubble::foliage_settings::shadow_distance},
+                {"Foliage Wind",&bubble::foliage_settings::wind},{"Recovery Seconds",&bubble::foliage_settings::recovery},
+                {"Player Radius",&bubble::foliage_settings::radius},{"Minimum Scale",&bubble::foliage_settings::min_scale},
+                {"Maximum Scale",&bubble::foliage_settings::max_scale}}) {
                 add_float(section.children(),label,renderer->foliage->settings().*member,
                     [renderer,member]{return renderer->foliage ? renderer->foliage->settings().*member : 0.f;},
                     [renderer,member](float x){if(renderer->foliage) {auto s=renderer->foliage->settings();s.*member=x;renderer->foliage->configure(s);}});
@@ -1851,9 +1858,9 @@ private:
             [player](float value) { player->radius = std::clamp(value, 0.1f, 10000.f); });
         content.add<bgui::text>("Stereo pan · L blue / R orange", .30f);
         content.add<bgui::text>("Drag points · click graph to preview · -1 left / +1 right", .25f);
-        auto& curve = content.add<Bubble::stereo_pan_editor>(m_context, player);
+        auto& curve = content.add<bubble::stereo_pan_editor>(m_context, player);
         auto& preview = content.add<bgui::text>("L 0.707 / R 0.707", .30f);
-        curve.on_preview = [&preview](Bubble::stereo_gains gains) {
+        curve.on_preview = [&preview](bubble::stereo_gains gains) {
             const auto text = "L " + std::to_string(gains.left).substr(0,5) + " / R " + std::to_string(gains.right).substr(0,5);
             if (preview.get_buffer() != text) preview.set_buffer(text);
         };

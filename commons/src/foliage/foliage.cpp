@@ -10,7 +10,7 @@
 #include <stdexcept>
 #include <glm/gtc/type_ptr.hpp>
 
-namespace Bubble {
+namespace bubble {
 namespace {
 std::uint32_t hash(std::uint32_t x) {
     x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; return x ^ (x >> 16);
@@ -218,6 +218,7 @@ void foliage::prepare(double now,const std::optional<glm::vec3>& player) {
     const float delta=time_<0 ? 0.f : float(std::max(0.,now-time_));
     update.setInt("previousMap",12); update.setBool("resetMap",dirty_);
     update.setFloat("decay",std::exp(-delta/settings_.recovery));
+    update.setFloat("interactionBlend",1.f-std::exp(-12.f*std::min(delta,0.1f)));
     update.setVec2("fieldSize",settings_.width,settings_.depth);
     update.setFloat("radius",settings_.radius); update.setBool("hasPlayer",player.has_value());
     const auto end=player.value_or(glm::vec3{}), start=previous_player_.value_or(end);
@@ -243,9 +244,6 @@ void foliage::draw(commons::mesh& mesh,std::size_t mesh_index,commons::shader& s
     if(!buffer_ || dirty_ || (shadow && settings_.shadow_distance<=0)) return;
     BUBBLE_PROFILE("Foliage chunks","Render");
     if(!mesh.isLoaded()) mesh.load();
-    float geometry_radius=0;
-    for(const auto& vertex:mesh.vertices()) geometry_radius=std::max(geometry_radius,
-        glm::length(glm::vec3(vertex.position.x,vertex.position.y,vertex.position.z)));
     const glm::mat3 linear{parent};
     const auto gram=glm::transpose(linear)*linear;
     float squared_stretch=0;
@@ -282,7 +280,8 @@ void foliage::draw(commons::mesh& mesh,std::size_t mesh_index,commons::shader& s
         const auto& p=planes[i];
         shader.setVec4(plane_names[i],{p.x,p.y,p.z,p.w});
     }
-    const float plant_radius=geometry_radius*(1+settings_.wind+1.5f)*stretch;
+    const auto& bounds = mesh.local_bounds();
+    const float plant_radius = (bounds.origin_radius + bounds.positive_height * (settings_.wind + 1.5f)) * stretch;
     shader.setFloat("plantRadius",plant_radius);
     for(const auto& chunk:chunks_) {
         if(!chunk.count) continue;

@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 
 project(commons LANGUAGES CXX)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 

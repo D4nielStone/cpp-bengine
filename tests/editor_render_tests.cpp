@@ -10,6 +10,7 @@
 #include <bgui_backend_freetype.hpp>
 #include <gtest/gtest.h>
 #include "components/camera.hpp"
+#include "game_camera.hpp"
 #include "api/lua.hpp"
 #include "components/code.hpp"
 #include "systems/code_system.hpp"
@@ -1840,12 +1841,53 @@ TEST_F(EditorRenderTest, InstancingBatchesBeyond128AndCullsUsingInstanceBounds) 
     renderer->m_modelo->meshes[0].setInstances(std::vector<commons::transform>(257));
     rendering.update(registry);
     EXPECT_EQ(calls.counts(),(std::vector<int>{128,128,1}));
+    calls.counts().clear();
+    camera->config.fov = 90.f;
+    std::vector<commons::transform> edge_instances(2);
+    edge_instances[0].set_scale({4, 1, 1});
+    edge_instances[0].set_rotation({0, 45, 0});
+    edge_instances[0].set_position({4, 0, 0});
+    renderer->m_modelo->meshes[0].setInstances(std::move(edge_instances));
+    rendering.update(registry);
+    EXPECT_EQ(calls.counts(), (std::vector<int>{1}));
+    editor::ui::editor_context context(registry);
+    context.editor_camera_entity = eye.id;
+    rendering.set_instance_culling_camera([&](std::uint32_t) { return editor::ui::game_camera(context); });
+    rendering.set_camera_filter([&](std::uint32_t id) { return id == eye.id; });
+    auto game = registry->create();
+    registry->add<commons::camera>(game);
+    const auto game_pose = registry->get<commons::transform>(game.id);
+    game_pose->set_position({0, 0, 12});
+    game_pose->set_rotation({0, 90, 0});
+    calls.counts().clear();
+    rendering.update(registry);
+    EXPECT_TRUE(calls.counts().empty());
+
+    registry->get<commons::transform>(entity.id)->set_position({0, 0, 0});
+    renderer->foliage = std::make_shared<bubble::foliage>();
+    bubble::foliage_settings field;
+    field.width = field.depth = field.chunk_size = 2;
+    ASSERT_TRUE(renderer->foliage->configure(field));
+    calls.counts().clear();
+    rendering.update(registry);
+    EXPECT_TRUE(calls.counts().empty());
+
+    game_pose->set_rotation({0, -90, 0});
+    calls.counts().clear();
+    rendering.update(registry);
+    EXPECT_FALSE(calls.counts().empty());
+
+    registry->remove<commons::camera>(game.id);
+    EXPECT_FALSE(editor::ui::game_camera(context));
+    calls.counts().clear();
+    rendering.update(registry);
+    EXPECT_FALSE(calls.counts().empty());
     EXPECT_EQ(glGetError(),static_cast<GLenum>(GL_NO_ERROR));
 }
 
 TEST_F(EditorRenderTest, FoliageUsesGL33ResidentBuffersAndRestoresInteractionState) {
-    Bubble::foliage field;
-    Bubble::foliage_settings settings;
+    bubble::foliage field;
+    bubble::foliage_settings settings;
     settings.width=4; settings.depth=4; settings.density=4; settings.chunk_size=2;
     ASSERT_TRUE(field.configure(settings));
     const auto* resident=field.instances().data();
@@ -1876,7 +1918,7 @@ TEST_F(EditorRenderTest, FoliageUsesGL33ResidentBuffersAndRestoresInteractionSta
 }
 
 TEST_F(EditorRenderTest, FoliageSweptGpuInteractionRecoversAndChunksCull) {
-    Bubble::foliage field; Bubble::foliage_settings settings;
+    bubble::foliage field; bubble::foliage_settings settings;
     settings.width=4; settings.depth=4; settings.chunk_size=2; settings.density=24;
     settings.wind=0; settings.radius=1; settings.recovery=.5;
     ASSERT_TRUE(field.configure(settings));
@@ -1909,7 +1951,7 @@ TEST_F(EditorRenderTest, FoliageSweptGpuInteractionRecoversAndChunksCull) {
 }
 
 TEST_F(EditorRenderTest, FoliageSkipsUnreachableLodsEvenForTallDeformedPlants) {
-    Bubble::foliage field; Bubble::foliage_settings settings;
+    bubble::foliage field; bubble::foliage_settings settings;
     settings.width=4;settings.depth=4;settings.chunk_size=2;settings.density=1;
     settings.lod1={1};settings.lod2={2};ASSERT_TRUE(field.configure(settings));
     field.prepare(0,std::nullopt);

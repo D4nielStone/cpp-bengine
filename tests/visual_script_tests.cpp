@@ -346,3 +346,13 @@ TEST(VisualLua, WaitSecondsAreEditable) {
     ASSERT_TRUE(doc.edit(doc.blocks().front().id, 0, "1.5"));
     EXPECT_EQ(doc.source(), "Time.Wait(1.5)\n");
 }
+
+TEST(VisualLua, LoadingScreenImageIsEditable) {
+    vl::document doc;
+    doc.load("local resultado = SceneManager.SetLoadingScreen(\"loading.png\")\n");
+    const auto& block = doc.blocks().front();
+    const auto fields = vl::slots(block);
+    ASSERT_FALSE(fields.empty());
+    EXPECT_EQ(fields.back().label, "Imagem");
+    EXPECT_EQ(block.head.substr(fields.back().begin, fields.back().end - fields.back().begin), "\"loading.png\"");
+}

@@ -58,6 +58,7 @@ TEST(Pathfinder, LuaRoutingAndDetachedReferences) {
         assert(#points >= 2 and points[#points].x==2)
         p:Clear()
         assert(#p:GetPath()==0)
+        assert(not SceneManager.SetLoadingScreen("loading.png"))
         assert(not SceneManager.LoadScene("assets/next.scene"))
         assert(not SceneManager.IsLoading())
     )",sol::script_pass_on_error);
@@ -66,13 +67,19 @@ TEST(Pathfinder, LuaRoutingAndDetachedReferences) {
     registry->scenes->active="assets/main.scene";
     std::string requested;
     registry->scenes->load=[&](const std::string& path) { requested=path; return true; };
+    std::string image;
+    registry->scenes->set_loading_screen = [&](const std::string& path) { image = path; return true; };
     result=lua.safe_script(R"(
         assert(SceneManager.GetActiveScene()=="assets/main.scene")
+        assert(SceneManager.SetLoadingScreen("loading.png"))
         assert(SceneManager.ReloadScene())
         assert(SceneManager.LoadScene("assets/next.scene"))
     )",sol::script_pass_on_error);
     ASSERT_TRUE(result.valid()) << result.get<sol::error>().what();
     EXPECT_EQ(requested,"assets/next.scene");
+    EXPECT_EQ(image, "loading.png");
+    EXPECT_TRUE(lua.safe_script("assert(SceneManager.SetLoadingScreen(\"\"))", sol::script_pass_on_error).valid());
+    EXPECT_TRUE(image.empty());
 }
 TEST(SceneManagement, RuntimeSwitchPreservesManifestAndRejectsInvalidScene) {
     auto directory=std::filesystem::temp_directory_path()/

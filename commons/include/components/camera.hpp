@@ -105,7 +105,6 @@ namespace COMMONS_NS {
         std::optional<bgui::vec3> screen_to_world(const bgui::vec3& screen_point);
 
 		void move(const bgui::vec3& pos);
-    private:
         std::optional<glm::mat4> view_projection();
 	};
 }

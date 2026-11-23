@@ -4,7 +4,7 @@
 #include <bgui.hpp>
 #include <optional>
 
-namespace Bubble {
+namespace bubble {
 class stereo_pan_editor final : public bgui::element {
 public:
     stereo_pan_editor(std::shared_ptr<editor::ui::editor_context> context,

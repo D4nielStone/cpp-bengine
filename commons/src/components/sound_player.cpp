@@ -37,7 +37,7 @@ bool sound_player::analyze(const rapidjson::Value& value) {
             return false;
         play_on_awake = value["play_on_awake"].GetBool();
     }
-    Bubble::stereo_pan_curve curve = pan_curve;
+    bubble::stereo_pan_curve curve = pan_curve;
     bool mirror = mirror_pan;
     if (value.HasMember("pan_curve")) {
         if (!value["pan_curve"].IsArray() || value["pan_curve"].Size() > 32) return false;
@@ -47,7 +47,7 @@ bool sound_player::analyze(const rapidjson::Value& value) {
             for (const auto& number : point.GetArray()) if (!number.IsNumber()) return false;
             curve.push_back({point[0].GetFloat(), point[1].GetFloat(), point[2].GetFloat()});
         }
-        if (!Bubble::valid_stereo_pan_curve(curve)) return false;
+        if (!bubble::valid_stereo_pan_curve(curve)) return false;
     }
     if (value.HasMember("mirror_pan")) {
         if (!value["mirror_pan"].IsBool()) return false;
@@ -64,7 +64,7 @@ bool sound_player::serialize(
     rapidjson::Value& value,
     rapidjson::Document::AllocatorType& allocator
 ) const {
-    if (!Bubble::valid_stereo_pan_curve(pan_curve) || !value.IsObject() || clip.find('\0') != std::string::npos ||
+    if (!bubble::valid_stereo_pan_curve(pan_curve) || !value.IsObject() || clip.find('\0') != std::string::npos ||
         !std::isfinite(volume) || !std::isfinite(pitch) ||
         !std::isfinite(radius) || volume < 0.f || volume > 1.f ||
         pitch < 0.1f || pitch > 3.f || radius < 0.1f || radius > 10000.f)

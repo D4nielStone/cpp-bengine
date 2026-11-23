@@ -18,7 +18,7 @@ private:
     std::shared_ptr<editor_context> m_context;
     bgui::text* m_summary{};
     bgui::text* m_details{};
-    std::vector<Bubble::profile_frame> m_capture, m_baseline;
+    std::vector<bubble::profile_frame> m_capture, m_baseline;
     std::string m_filter, m_status;
     std::size_t m_selected{};
     bool m_paused{};

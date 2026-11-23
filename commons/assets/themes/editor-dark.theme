@@ -10,7 +10,7 @@ visual.text.normal = 0.90, 0.90, 0.90, 1.0
 [type.window]
 visual.background.normal = 0.11, 0.11, 0.11, 1.0
 visual.border.normal = 0.20, 0.20, 0.20, 1.0
-visual.border.radius = 4
+visual.border.radius = 0
 
 [type.button]
 visual.background.normal = 0.15, 0.15, 0.15, 1.0
@@ -20,8 +20,8 @@ visual.background.disabled = 0.11, 0.11, 0.11, 1.0
 visual.text.disabled = 0.45, 0.45, 0.45, 1.0
 visual.border.normal = 0.26, 0.26, 0.26, 1.0
 visual.border.hover = 0.36, 0.36, 0.36, 1.0
-visual.border.focused = 0.48, 0.48, 0.48, 1.0
-visual.border.radius = 4
+visual.border.focused = 0.35, 0.65, 0.95, 1.0
+visual.border.radius = 0
 layout.padding = 8, 4
 layout.align = center, center
 
@@ -31,7 +31,7 @@ visual.background.hover = 0.11, 0.11, 0.11, 1.0
 visual.background.focused = 0.075, 0.075, 0.075, 1.0
 visual.border.normal = 0.23, 0.23, 0.23, 1.0
 visual.border.hover = 0.34, 0.34, 0.34, 1.0
-visual.border.focused = 0.48, 0.48, 0.48, 1.0
+visual.border.focused = 0.35, 0.65, 0.95, 1.0
 visual.border.radius = 4
 
 [type.combobox]
@@ -39,8 +39,8 @@ visual.background.normal = 0.12, 0.12, 0.12, 1.0
 visual.background.hover = 0.19, 0.19, 0.19, 1.0
 visual.background.pressed = 0.22, 0.22, 0.22, 1.0
 visual.border.normal = 0.26, 0.26, 0.26, 1.0
-visual.border.focused = 0.48, 0.48, 0.48, 1.0
-visual.border.radius = 4
+visual.border.focused = 0.35, 0.65, 0.95, 1.0
+visual.border.radius = 0
 layout.padding = 8, 4
 
 [type.checkbox]
@@ -53,7 +53,7 @@ visual.background.normal = 0.055, 0.055, 0.055, 1.0
 visual.background.hover = 0.22, 0.22, 0.22, 1.0
 visual.background.pressed = 0.40, 0.40, 0.40, 1.0
 visual.border.normal = 0.30, 0.30, 0.30, 1.0
-visual.border.radius = 3
+visual.border.radius = 0
 
 [class.dock-tab]
 visual.background.normal = 0.11, 0.11, 0.11, 1.0
@@ -66,7 +66,7 @@ visual.background.normal = 0.18, 0.18, 0.18, 1.0
 visual.text.normal = 0.94, 0.94, 0.94, 1.0
 
 [class.dock-tab-active-indicator]
-visual.background.normal = 0.48, 0.48, 0.48, 1.0
+visual.background.normal = 0.35, 0.65, 0.95, 1.0
 
 [class.tree-element-label]
 visual.background.hover = 0.15, 0.15, 0.15, 1.0
@@ -83,7 +83,7 @@ visual.background.normal = 0.055, 0.055, 0.055, 1.0
 visual.background.normal = 0.15, 0.15, 0.15, 1.0
 visual.background.hover = 0.21, 0.21, 0.21, 1.0
 visual.border.normal = 0.26, 0.26, 0.26, 1.0
-visual.border.radius = 4
+visual.border.radius = 0
 layout.padding = 8, 4
 
 [class.primary]
@@ -125,14 +125,14 @@ visual.visible = true
 visual.background.normal = 0.12, 0.12, 0.12, 1.0
 visual.border.normal = 0.17, 0.17, 0.17, 1.0
 visual.border.size = 1
-visual.border.radius = 6
+visual.border.radius = 0
 
 [class.project-preview]
 visual.visible = true
 visual.background.normal = 0.08, 0.08, 0.08, 1.0
 visual.border.normal = 0.0
 visual.border.size = 0
-visual.border.radius = 6
+visual.border.radius = 0
 layout.align = center, center
 
 [class.editor-surface]
@@ -157,7 +157,7 @@ visual.background.hover = 0.20, 0.20, 0.20, 1.0
 visual.background.pressed = 0.24, 0.24, 0.24, 1.0
 visual.border.normal = 0.23, 0.23, 0.23, 1.0
 visual.border.size = 1
-visual.border.radius = 3
+visual.border.radius = 0
 layout.padding = 10, 3
 
 [class.debug-log-scroll]
@@ -191,13 +191,13 @@ visual.visible = true
 visual.background.normal = 0.094, 0.094, 0.094, 1.0
 visual.border.normal = 0.25, 0.25, 0.25, 1.0
 visual.border.size = 1
-visual.border.radius = 8
+visual.border.radius = 0
 layout.padding = 6
 
 [class.camera-preview-image]
 visual.border.normal = 0.0
 visual.border.size = 0
-visual.border.radius = 5
+visual.border.radius = 0
 layout.margin = 0
 
 [class.components-view]
@@ -212,7 +212,7 @@ visual.text.normal = 0.68, 0.68, 0.68, 1.0
 visual.visible = true
 visual.background.normal = 0.11, 0.11, 0.11, 1.0
 visual.border.size = 0
-visual.border.radius = 4
+visual.border.radius = 0
 
 [class.scene-active-badge]
 visual.text.normal = 0.80, 0.80, 0.80, 1.0
@@ -255,7 +255,7 @@ visual.border.focused = 0.60, 0.60, 0.60, 1.0
 visual.border.normal = 0.48, 0.48, 0.48, 1.0
 
 [class.dock-tab-side]
-visual.border.radius = 6
+visual.border.radius = 0
 
 [class.api-tutorials]
 visual.background.normal = 0.12, 0.26, 0.31, 1.0

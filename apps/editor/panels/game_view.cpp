@@ -9,6 +9,7 @@
 
 #include "components/camera.hpp"
 #include "render_viewport.hpp"
+#include "game_camera.hpp"
 
 #include <elem/image.hpp>
 #include <elem/text.hpp>
@@ -37,31 +38,6 @@ struct game_view_state {
 
 namespace {
 
-std::shared_ptr<commons::camera> active_game_camera(
-    const std::shared_ptr<editor_context>& context,
-    std::uint32_t& camera_entity
-) {
-    std::shared_ptr<commons::camera> camera;
-    context->registry->cada<commons::camera>([&](const std::uint32_t id) {
-        if (camera || (context->editor_camera_entity &&
-                       id == *context->editor_camera_entity))
-            return;
-        auto candidate = context->registry->get<commons::camera>(id);
-        if (candidate) {
-            camera_entity = id;
-            camera = std::move(candidate);
-        }
-    });
-
-    if (camera)
-        return camera;
-    if (!context->editor_camera_entity)
-        return {};
-
-    camera_entity = *context->editor_camera_entity;
-    return context->registry->get<commons::camera>(camera_entity);
-}
-
 void update_game_view(const std::shared_ptr<game_view_state>& state, bool render = false) {
     if (!state || !state->context || !state->window ||
         !state->image || !state->status)
@@ -70,8 +46,9 @@ void update_game_view(const std::shared_ptr<game_view_state>& state, bool render
     if (state->editor_surface) state->editor_surface->set_enable(!state->context->is_playing);
     if (!state->window->is_enabled()) return;
 
-    std::uint32_t camera_entity = 0;
-    auto camera = active_game_camera(state->context, camera_entity);
+    auto camera = game_camera(*state->context);
+    if (!camera && state->context->editor_camera_entity)
+        camera = state->context->registry->get<commons::camera>(*state->context->editor_camera_entity);
     if (!camera) {
         state->camera.reset();
         state->camera_entity = 0;
@@ -81,6 +58,7 @@ void update_game_view(const std::shared_ptr<game_view_state>& state, bool render
         return;
     }
 
+    const auto camera_entity = camera->my_object;
     state->camera = std::move(camera);
     state->camera_entity = camera_entity;
     state->image->set_enable(true);
@@ -205,6 +183,7 @@ public:
                 moved=false;
             }
         }
+        // Right-click to add HUD widgets
         const bool right = bgui::get_pressed(bgui::input_key::mouse_right);
         bool over_surface = false;
         for (auto* element = target; element; element = element->get_parent())

@@ -390,9 +390,6 @@ public:
             29.f
         );
         m_folder_sidebar->add_class("entities-list");
-        m_folder_sidebar->style.layout.padding = bgui::vec4i{6, 5, 6, 5};
-        m_folder_sidebar->style.visual.background.normal =
-            bgui::color{0.075f, 0.075f, 0.075f, 1.f};
         m_folder_sidebar->set_scrollable(true);
 
         auto& file_surface = m_root->add<context_action_surface>(
@@ -400,6 +397,7 @@ public:
         );
         m_file_area = &file_surface;
         file_surface.receives_input(true);
+
         if (m_filter == files_view_filter::all_files)
             file_surface.context_options = [this] { return file_actions(); };
         m_file_area->style.layout.require_mode(
@@ -1184,6 +1182,8 @@ private:
             build_folder_node(child, node.children());
     }
 
+    bool m_list_view{false};
+
     void build_file_list() {
         const auto relative_directory =
             m_current_directory.lexically_relative(m_project_root);
@@ -1198,6 +1198,12 @@ private:
         configure_label(path_label);
         path_label.add_class("editor-header");
         path_label.style.layout.require_mode(bgui::mode::stretch, bgui::mode::wrap_content);
+        auto& view = header.add<bgui::button>(m_list_view ? "Grade" : "Lista", .30f, [this] {
+            m_list_view = !m_list_view;
+            request_refresh();
+        });
+        view.add_class("file-view-toggle");
+        view.set_tooltip("Lista / Grade", "Alterna a apresentação dos arquivos sem mudar a pasta ou a seleção.");
         if (!m_asset_status.empty()) add_message(m_asset_status);
 
         std::error_code error;
@@ -1225,7 +1231,9 @@ private:
             return;
         }
 
-        auto& entries = m_file_area->add<bgui::grid>(bgui::vec2i{180, 40}, bgui::vec2i{6, 6});
+        bgui::layout& entries = m_list_view
+            ? static_cast<bgui::layout&>(m_file_area->add<bgui::linear>(bgui::orientation::vertical))
+            : static_cast<bgui::layout&>(m_file_area->add<bgui::grid>(bgui::vec2i{180, 40}, bgui::vec2i{6, 6}));
         entries.add_class("file-grid");
         entries.style.visual.visible = false;
         entries.receives_input(false);
@@ -1246,6 +1254,7 @@ private:
             label.set_wrap(false);
             label.style.layout.require_mode(bgui::mode::stretch, bgui::mode::wrap_content);
             item.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::match_parent);
+            if (m_list_view) item.style.layout.require_height(bgui::mode::pixel, 28.f);
             item.style.layout.padding = bgui::vec4i{5, 3, 5, 3};
             m_folder_targets.emplace_back(&item, directory);
         }
@@ -1266,7 +1275,7 @@ private:
             return is_image_file(file) || is_material_file(file);
         };
         bgui::grid* images = nullptr;
-        if (std::any_of(files.begin(), files.end(), has_thumbnail)) {
+        if (!m_list_view && std::any_of(files.begin(), files.end(), has_thumbnail)) {
             images = &m_file_area->add<bgui::grid>(bgui::vec2i{112, 104}, bgui::vec2i{6, 6});
             images->add_class("file-image-grid");
             images->style.visual.visible = false;
@@ -1275,9 +1284,9 @@ private:
         }
         for (const auto& file : files) {
             const bool is_material = is_material_file(file);
-            const bool preview_tile = has_thumbnail(file);
+            const bool preview_tile = !m_list_view && has_thumbnail(file);
             const bool selected = file == m_selected_file;
-            auto& item = (preview_tile ? *images : entries).add<file_button>(
+            auto& item = (preview_tile ? static_cast<bgui::layout&>(*images) : entries).add<file_button>(
                 "",
                 [this, file]() { select_file(file); },
                 [this, file](const bgui::vec2i& position) {
@@ -1292,6 +1301,7 @@ private:
                 }
             );
             item.asset_path = file;
+            item.set_tooltip(file.filename().string(), file.lexically_relative(m_project_root).generic_string());
             item.context_options = [this, file]() {
                 context_actions actions{
                     {"Abrir / Editar", [this, file]() { select_file(file); }},
@@ -1309,8 +1319,8 @@ private:
             };
             item.get_label().set_enable(false);
             if (preview_tile) item.stack_contents();
-            const bool added = is_material ? add_material_thumbnail(item, file)
-                : is_image_file(file) && add_image_thumbnail(item, file);
+            const bool added = preview_tile && (is_material ? add_material_thumbnail(item, file)
+                : is_image_file(file) && add_image_thumbnail(item, file));
             if (!added) {
                 auto& icon = item.add<bgui::icon>(file_icon(file), 0.27f);
                 icon.receives_input(false);
@@ -1335,12 +1345,14 @@ private:
                 bgui::mode::match_parent,
                 bgui::mode::match_parent
             );
+            if (m_list_view) item.style.layout.require_height(bgui::mode::pixel, 28.f);
             item.style.layout.padding = bgui::vec4i{5, 3, 5, 3};
             item.style.visual.background.normal = selected
-                ? bgui::color{0.1f, 0.1f, 0.1f, 1.f}
+                ? bgui::color{0.16f, 0.28f, 0.42f, 1.f}
                 : bgui::color{0.16f, 0.16f, 0.16f, 1.f};
-            item.style.visual.background.hover =
-                bgui::color{0.22f, 0.22f, 0.22f, 1.f};
+            item.style.visual.background.hover = selected
+                ? bgui::color{0.20f, 0.34f, 0.50f, 1.f}
+                : bgui::color{0.22f, 0.22f, 0.22f, 1.f};
             item.style.visual.border_radius = 3.f;
         }
     }

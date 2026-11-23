@@ -43,6 +43,10 @@ namespace COMMONS_NS {
         m_camera_filter = std::move(filter);
       }
 
+      void set_instance_culling_camera(std::function<std::shared_ptr<camera>(std::uint32_t)> resolve) {
+          m_instance_culling_camera = std::move(resolve);
+      }
+
       double last_render_time_ms() const noexcept {
         return m_last_render_time_ms;
       }
@@ -59,6 +63,7 @@ namespace COMMONS_NS {
       void render(const std::shared_ptr<ecs>&, camera*, std::uint32_t,
           const std::shared_ptr<renderer>&, const std::shared_ptr<transform>& = {});
       std::function<bool(std::uint32_t)> m_camera_filter;
+      std::function<std::shared_ptr<camera>(std::uint32_t)> m_instance_culling_camera;
       struct depth_map {
         unsigned int fbo{0}, texture{0};
         int width{0}, height{0};
@@ -82,11 +87,11 @@ namespace COMMONS_NS {
           bool has_depth, camera_buffers& buffers);
       bool prepare_depth_map(depth_map& map, int width, int height);
       std::string m_profile_view{"Unlabelled"};
-      Bubble::gpu_timer m_profile_gpu;
-      Bubble::gpu_timer m_profile_geometry{"Geometry and lighting"};
-      Bubble::gpu_timer m_profile_shadows{"Shadows"};
-      Bubble::gpu_timer m_profile_ao{"SSAO/HBAO"};
-      Bubble::gpu_timer m_profile_post{"Post processing"};
+      bubble::gpu_timer m_profile_gpu;
+      bubble::gpu_timer m_profile_geometry{"Geometry and lighting"};
+      bubble::gpu_timer m_profile_shadows{"Shadows"};
+      bubble::gpu_timer m_profile_ao{"SSAO/HBAO"};
+      bubble::gpu_timer m_profile_post{"Post processing"};
       double m_last_render_time_ms{0.0};
       std::size_t m_last_camera_count{0};
       std::size_t m_last_rendered_entity_count{0};
