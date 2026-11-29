@@ -1,7 +1,0 @@
-{
-    "format": "bubble-engine-game",
-    "version": 1,
-    "project": "game/project.bengine",
-    "executable": "test",
-    "binary": "test"
-}

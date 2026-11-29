@@ -1,9 +1,0 @@
-{
-    "format": "bubble-cutscene",
-    "version": 1,
-    "duration": 5.0,
-    "property_tracks": [],
-    "audio_tracks": [],
-    "object_tracks": [],
-    "restore_on_finish": false
-}
