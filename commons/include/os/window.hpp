@@ -48,6 +48,7 @@ namespace COMMONS_NS {
         void close();
         void reopen();
         void resize(int width, int height);
+        void toggle_fullscreen();
         using file_drop_callback = std::function<void(const std::vector<std::filesystem::path>&, int, int)>;
         void set_file_drop_callback(file_drop_callback callback);
         bool file_drag_hovered() const;
@@ -71,6 +72,9 @@ namespace COMMONS_NS {
         std::vector<pending_drop> m_pending_drops;
         time m_time;
         bool m_looping{false};
+        bool m_fullscreen{false};
+        bool m_fullscreen_key_down{false};
+        int m_windowed_x{}, m_windowed_y{}, m_windowed_width{}, m_windowed_height{};
         std::vector<std::function<void()>> m_deferred;
     };
 }

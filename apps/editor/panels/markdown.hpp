@@ -48,7 +48,7 @@ public:
         add_class("markdown-image");
         style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
         style.layout.margin = bgui::vec4i{0,8,0,8};
-        m_image.style.visual.border_radius = 8.f;
+        m_image.style.visual.border_radius = 3.f;
         m_image.style.visual.border_size = 0.f;
         m_image.style.visual.border.normal = bgui::color{1.f,1.f,1.f,1.f};
     }
@@ -161,7 +161,7 @@ inline std::vector<bgui::element*> render_markdown(bgui::linear& parent, const s
             box.style.layout.padding = bgui::vec4i{10};
             box.style.layout.margin = bgui::vec4i{0,6,0,6};
             box.style.visual.background.normal = bgui::color{.09f,.09f,.10f,1.f};
-            box.style.visual.border_radius = 6.f; box.style.visual.border_size = 0.f;
+            box.style.visual.border_radius = 2.f; box.style.visual.border_size = 0.f;
             if (!block.language.empty()) {
                 auto& language = box.add<bgui::text>(block.language, .25f);
                 language.style.layout.require_mode(bgui::mode::match_parent,bgui::mode::wrap_content);

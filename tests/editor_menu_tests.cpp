@@ -13,6 +13,7 @@
 #include <elem/field.hpp>
 #include <elem/icon.hpp>
 #include <elem/inputbox.hpp>
+#include <elem/text.hpp>
 #include <elem/window.hpp>
 #include <components/camera.hpp>
 #include <components/transform.hpp>
@@ -319,6 +320,13 @@ TEST_F(EditorMenuTest, UnsavedProjectRequiresConfirmationAndCancelKeepsEditorOpe
     editor.set_exit_callback([&]() { exited = true; });
     editor.confirm_exit();
     EXPECT_FALSE(exited);
+    EXPECT_NE(find<bgui::text>(bgui::get_layout(), [](auto& text) {
+        return text.get_buffer() == "Unsaved Changes";
+    }), nullptr);
+    EXPECT_NE(find<bgui::text>(bgui::get_layout(), [](auto& text) {
+        return text.get_buffer() ==
+            "Save to keep your changes. Discard to exit without saving, or cancel to continue editing.";
+    }), nullptr);
     click("Cancel");
     EXPECT_FALSE(exited);
     editor.confirm_exit();
@@ -1518,7 +1526,7 @@ TEST_F(EditorMenuTest, SidebarCentersButtonsAndIconsAtDifferentScales) {
         for (int frame=0; frame<3; ++frame) bgui::on_update();
         EXPECT_NEAR(side_bar.processed_width(), 36.f * scale, 1.f);
         ASSERT_TRUE(side_bar.style.visual.border_radius.has_value());
-        EXPECT_FLOAT_EQ(*side_bar.style.visual.border_radius, 9.f);
+        EXPECT_FLOAT_EQ(*side_bar.style.visual.border_radius, 2.f);
         for (int mode=0; mode<4; ++mode) {
             auto* button = find<bgui::button>(side_bar, [mode](auto& item) {
                 return item.id == "workspace-mode-" + std::to_string(mode);
@@ -1533,7 +1541,7 @@ TEST_F(EditorMenuTest, SidebarCentersButtonsAndIconsAtDifferentScales) {
             EXPECT_NEAR(button->processed_width(), 26.f * scale, 1.f);
             EXPECT_NEAR(button->processed_height(), 26.f * scale, 1.f);
             ASSERT_TRUE(button->style.visual.border_radius.has_value());
-            EXPECT_FLOAT_EQ(*button->style.visual.border_radius, 8.f);
+            EXPECT_FLOAT_EQ(*button->style.visual.border_radius, 2.f);
             EXPECT_FLOAT_EQ(button->computed_style.visual.border.a, 1.f);
             EXPECT_FLOAT_EQ(button->computed_style.visual.border_size, 0.f);
             const float center = side_bar.processed_x() + side_bar.processed_width() * .5f;

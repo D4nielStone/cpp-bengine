@@ -20,6 +20,7 @@
 #include "editor/core/editor_context.hpp"
 #include "editor/core/recent_projects.hpp"
 #include "editor/panels/animation_view.hpp"
+#include "editor/panels/cutscene_view.hpp"
 #include "project/project_persistence_system.hpp"
 #include "editor/systems/project_creation_system.hpp"
 #include "editor/systems/project_preview.hpp"
@@ -682,6 +683,7 @@ public:
         );
         m_editor->add_panel<editor::ui::debug_view>();
         m_animation = &m_editor->add_model_panel<editor::ui::animation_view>(m_context);
+        m_cutscene = &m_editor->add_panel<editor::ui::cutscene_view>(m_context);
         m_animation->set_import_browser([this](std::string& error) {
             return editor::browse_native(m_context->project_root, false, error);
         });
@@ -690,6 +692,10 @@ public:
             m_animation->show();
         };
         m_editor->set_animation_callback(show_animation);
+        m_editor->set_cutscene_callback([this] {
+            m_editor->set_workspace_mode(editor::ui::editor_workspace_mode::editor);
+            m_cutscene->show();
+        });
         m_components->set_animation_editor_callback(show_animation);
         m_model_editor->set_animation_callback(show_animation);
         m_editor->add_model_panel<editor::ui::entities_view>(m_context,
@@ -927,6 +933,7 @@ private:
     bgui::linear* m_root{};
     bool m_show_manager{false};
     editor::ui::animation_view* m_animation{};
+    editor::ui::cutscene_view* m_cutscene{};
 };
 
 }

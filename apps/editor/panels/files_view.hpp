@@ -276,21 +276,25 @@ public:
     }
 
     std::filesystem::path move_file(const std::filesystem::path& requested, const std::filesystem::path& directory) {
+        return move_file_to(requested, directory / requested.filename());
+    }
+
+    std::filesystem::path move_file_to(const std::filesystem::path& requested, const std::filesystem::path& target) {
         if (m_can_modify_files && !m_can_modify_files())
             throw std::runtime_error("Pare a execução antes de mover arquivos.");
         update_document_editor();
         const auto source = asset_files::editable_file(requested, m_project_root);
-        const auto target = std::filesystem::canonical(directory) / source.filename();
-        if (source == target) return source;
-        if (m_documents.contains(target))
+        const auto destination = std::filesystem::canonical(target.parent_path()) / target.filename();
+        if (source == destination) return source;
+        if (m_documents.contains(destination))
             throw std::runtime_error("Feche o documento aberto no caminho de destino antes de mover o arquivo.");
         // Validate dirty scene documents before touching the filesystem.
         for (const auto& [path, doc] : m_documents) {
             if (!asset_files::scene_document(path)) continue;
-            (void)asset_files::rewrite_document(doc.original, m_project_root, source, target);
-            (void)asset_files::rewrite_document(doc.buffer, m_project_root, source, target);
+            (void)asset_files::rewrite_document(doc.original, m_project_root, source, destination);
+            (void)asset_files::rewrite_document(doc.buffer, m_project_root, source, destination);
         }
-        const auto moved = asset_files::move(source, directory, m_project_root, supports_model(source));
+        const auto moved = asset_files::move_to(source, destination, m_project_root, supports_model(source));
         for (auto& [path, doc] : m_documents) {
             if (!asset_files::scene_document(path)) continue;
             doc.original = asset_files::rewrite_document(doc.original, m_project_root, source, moved);
@@ -305,11 +309,98 @@ public:
         }
         if (m_main_scene == source) m_main_scene = moved;
         if (m_on_file_moved) m_on_file_moved(source, moved);
+        m_material_thumbnails.erase(source);
+        m_thumbnails.erase(source);
         m_current_directory = moved.parent_path();
         m_expanded_directories.insert(m_current_directory);
         m_selected_file = moved;
         m_asset_status = "Arquivo movido para " + moved.lexically_relative(m_project_root).generic_string();
         update_document_editor();
+        request_refresh();
+        return moved;
+    }
+
+    std::filesystem::path rename_file(const std::filesystem::path& requested, const std::string& name) {
+        validate_entry_name(name);
+        const auto source = asset_files::editable_file(requested, m_project_root);
+        return move_file_to(source, source.parent_path() / name);
+    }
+
+    std::filesystem::path move_directory(const std::filesystem::path& requested,
+        const std::filesystem::path& directory) {
+        if (std::filesystem::is_symlink(requested))
+            throw std::runtime_error("Links simbólicos não podem ser movidos como pastas.");
+        const auto source = std::filesystem::canonical(requested);
+        return move_directory_to(source, directory / source.filename());
+    }
+
+    std::filesystem::path rename_directory(const std::filesystem::path& requested,
+        const std::string& name) {
+        validate_entry_name(name);
+        if (std::filesystem::is_symlink(requested))
+            throw std::runtime_error("Links simbólicos não podem ser renomeados como pastas.");
+        const auto source = std::filesystem::canonical(requested);
+        return move_directory_to(source, source.parent_path() / name);
+    }
+
+    std::filesystem::path move_directory_to(const std::filesystem::path& requested,
+        const std::filesystem::path& target) {
+        if (m_can_modify_files && !m_can_modify_files())
+            throw std::runtime_error("Pare a execução antes de mover pastas.");
+        update_document_editor();
+        const auto source = std::filesystem::canonical(requested);
+        const auto destination = std::filesystem::canonical(target.parent_path()) / target.filename();
+        std::error_code error;
+        std::vector<std::pair<std::filesystem::path, std::filesystem::path>> moved_files;
+        for (std::filesystem::recursive_directory_iterator it(source, error), end;
+             !error && it != end; it.increment(error)) {
+            if (it->is_regular_file(error) && !error) {
+                const auto from = it->path();
+                moved_files.emplace_back(from, destination / from.lexically_relative(source));
+            }
+        }
+        if (error) throw std::runtime_error("Não foi possível ler a pasta: " + error.message());
+
+        for (const auto& [path, moved] : moved_files) {
+            (void)moved;
+            if (m_documents.contains(path) && asset_files::scene_document(path)) {
+                const auto& doc = m_documents.at(path);
+                (void)asset_files::rewrite_document(doc.original, m_project_root, source, destination, true);
+                (void)asset_files::rewrite_document(doc.buffer, m_project_root, source, destination, true);
+            }
+        }
+        const auto moved = asset_files::move_directory_to(source, destination, m_project_root);
+        std::vector<decltype(m_documents)::node_type> document_nodes;
+        for (auto it = m_documents.begin(); it != m_documents.end();) {
+            if (!path_inside(it->first, source)) { ++it; continue; }
+            auto node = m_documents.extract(it++);
+            const auto original_path = node.key();
+            const auto new_path = moved / original_path.lexically_relative(source);
+            auto& doc = node.mapped();
+            if (asset_files::scene_document(original_path)) {
+                doc.original = asset_files::rewrite_document(doc.original, m_project_root, source, moved, true);
+                doc.buffer = asset_files::rewrite_document(doc.buffer, m_project_root, source, moved, true);
+                if (doc.editor) doc.editor->set_buffer(doc.buffer);
+            }
+            doc.path = new_path;
+            node.key() = new_path;
+            document_nodes.push_back(std::move(node));
+        }
+        for (auto& node : document_nodes) m_documents.insert(std::move(node));
+        for (const auto& [from, to] : moved_files)
+            if (m_on_file_moved) m_on_file_moved(from, to);
+        if (path_inside(m_main_scene, source)) m_main_scene = moved / m_main_scene.lexically_relative(source);
+        if (path_inside(m_selected_file, source)) m_selected_file = moved / m_selected_file.lexically_relative(source);
+        if (path_inside(m_current_directory, source))
+            m_current_directory = moved / m_current_directory.lexically_relative(source);
+        std::unordered_set<std::filesystem::path> expanded;
+        for (const auto& directory : m_expanded_directories)
+            expanded.insert(path_inside(directory, source)
+                ? moved / directory.lexically_relative(source) : directory);
+        m_expanded_directories = std::move(expanded);
+        std::erase_if(m_material_thumbnails, [&source](const auto& entry) { return path_inside(entry.first, source); });
+        std::erase_if(m_thumbnails, [&source](const auto& entry) { return path_inside(entry.first, source); });
+        m_asset_status = "Pasta movida para " + moved.lexically_relative(m_project_root).generic_string();
         request_refresh();
         return moved;
     }
@@ -415,13 +506,6 @@ public:
 
     void update() override {
         update_document_editor();
-        const auto now = std::chrono::steady_clock::now();
-        if (!m_material_thumbnails.empty() && now >= m_next_material_check) {
-            m_next_material_check = now + std::chrono::milliseconds(500);
-            if (std::any_of(m_material_thumbnails.begin(), m_material_thumbnails.end(), [](const auto& entry) {
-                return entry.second.modified != material_modified(entry.first);
-            })) m_refresh_requested = true;
-        }
         refresh_if_needed();
     }
 
@@ -617,7 +701,6 @@ private:
         bgui::texture image;
     };
     std::map<std::filesystem::path, material_thumbnail> m_material_thumbnails;
-    std::chrono::steady_clock::time_point m_next_material_check{};
     material_thumbnail_renderer m_material_renderer;
     std::filesystem::path m_main_scene;
     std::unordered_set<std::filesystem::path> m_expanded_directories;
@@ -763,7 +846,7 @@ private:
                     bgui::asset_manager::get_instance().load_texture(
                         std::filesystem::absolute(doc.path).string()));
                 image.set_size_mode(bgui::mode::match_parent, bgui::mode::match_parent);
-                image.style.visual.border_radius = 6.f;
+                image.style.visual.border_radius = 3.f;
                 image.style.visual.border_size = 0.f;
                 image.style.layout.align = bgui::vec<2, bgui::alignment>{bgui::alignment::center, bgui::alignment::center};
                 m_active_content.push_back(&image);
@@ -1241,11 +1324,18 @@ private:
 
         std::sort(folders.begin(), folders.end());
         for (const auto& directory : folders) {
-            auto& item = entries.add<bgui::button>("", .30f, [this, directory]() {
+            auto& item = entries.add<context_action_button>("", .30f, [this, directory]() {
                 m_current_directory = directory;
                 m_selected_file.clear();
                 request_refresh();
             });
+            item.context_options = [this, directory]() {
+                return context_actions{
+                    {"Nova subpasta...", [this, directory]() { show_new_folder_dialog(directory); }},
+                    {"Renomear pasta...", [this, directory]() { show_rename_dialog(directory, true); }},
+                    {"Mover pasta...", [this, directory]() { show_move_dialog(directory, true); }}
+                };
+            };
             item.add_class("file-folder-target");
             item.get_label().set_enable(false);
             item.add<bgui::icon>("folder", .27f).receives_input(false);
@@ -1266,10 +1356,10 @@ private:
         if (m_thumbnail_directory != m_current_directory) {
             m_thumbnail_directory = m_current_directory;
             m_thumbnails.clear();
-            m_material_thumbnails.clear();
         }
-        std::erase_if(m_material_thumbnails, [&files](const auto& entry) {
-            return std::find(files.begin(), files.end(), entry.first) == files.end();
+        std::erase_if(m_material_thumbnails, [](const auto& entry) {
+            std::error_code error;
+            return !std::filesystem::is_regular_file(entry.first, error) || error;
         });
         const auto has_thumbnail = [](const auto& file) {
             return is_image_file(file) || is_material_file(file);
@@ -1305,6 +1395,8 @@ private:
             item.context_options = [this, file]() {
                 context_actions actions{
                     {"Abrir / Editar", [this, file]() { select_file(file); }},
+                    {"Renomear arquivo...", [this, file]() { show_rename_dialog(file, false); }},
+                    {"Mover arquivo...", [this, file]() { show_move_dialog(file, false); }},
                     {"Duplicar arquivo", [this, file]() {
                         try {
                             if (m_can_modify_files && !m_can_modify_files()) throw std::runtime_error("Pare a execução antes de duplicar arquivos.");
@@ -1353,7 +1445,7 @@ private:
             item.style.visual.background.hover = selected
                 ? bgui::color{0.20f, 0.34f, 0.50f, 1.f}
                 : bgui::color{0.22f, 0.22f, 0.22f, 1.f};
-            item.style.visual.border_radius = 3.f;
+            item.style.visual.border_radius = 2.f;
         }
     }
 
@@ -1399,7 +1491,7 @@ private:
         preview.set_size(std::max(1.f, 76.f * texture.m_size[0] / longest),
                      std::max(1.f, 76.f * texture.m_size[1] / longest));
         preview.style.layout.align = {bgui::alignment::center, bgui::alignment::center};
-        preview.style.visual.border_radius = 6.f;
+        preview.style.visual.border_radius = 3.f;
         preview.style.visual.border_size = 0.f;
         return true;
     }
@@ -1422,6 +1514,7 @@ private:
 
     context_actions file_actions() {
         context_actions actions{
+            {"Nova pasta...", [this]() { show_new_folder_dialog(m_current_directory); }},
             {"Gerar terreno procedural...", [this] { show_terrain_generator(); }},
             {"Novo material...", [this]() { show_new_material_dialog(); }},
             {"Novo shader GLSL...", [this]() { show_new_shader_dialog(); }},
@@ -1434,8 +1527,19 @@ private:
                     request_refresh();
                 }}
         };
+        if (m_current_directory != m_project_root) {
+            const auto directory = m_current_directory;
+            actions.emplace_back("Renomear pasta atual...", [this, directory]() {
+                show_rename_dialog(directory, true);
+            });
+            actions.emplace_back("Mover pasta atual...", [this, directory]() {
+                show_move_dialog(directory, true);
+            });
+        }
         if (!m_selected_file.empty()) {
             const auto file = m_selected_file;
+            actions.emplace_back("Renomear arquivo...", [this, file]() { show_rename_dialog(file, false); });
+            actions.emplace_back("Mover arquivo...", [this, file]() { show_move_dialog(file, false); });
             actions.emplace_back("Excluir arquivo...", [this, file]() { confirm_file_delete(file); });
             if (is_model_file(file))
                 actions.emplace_back("Configurar importação 3D...", [this, file]() { show_model_importer(file); });
@@ -1449,6 +1553,156 @@ private:
                 });
         }
         return actions;
+    }
+
+    static void validate_entry_name(const std::string& name) {
+        const std::filesystem::path filename(name);
+        if (name.empty() || filename.has_parent_path() || filename.filename() != filename ||
+            name == "." || name == ".." || name.front() == '.')
+            throw std::runtime_error("Use um nome simples e visível, sem caminho de pasta.");
+    }
+
+    std::vector<std::filesystem::path> project_directories() const {
+        std::vector<std::filesystem::path> directories{m_project_root};
+        std::error_code error;
+        for (std::filesystem::recursive_directory_iterator it(m_project_root, error), end;
+             !error && it != end; it.increment(error)) {
+            const auto name = it->path().filename().string();
+            if (name.empty() || name.front() == '.') {
+                if (it->is_directory(error)) it.disable_recursion_pending();
+                error.clear();
+                continue;
+            }
+            if (it->is_symlink(error)) {
+                it.disable_recursion_pending();
+                error.clear();
+                continue;
+            }
+            if (!error && it->is_directory(error)) directories.push_back(it->path());
+            if (error) break;
+        }
+        if (error) throw std::runtime_error("Não foi possível listar as pastas do projeto: " + error.message());
+        std::sort(directories.begin(), directories.end());
+        return directories;
+    }
+
+    void show_new_folder_dialog(const std::filesystem::path& directory) {
+        if (m_new_asset_modal) return;
+        if (m_can_modify_files && !m_can_modify_files()) {
+            set_asset_status("Pare a execução antes de criar pastas.");
+            return;
+        }
+        auto& modal = bgui::get_layout().add<bgui::modal, bgui::layer::overlay>();
+        m_new_asset_modal = &modal;
+        modal.add<bgui::text>(tr("Nome da nova pasta"), .30f);
+        auto& input = panel::add_input(modal.content(), "", "Nova pasta", .30f);
+        modal.set_confirmation_text(tr("Criar"));
+        modal.set_on_confirm([this, directory, input = &input, project = m_project_root] {
+            m_new_asset_modal = nullptr;
+            try {
+                validate_entry_name(input->get_buffer());
+                if (project != m_project_root || (m_can_modify_files && !m_can_modify_files()))
+                    throw std::runtime_error("O projeto mudou ou está em execução.");
+                const auto root = std::filesystem::canonical(project);
+                const auto parent = std::filesystem::canonical(directory);
+                if (!std::filesystem::is_directory(parent) || !path_inside(parent, root))
+                    throw std::runtime_error("Escolha uma pasta dentro do projeto.");
+                const auto created = parent / input->get_buffer();
+                if (!std::filesystem::create_directory(created))
+                    throw std::runtime_error("A pasta já existe.");
+                m_current_directory = created;
+                m_expanded_directories.insert(parent);
+                m_expanded_directories.insert(created);
+                m_asset_status = "Pasta criada: " + created.lexically_relative(root).generic_string();
+                request_refresh();
+            } catch (const std::exception& error) { set_asset_status(error.what()); }
+        });
+        modal.add<bgui::button>(tr("Cancelar"), .30f, [this, surface = &modal] {
+            if (m_new_asset_modal == surface) m_new_asset_modal = nullptr;
+            bgui::add_function([surface] { bgui::get_layout().remove(surface); });
+        });
+    }
+
+    void show_rename_dialog(const std::filesystem::path& source, bool directory) {
+        if (m_new_asset_modal) return;
+        if (m_can_modify_files && !m_can_modify_files()) {
+            set_asset_status("Pare a execução antes de renomear.");
+            return;
+        }
+        auto& modal = bgui::get_layout().add<bgui::modal, bgui::layer::overlay>();
+        m_new_asset_modal = &modal;
+        modal.add<bgui::text>(directory ? tr("Novo nome da pasta") : tr("Novo nome do arquivo"), .30f);
+        auto& input = panel::add_input(modal.content(), source.filename().string(), "Novo nome", .30f);
+        modal.set_confirmation_text(tr("Renomear"));
+        modal.set_on_confirm([this, source, directory, input = &input, project = m_project_root] {
+            m_new_asset_modal = nullptr;
+            try {
+                validate_entry_name(input->get_buffer());
+                if (project != m_project_root || (m_can_modify_files && !m_can_modify_files()))
+                    throw std::runtime_error("O projeto mudou ou está em execução.");
+                if (directory) rename_directory(source, input->get_buffer());
+                else rename_file(source, input->get_buffer());
+            } catch (const std::exception& error) { set_asset_status(error.what()); }
+        });
+        modal.add<bgui::button>(tr("Cancelar"), .30f, [this, surface = &modal] {
+            if (m_new_asset_modal == surface) m_new_asset_modal = nullptr;
+            bgui::add_function([surface] { bgui::get_layout().remove(surface); });
+        });
+    }
+
+    void show_move_dialog(const std::filesystem::path& source, bool directory) {
+        if (m_new_asset_modal) return;
+        if (m_can_modify_files && !m_can_modify_files()) {
+            set_asset_status("Pare a execução antes de mover.");
+            return;
+        }
+        std::vector<std::filesystem::path> destinations;
+        try {
+            destinations = project_directories();
+            if (directory) {
+                const auto canonical_source = std::filesystem::canonical(source);
+                std::erase_if(destinations, [&canonical_source](const auto& candidate) {
+                    return path_inside(candidate, canonical_source);
+                });
+            }
+        } catch (const std::exception& error) {
+            set_asset_status(error.what());
+            return;
+        }
+        if (destinations.empty()) {
+            set_asset_status("Não há pastas de destino disponíveis.");
+            return;
+        }
+        std::vector<std::string> labels;
+        labels.reserve(destinations.size());
+        for (const auto& destination : destinations) {
+            const auto relative = destination.lexically_relative(m_project_root);
+            labels.push_back(relative.empty() || relative == "." ? "Projeto" : relative.generic_string());
+        }
+        auto selected = std::find(destinations.begin(), destinations.end(), m_current_directory);
+        const auto initial = selected == destinations.end()
+            ? std::size_t{0} : static_cast<std::size_t>(selected - destinations.begin());
+        auto& modal = bgui::get_layout().add<bgui::modal, bgui::layer::overlay>();
+        m_new_asset_modal = &modal;
+        modal.add<bgui::text>(directory ? tr("Mover pasta para") : tr("Mover arquivo para"), .30f);
+        auto& choice = modal.content().add<bgui::combo_box>(std::move(labels), .30f, initial);
+        modal.set_confirmation_text(tr("Mover"));
+        modal.set_on_confirm([this, source, directory, destinations = std::move(destinations),
+            choice = &choice, project = m_project_root] {
+            m_new_asset_modal = nullptr;
+            try {
+                if (project != m_project_root || (m_can_modify_files && !m_can_modify_files()))
+                    throw std::runtime_error("O projeto mudou ou está em execução.");
+                const auto index = choice->get_selected_index();
+                if (index >= destinations.size()) throw std::runtime_error("Escolha uma pasta de destino.");
+                if (directory) move_directory(source, destinations[index]);
+                else move_file(source, destinations[index]);
+            } catch (const std::exception& error) { set_asset_status(error.what()); }
+        });
+        modal.add<bgui::button>(tr("Cancelar"), .30f, [this, surface = &modal] {
+            if (m_new_asset_modal == surface) m_new_asset_modal = nullptr;
+            bgui::add_function([surface] { bgui::get_layout().remove(surface); });
+        });
     }
 
     void show_new_shader_dialog() {

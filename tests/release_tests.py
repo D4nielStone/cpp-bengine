@@ -15,6 +15,10 @@ updater_spec = importlib.util.spec_from_file_location('release_updater', module.
 updater = importlib.util.module_from_spec(updater_spec)
 updater_spec.loader.exec_module(updater)
 
+release_spec = importlib.util.spec_from_file_location('release_tool', module.ROOT / 'tools/release/release.py')
+release_tool = importlib.util.module_from_spec(release_spec)
+release_spec.loader.exec_module(release_tool)
+
 
 portable_spec = importlib.util.spec_from_file_location('release_portable', module.ROOT / 'tools/release/portable.py')
 portable = importlib.util.module_from_spec(portable_spec)
@@ -227,6 +231,57 @@ class UpdateTests(unittest.TestCase):
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_release_tool_updates_only_the_canonical_cmake_version(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cmake = root / 'CMakeLists.txt'
+            cmake.write_text('project(\n  BubbleEngine\n  VERSION 0.1.5\n)\n')
+            self.assertEqual(release_tool.current_version(root), '0.1.5')
+            release_tool.update_version(root, '0.1.6')
+            self.assertEqual(cmake.read_text(), 'project(\n  BubbleEngine\n  VERSION 0.1.6\n)\n')
+
+    def test_release_tool_rejects_invalid_or_non_increasing_versions(self):
+        for value in ('0.1', 'v01.2.3', '0.1.5', '0.1.4', '0.1.6-rc1'):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                release_tool.next_version(value, '0.1.5')
+
+    def test_release_tool_does_not_change_version_when_worktree_is_dirty(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            cmake = root / 'CMakeLists.txt'
+            original = 'project(BubbleEngine VERSION 0.1.5)\n'
+            cmake.write_text(original)
+            with mock.patch.object(release_tool, 'git', return_value=mock.Mock(stdout=' M README.md')):
+                with self.assertRaisesRegex(ValueError, 'clean working tree'):
+                    release_tool.publish(root, '0.1.6')
+            self.assertEqual(cmake.read_text(), original)
+
+    def test_release_tool_publishes_version_commit_and_tag_to_origin(self):
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'checkout'
+            remote = Path(directory) / 'origin.git'
+            root.mkdir()
+            subprocess.run(['git', 'init', '--bare', '-b', 'main', str(remote)],
+                           check=True, capture_output=True)
+            subprocess.run(['git', 'init', '-b', 'main', str(root)], check=True, capture_output=True)
+            subprocess.run(['git', 'config', 'user.name', 'Release Test'], cwd=root, check=True)
+            subprocess.run(['git', 'config', 'user.email', 'release-test@example.invalid'],
+                           cwd=root, check=True)
+            (root / 'CMakeLists.txt').write_text('project(BubbleEngine VERSION 0.1.5)\n')
+            subprocess.run(['git', 'add', 'CMakeLists.txt'], cwd=root, check=True)
+            subprocess.run(['git', 'commit', '-m', 'initial'], cwd=root, check=True, capture_output=True)
+            subprocess.run(['git', 'remote', 'add', 'origin', str(remote)], cwd=root, check=True)
+            subprocess.run(['git', 'push', '-u', 'origin', 'main'], cwd=root, check=True, capture_output=True)
+
+            self.assertEqual(release_tool.publish(root, 'v0.1.6'), 'v0.1.6')
+            self.assertIn('VERSION 0.1.6', (root / 'CMakeLists.txt').read_text())
+            remote_refs = subprocess.run(['git', 'ls-remote', '--heads', '--tags', 'origin'],
+                                         cwd=root, check=True, capture_output=True, text=True).stdout
+            self.assertIn('refs/heads/main', remote_refs)
+            self.assertIn('refs/tags/v0.1.6', remote_refs)
+
     def test_development_binaries_cannot_be_published(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

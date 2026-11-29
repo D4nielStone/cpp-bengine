@@ -1,6 +1,7 @@
 {
   "root": [
     "Color",
+    "Cutscene",
     "Debug",
     "Destroy",
     "GameObject",
@@ -44,6 +45,14 @@
       "LoadScene",
       "SetLoadingScreen",
       "ReloadScene"
+    ],
+    "Cutscene.": [
+      "GetLastError",
+      "IsPlaying",
+      "Pause",
+      "Play",
+      "Resume",
+      "Stop"
     ],
     "Shader.": [
       "GetUniforms"
@@ -500,6 +509,36 @@
       "kind": "function",
       "detail": "()",
       "description": "Último erro; string vazia quando não há erro"
+    },
+    "Cutscene.Play": {
+      "kind": "function",
+      "detail": "(path)",
+      "description": "Carrega e inicia uma cutscene do projeto; retorna true em caso de sucesso"
+    },
+    "Cutscene.Pause": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Pausa a cutscene atual"
+    },
+    "Cutscene.Resume": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Retoma a cutscene pausada"
+    },
+    "Cutscene.Stop": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Interrompe a cutscene atual"
+    },
+    "Cutscene.IsPlaying": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Indica se uma cutscene está em reprodução"
+    },
+    "Cutscene.GetLastError": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Retorna o último erro ao carregar uma cutscene"
     },
     "GameObject.Find": {
       "kind": "function"

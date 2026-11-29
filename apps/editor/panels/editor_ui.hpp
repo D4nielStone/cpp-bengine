@@ -79,6 +79,7 @@ public:
     void confirm_exit();
     void set_project_manager_callback(std::function<void()> callback) { m_project_manager_callback = std::move(callback); }
     void set_animation_callback(std::function<void()> callback) { m_animation_callback = std::move(callback); }
+    void set_cutscene_callback(std::function<void()> callback) { m_cutscene_callback = std::move(callback); }
     void open_project(const std::string& path);
     void set_loaded_project_path(const std::string& path);
     void set_editor_context(std::shared_ptr<editor_context> context);
@@ -157,6 +158,7 @@ private:
     bgui::modal* m_project_modal{nullptr};
     bgui::modal* m_new_project_modal{nullptr};
     bgui::modal* m_exit_modal{nullptr};
+    bgui::text* m_exit_status{nullptr};
     bgui::modal* m_editor_camera_modal{nullptr};
     bgui::modal* m_global_lighting_modal{nullptr};
     bgui::modal* m_global_physics_modal{nullptr};
@@ -180,14 +182,14 @@ private:
     std::filesystem::path m_repository_root;
     std::unique_ptr<build_process> m_build_process;
     std::function<void()> m_exit_callback;
-    std::function<void()> m_project_manager_callback, m_animation_callback;
+    std::function<void()> m_project_manager_callback, m_animation_callback, m_cutscene_callback;
 
     void create_project_modal(
         const std::string& selected_path,
         const std::string& status
     );
     void create_new_project_modal();
-    void create_exit_modal();
+    void create_exit_modal(const std::string& save_error = {});
     bool stop_runtime_for_edit(std::string& error);
     void open_command_palette();
     void open_preferences_modal();

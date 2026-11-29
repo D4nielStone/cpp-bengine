@@ -239,6 +239,17 @@ TEST(LuaCompletion, SceneManagementAndPathfinderMembers) {
     EXPECT_EQ(result->members,(std::vector<std::string>{"FindPath"}));
 }
 
+TEST(LuaCompletion, CutscenePlaybackMethodsAreDocumented) {
+    for (const auto* method : {"Cutscene.Play", "Cutscene.Pause", "Cutscene.Resume",
+             "Cutscene.Stop", "Cutscene.IsPlaying", "Cutscene.GetLastError"}) {
+        const auto result = complete_lua(std::string(method).substr(0, std::string(method).find_last_of('.') + 1),
+            std::string(method).substr(0, std::string(method).find_last_of('.') + 1).size());
+        ASSERT_TRUE(result) << method;
+        EXPECT_NE(std::find(result->members.begin(), result->members.end(),
+            std::string(method).substr(std::string(method).find_last_of('.') + 1)), result->members.end());
+    }
+}
+
 TEST(LuaCompletion, TextEditingClipboardDeleteAndBothRedoShortcuts) {
     bgui::scoped_interface ui_scope;
     auto& io=bgui::get_context();io.m_input_map.clear();io.m_char_buffer.clear();

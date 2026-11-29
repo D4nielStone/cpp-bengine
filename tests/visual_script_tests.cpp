@@ -140,10 +140,14 @@ TEST(VisualLua, ArgumentsRespectNestedTablesLiteralsAndVectorExpressions) {
 }
 TEST(VisualLua, CatalogInsertionRejectsInvalidDestinationsWithoutChangingDocument) {
     vl::document doc;doc.load("Debug.Log(1)\n");const auto source=doc.source();
+    const auto mover = std::find_if(vl::commands().begin(), vl::commands().end(),
+        [](const auto& command) { return command.title == "Mover"; });
+    ASSERT_NE(mover, vl::commands().end());
+    const auto mover_index = static_cast<std::size_t>(std::distance(vl::commands().begin(), mover));
     EXPECT_FALSE(doc.insert_command(0,vl::commands().size()));
     EXPECT_FALSE(doc.insert_command(doc.blocks()[0].id,0));
     EXPECT_FALSE(doc.insert_command(0,0,999));EXPECT_EQ(doc.source(),source);
-    EXPECT_TRUE(doc.insert_command(0,0,doc.blocks()[0].id));
+    EXPECT_TRUE(doc.insert_command(0,mover_index,doc.blocks()[0].id));
     EXPECT_EQ(vl::title(doc.blocks()[0]),"Mover");
     EXPECT_TRUE(doc.undo());EXPECT_EQ(doc.source(),source);
 }
@@ -306,7 +310,7 @@ TEST(VisualLua, GlobalsAndShaderCommandsHaveEditableArguments) {
         std::string error;
         EXPECT_TRUE(vl::validate(vl::emit(blocks), error)) << error;
     }
-    EXPECT_EQ(count, 12u);
+    EXPECT_EQ(count, 14u);
 }
 
 TEST(VisualLua, AudioTransportCommandsKeepEditableReceiver) {
@@ -355,4 +359,22 @@ TEST(VisualLua, LoadingScreenImageIsEditable) {
     ASSERT_FALSE(fields.empty());
     EXPECT_EQ(fields.back().label, "Imagem");
     EXPECT_EQ(block.head.substr(fields.back().begin, fields.back().end - fields.back().begin), "\"loading.png\"");
+}
+
+TEST(VisualLua, CutsceneCommandsExposeEditableAssetPathAndTransport) {
+    bool found_play = false;
+    for (const auto& command : vl::commands()) {
+        if (command.category != "Cutscenes") continue;
+        vl::document document;
+        document.load(command.source + "\n");
+        ASSERT_EQ(document.blocks().size(), 1u);
+        EXPECT_EQ(vl::title(document.blocks().front()), command.title);
+        const auto fields = vl::slots(document.blocks().front());
+        if (command.title == "Iniciar cutscene") {
+            ASSERT_FALSE(fields.empty());
+            EXPECT_EQ(fields.back().label, "Arquivo .bcutscene");
+            found_play = true;
+        }
+    }
+    EXPECT_TRUE(found_play);
 }

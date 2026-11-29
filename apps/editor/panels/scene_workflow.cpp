@@ -947,7 +947,7 @@ public:
     explicit block_drag_preview(std::function<bool()> visible):bgui::linear(bgui::orientation::vertical),active(std::move(visible)) {
         type="visual-block-drag-preview";
         style.visual.background.normal=bgui::color{.18f,.18f,.18f,.98f};
-        style.visual.border.normal=bgui::color{.50f,.50f,.50f,1};style.visual.border_size=1.f;style.visual.border_radius=7.f;
+        style.visual.border.normal=bgui::color{.50f,.50f,.50f,1};style.visual.border_size=1.f;style.visual.border_radius=2.f;
         style.layout.require_mode(bgui::mode::pixel,bgui::mode::pixel);style.layout.require_size(420,80);
         set_flex(false); receives_input(false); set_input_passthrough(true);
         style.visual.visible=false;set_enable(false);
@@ -1101,7 +1101,7 @@ class blocks_panel final : public workflow_panel {
         handle(blocks_panel& p,std::uint64_t block,const std::string& title):bgui::button(title,.34f,[]{}),owner(p),id(block){}
         handle(blocks_panel& p,std::size_t index,const vl::command& c):bgui::button(c.title,.34f,[]{}),owner(p),id(0),command_index(index) {
             m_orientation=bgui::orientation::vertical;
-            style.visual.background.normal=category_color(c.category);style.visual.border_radius=6.f;
+            style.visual.background.normal=category_color(c.category);style.visual.border_radius=2.f;
             style.layout.padding={10,9,10,9};style.layout.margin={0,2,0,6};
             const auto model=vl::parse(c.source);std::string hint;
             if(!model.empty()) for(const auto& f:vl::slots(model.front())) {if(!hint.empty()) hint+="  ";hint+=f.label;}
@@ -1111,7 +1111,7 @@ class blocks_panel final : public workflow_panel {
             info.style.layout.align={bgui::alignment::start,bgui::alignment::start};
         }
         handle(blocks_panel& p,vl::kind structure):bgui::button(vl::label(structure),.33f,[]{}),owner(p),id(0),structure_kind(structure) {
-            style.visual.background.normal=category_color("Controle");style.visual.border_radius=6.f;
+            style.visual.background.normal=category_color("Controle");style.visual.border_radius=2.f;
             style.layout.padding={10,10,10,10};style.layout.margin={0,2,0,6};
         }
         void on_pressed() override { bgui::button::on_pressed(); owner.sync_fields(); start=bgui::get_mouse_position(); dragged=false; if(!command_index && !structure_kind) owner.select(id); }
@@ -1345,7 +1345,7 @@ class blocks_panel final : public workflow_panel {
             else if(!b.tail.empty() || b.type==vl::kind::branch) color=category_color("Controle");
             else if(b.type==vl::kind::assignment) color=category_color("Propriedades");
             else if(b.type==vl::kind::raw) color={.22f,.25f,.29f,1};
-            group.style.visual.background.normal=color; group.style.visual.border_radius=5;
+            group.style.visual.background.normal=color; group.style.visual.border_radius=2;
             group.select(state->selected==b.id);
             auto& heading=group.add<bgui::linear>(bgui::orientation::horizontal);
             heading.style.layout.require_mode(bgui::mode::match_parent,bgui::mode::wrap_content);
@@ -1392,7 +1392,7 @@ class blocks_panel final : public workflow_panel {
                 body.style.layout.margin={18,4,0,3};
                 body.style.layout.padding={6,5,4,5};
                 body.style.visual.background.normal=bgui::color{.07f,.09f,.12f,1};
-                body.style.visual.border_radius=3;
+                body.style.visual.border_radius=2;
                 render(body,b.children,b.id);
                 auto& slot=body.add<bgui::button>("+ Encaixar aqui",.30f,[this,id=b.id]{select(id);});
                 slot.style.layout.require_mode(bgui::mode::match_parent,bgui::mode::pixel); slot.style.layout.require_height(bgui::mode::pixel,24);

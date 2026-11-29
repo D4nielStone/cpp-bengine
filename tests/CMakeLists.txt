@@ -294,6 +294,7 @@ gtest_discover_tests(editor_api_tests)
 
 add_executable(animation_tests animation_tests.cpp)
 target_include_directories(animation_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/apps/project
     ${CMAKE_SOURCE_DIR}/apps/editor/core
     ${CMAKE_SOURCE_DIR}/apps/editor/panels
     ${CMAKE_SOURCE_DIR}/apps/editor/systems)

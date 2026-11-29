@@ -107,6 +107,33 @@ TEST(EngineEcs, StackRegistryCanCreateAndAddComponents) {
     EXPECT_TRUE(registry.validate_invariants());
 }
 
+TEST(EngineEcs, StressCreateFilterLookupAndRemoveTenThousandEntities) {
+    ecs registry;
+    std::vector<entity> entities;
+    entities.reserve(10000);
+    for (uint32_t i = 0; i < 10000; ++i)
+        entities.push_back(registry.create());
+
+    for (auto& object : entities)
+        registry.add<renderer>(object);
+
+    uint32_t rendered = 0;
+    registry.cada<renderer, transform>([&](uint32_t) { ++rendered; });
+    EXPECT_EQ(rendered, 10000u);
+
+    for (const auto& object : entities) {
+        EXPECT_TRUE(registry.has<renderer>(object.id));
+        EXPECT_NE(registry.get<renderer>(object.id), nullptr);
+    }
+
+    for (const auto& object : entities)
+        registry.remove(object.id);
+    EXPECT_TRUE(registry.live_entities.empty());
+    EXPECT_TRUE(registry.entities.empty());
+    EXPECT_TRUE(registry.mascaras.empty());
+    EXPECT_TRUE(registry.validate_invariants());
+}
+
 TEST_F(Foundations, RemovingEntityReleasesComponentsAndItsName) {
     const auto object = registry->create(9);
     std::weak_ptr<transform> component = at(9);

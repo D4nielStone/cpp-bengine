@@ -105,6 +105,39 @@ TEST(LuaApi, ExposesSoundListenerAndPlayerProperties) {
     EXPECT_TRUE(player->play_on_awake);
 }
 
+TEST(LuaApi, CutsceneControlsDispatchThroughTheRuntimeHost) {
+    sol::state lua;
+    lua.open_libraries(sol::lib::base);
+    auto registry = std::make_shared<commons::ecs>();
+    auto entity = registry->create();
+    registry->scenes = std::make_shared<commons::scene_control>();
+    std::string requested;
+    bool playing = false;
+    registry->scenes->play_cutscene = [&](const std::string& path) {
+        requested = path;
+        playing = true;
+        return true;
+    };
+    registry->scenes->pause_cutscene = [&] { playing = false; return true; };
+    registry->scenes->resume_cutscene = [&] { playing = true; return true; };
+    registry->scenes->stop_cutscene = [&] { playing = false; return true; };
+    registry->scenes->cutscene_is_playing = [&] { return playing; };
+    registry->scenes->cutscene_error = [] { return std::string{}; };
+    commons::api::setNamespaces(lua);
+    lua["bubble"]["input"] = lua.create_table();
+    commons::api::setUpApi(lua, registry, entity.id);
+
+    ASSERT_TRUE(lua.safe_script(R"(
+        assert(Cutscene.Play("assets/cutscenes/intro.bcutscene"))
+        assert(Cutscene.IsPlaying())
+        assert(Cutscene.Pause() and not Cutscene.IsPlaying())
+        assert(Cutscene.Resume() and Cutscene.IsPlaying())
+        assert(Cutscene.Stop() and not Cutscene.IsPlaying())
+        assert(Cutscene.GetLastError() == "")
+    )").valid());
+    EXPECT_EQ(requested, "assets/cutscenes/intro.bcutscene");
+}
+
 TEST(LuaApi, GameObjectLookupTracksRegistryLifetime) {
     sol::state lua;
     lua.open_libraries(sol::lib::base);

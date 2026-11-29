@@ -8,6 +8,21 @@ em `BUBBLE_ENGINE_VERSION`. Para builds, use os scripts documentados no
 revisão identificável e acompanhada por artefatos e validação do workflow de
 release.
 
+## Lançar uma release
+
+Use `python3 tools/release/release.py 0.1.6` para conferir a próxima versão sem
+alterar arquivos. A versão-fonte é o campo `VERSION` do `CMakeLists.txt` raiz;
+os cabeçalhos e metadados de build são gerados a partir dele. Para aplicar
+somente a alteração localmente, use `--apply`.
+
+Para publicar, comece em uma branch atualizada e com a árvore de trabalho limpa
+e execute `python3 tools/release/release.py --publish 0.1.6`. A ferramenta
+atualiza a versão, cria um commit e uma tag anotada `v0.1.6` e envia ambos
+atomicamente para `origin`. O push da tag inicia
+`.github/workflows/release_installer.yml`, que valida, empacota e publica a
+release no GitHub. A publicação requer permissão de escrita no repositório;
+uma falha de push não é revertida automaticamente.
+
 ## Manifesto de projeto
 
 O campo `format` identifica o tipo de documento como

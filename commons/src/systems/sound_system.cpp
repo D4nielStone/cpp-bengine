@@ -28,6 +28,8 @@ struct voice {
     bubble::stereo_audio_node stereo;
     bool playable{false};
     std::uint64_t restart_revision{};
+    ma_uint64 paused_frame{};
+    bool paused{};
     bool decoder_ready{false};
     bool sound_ready{false};
 
@@ -181,11 +183,20 @@ void sound_system::update(const std::shared_ptr<ecs>& registry) {
         ma_sound_set_pitch(&slot->sound, bounded(player->pitch, 0.1f, 3.f, 1.f));
         ma_sound_set_looping(&slot->sound, player->looping);
         if (request == sound_player::transport::paused) {
-            ma_sound_stop(&slot->sound);
+            if (!slot->paused) {
+                ma_sound_get_cursor_in_pcm_frames(&slot->sound, &slot->paused_frame);
+                ma_sound_stop(&slot->sound);
+                slot->paused = true;
+            }
         } else {
             if (slot->restart_revision != player->restart_revision()) {
                 ma_sound_seek_to_pcm_frame(&slot->sound, 0);
                 slot->restart_revision = player->restart_revision();
+                slot->paused = false;
+                ma_sound_start(&slot->sound);
+            } else if (slot->paused) {
+                ma_sound_seek_to_pcm_frame(&slot->sound, slot->paused_frame);
+                slot->paused = false;
                 ma_sound_start(&slot->sound);
             } else if (first_update || !ma_sound_is_playing(&slot->sound)) {
                 // A completed one-shot remains completed until Play requests a rewind.

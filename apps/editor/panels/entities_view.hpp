@@ -154,7 +154,7 @@ private:
         button.style.visual.border.pressed = transparent;
         button.style.visual.border.focused = transparent;
         button.style.visual.border_size = 0.f;
-        button.style.visual.border_radius = 5.f;
+        button.style.visual.border_radius = 2.f;
         button.get_label().set_enable(false);
         button.mark_style_dirty();
     }
