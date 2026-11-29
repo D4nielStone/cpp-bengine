@@ -311,7 +311,6 @@ editor_ui::editor_ui(
                 modal.set_confirmation_text("Cancelar");
             });
             menu.add_button(tr("Animação"), [this] { if (m_animation_callback) m_animation_callback(); });
-            menu.add_button(tr("Cutscene"), [this] { if (m_cutscene_callback) m_cutscene_callback(); });
             menu.add_button(tr("Gerenciar cenas"), [this]() {
                 set_workspace_mode(editor_workspace_mode::scene_management);
             });
@@ -539,7 +538,7 @@ editor_ui::editor_ui(
     side_bar.style.visual.background.normal =
         bgui::color{0.055f, 0.055f, 0.055f, 1.f};
     side_bar.style.visual.visible = true;
-    side_bar.style.visual.border_radius = 2.f;
+    side_bar.style.visual.border_radius = 9.f;
     side_bar.style.layout.padding = bgui::vec4i{0, 0, 0, 0};
     side_bar.style.layout.require_width(bgui::mode::pixel, 36.f);
     side_bar.style.layout.align = bgui::vec<2, bgui::alignment>{
@@ -668,7 +667,7 @@ void editor_ui::set_workspace_mode(editor_workspace_mode mode) {
         m_workspace_buttons[index]->style.visual.background.normal = selected
             ? bgui::color{.22f, .22f, .22f, 1.f} : bgui::color{0.f, 0.f, 0.f, 0.f};
         m_workspace_buttons[index]->style.visual.background.hover = bgui::color{.26f, .26f, .26f, 1.f};
-        m_workspace_buttons[index]->style.visual.border_radius = 2.f;
+        m_workspace_buttons[index]->style.visual.border_radius = 8.f;
         m_workspace_buttons[index]->mark_style_dirty();
     }
 }
@@ -1572,43 +1571,26 @@ void editor_ui::create_new_project_modal() {
     });
 }
 
-void editor_ui::create_exit_modal(const std::string& save_error) {
+void editor_ui::create_exit_modal() {
     m_exit_modal = &bgui::get_layout().add<
         bgui::modal,
         bgui::layer::overlay
     >();
-    auto& content = m_exit_modal->content();
-    content.style.layout.require_width(bgui::mode::pixel, 440.f);
-    content.style.layout.padding = bgui::vec4i{24, 20, 24, 20};
-    content.add<bgui::text>(tr("Unsaved Changes"), .42f);
-    content.add<bgui::text>(tr("Save changes before closing the editor?"), .30f);
-    content.add<bgui::text>(
-        tr("Save to keep your changes. Discard to exit without saving, or cancel to continue editing."),
-        .27f
+    m_exit_modal->content().add<bgui::text>(
+        tr("Save changes before closing the editor?"),
+        .30f
     );
-    m_exit_status = &content.add<bgui::text>("", .27f);
-    m_exit_status->style.visual.text.normal = bgui::color{.96f, .48f, .44f, 1.f};
-    m_exit_status->style.layout.margin = bgui::vec4i{0, 8, 0, 0};
-    if (!save_error.empty()) {
-        m_exit_status->set_buffer(tr("Could not save the project:") + " " + save_error);
-        m_exit_status->set_enable(true);
-    } else {
-        m_exit_status->set_enable(false);
-    }
-
     m_exit_modal->set_confirmation_text(tr("Save and Exit"));
     m_exit_modal->set_on_confirm([this]() {
         std::string error;
         if (!m_project_persistence.save(m_project_path, error)) {
             report_result("Saving project before exit", false, error);
-            m_exit_status = nullptr;
             m_exit_modal = nullptr;
-            create_exit_modal(error);
+            create_exit_modal();
             return;
         }
 
         report_result("Saving project before exit", true, {});
-        m_exit_status = nullptr;
         m_exit_modal = nullptr;
         if (m_exit_callback)
             m_exit_callback();
@@ -1620,25 +1602,16 @@ void editor_ui::create_exit_modal(const std::string& save_error) {
         bgui::mode::match_parent,
         bgui::mode::wrap_content
     );
-    exit_actions.style.layout.margin = bgui::vec4i{0, 12, 0, 0};
-    auto& discard = exit_actions.add<bgui::button>(tr("Discard and Exit"), .30f, [this]() {
+    exit_actions.add<bgui::button>(tr("Discard and Exit"), .30f, [this]() {
         if (m_exit_modal)
             m_exit_modal->set_enable(false);
         if (m_exit_callback)
             m_exit_callback();
     });
-    discard.style.layout.require_width(bgui::mode::pixel, 160.f);
-    discard.style.visual.background.normal = bgui::color{.26f, .12f, .12f, 1.f};
-    discard.style.visual.background.hover = bgui::color{.36f, .15f, .15f, 1.f};
-    discard.style.visual.background.pressed = bgui::color{.44f, .18f, .18f, 1.f};
-    discard.style.visual.border_radius = 2.f;
-
-    auto& cancel = exit_actions.add<bgui::button>(tr("Cancel"), .30f, [this]() {
+    exit_actions.add<bgui::button>(tr("Cancel"), .30f, [this]() {
         if (m_exit_modal)
             m_exit_modal->set_enable(false);
     });
-    cancel.style.layout.require_width(bgui::mode::pixel, 112.f);
-    cancel.style.visual.border_radius = 2.f;
 }
 
 void editor_ui::set_loaded_project_path(const std::string& path) {
@@ -1705,7 +1678,7 @@ void editor_ui::apply_layout(bool wide) {
             window.area = bgui::dock_area::center;
         else if (window.title == tr("Hierarchy"))
             window.area = bgui::dock_area::left;
-        else if (window.title == tr("Arquivos") || window.title == tr("Debug") || window.title == tr("Animação") || window.title == tr("Cutscene"))
+        else if (window.title == tr("Arquivos") || window.title == tr("Debug") || window.title == tr("Animação"))
             window.area = bgui::dock_area::bottom;
         else if (window.title == tr("Inspector") || window.title == tr("Profiler"))
             window.area = bgui::dock_area::right;
@@ -1714,7 +1687,7 @@ void editor_ui::apply_layout(bool wide) {
             documents.push_back(window.title);
         }
     }
-    configuration.tab_groups.push_back({tr("Arquivos"), tr("Arquivos"), {tr("Arquivos"), tr("Debug"), tr("Animação"), tr("Cutscene")}});
+    configuration.tab_groups.push_back({tr("Arquivos"), tr("Arquivos"), {tr("Arquivos"), tr("Debug"), tr("Animação")}});
     configuration.tab_groups.push_back({tr("Scene"), tr("Scene"), {tr("Scene"), tr("Game")}});
     configuration.tab_groups.push_back({tr("Inspector"), tr("Inspector"), {tr("Inspector"), tr("Profiler")}});
     if (documents.size() > 1)
@@ -1762,7 +1735,6 @@ void editor_ui::open_command_palette() {
         {"Física global", [this] { open_global_physics_modal(); }},
         {"Exportar jogo", [this] { open_build_modal(); }},
         {"Animação", [this] { if (m_animation_callback) m_animation_callback(); }},
-        {"Cutscene", [this] { if (m_cutscene_callback) m_cutscene_callback(); }},
         {"Workspace: Editor", [this] { set_workspace_mode(editor_workspace_mode::editor); }},
         {"Workspace: Modelos", [this] { set_workspace_mode(editor_workspace_mode::model_editing); }},
         {"Workspace: Cenas", [this] { set_workspace_mode(editor_workspace_mode::scene_management); }}

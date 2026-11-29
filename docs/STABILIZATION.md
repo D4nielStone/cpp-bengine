@@ -1213,19 +1213,3 @@ exhausted available RAM and swap.
 ### Inspector combo boxes
 
 A headless regression with 70 font entries reproduced a popup extending to y=1281 in a 240-pixel viewport. BGUI now chooses the side with space, caps the list height and allows scrolling. The seven ComboBoxTest cases passed on Linux, including popup teardown and selection callbacks.
-
-### Cutscene timeline recording, dock spacing, and fullscreen (2026-11-26)
-
-The cutscene editor now records changes to animatable properties across all
-unlocked scene entities, creating entity/component/property tracks and initial
-keyframes automatically. Recording is undoable as one edit when stopped, and
-entity names distinguish tracks in the timeline. Lua's `Cutscene` table is
-documented as a scene-level manager available from any entity script.
-
-BGUI's dock splitter width is reduced from 6 to 4 pixels; the existing
-`PinnedWindowsTileAndResizeByDraggingDividers` test checks the divider and
-resulting panel geometry. F11 is mapped by the GLFW backend and toggles the
-native editor window between fullscreen and its prior windowed geometry.
-
-Validation and interactive screenshot evidence are recorded after the
-integrated build and window review.

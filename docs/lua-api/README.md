@@ -17,7 +17,6 @@ que a contém. A implementação de referência está em
 
 8. [Variáveis compartilhadas e uniforms GLSL](./globals-and-shaders.md)
 9. [Efeitos visuais com GLSL e Lua](./visual-effects.md)
-10. [Reprodução de cutscenes](./cutscenes.md)
 
 ## Índice rápido da API
 
@@ -28,7 +27,6 @@ que a contém. A implementação de referência está em
 | Componentes | `Transform`, `Renderer`, `Rigidbody`, `Camera`, `DirectionalLight`, `PointLight`, `SpotLight`, `SoundListener`, `SoundPlayer`, `HUD`, `Animation`, `Pathfinder` |
 | Entrada e tempo | `Input.GetKey`, `Input.GetAxis`, `Input.GetMouseDelta`, `Input.SetMouseCaptured`, `Time.deltaTime`, `Time.time`, `Time.Wait(secs)` |
 | Cenas | `SceneManager.SetLoadingScreen`, `LoadScene`, `ReloadScene`, `GetActiveScene`, `IsLoading`, `GetLastError` |
-| Cutscenes | `Cutscene.Play`, `Pause`, `Resume`, `Stop`, `IsPlaying`, `GetLastError` |
 | Dados compartilhados | `Globals.Set`, `Get`, `Has`, `Remove`, `Clear` |
 | Shaders | `Shader.GetUniforms`, `Renderer:SetShader`, `SetUniform`, `RemoveUniform`, `Camera.postProcessShader`, `Camera:SetUniform`, `RemoveUniform` |
 | Diagnóstico | `Debug.Log`, `print` |

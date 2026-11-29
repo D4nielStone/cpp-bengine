@@ -9,8 +9,5 @@ struct scene_control {
     bool loading{false};
     std::function<bool(const std::string&)> load;
     std::function<bool(const std::string&)> set_loading_screen;
-    std::function<bool(const std::string&)> play_cutscene;
-    std::function<bool()> pause_cutscene, resume_cutscene, stop_cutscene, cutscene_is_playing;
-    std::function<std::string()> cutscene_error;
 };
 }

@@ -71,5 +71,3 @@ if(BENGINE_DISTRIBUTION_BUILD AND MSVC)
     include(InstallRequiredSystemLibraries)
     file(WRITE "${CMAKE_BINARY_DIR}/msvc-runtime-libraries.txt" "${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS}")
 endif()
-
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)

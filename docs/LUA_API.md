@@ -44,7 +44,6 @@ Consulte:
 - [Entrada, tempo e depuração](./lua-api/input-time-debug.md)
 - [Propriedades configuráveis no Inspector](./lua-api/script-properties.md)
 - [Compatibilidade, recursos e limitações](./lua-api/compatibility.md)
-- [Reprodução de cutscenes](./lua-api/cutscenes.md)
 
 ## Sombras em tempo real
 

@@ -12,11 +12,9 @@
 #include "systems/render_system.hpp"
 #include "systems/ui_system.hpp"
 #include "project/project_persistence_system.hpp"
-#include "project/cutscene_system.hpp"
 #include "systems/system.hpp"
 
 #include <bgui.hpp>
-#include <optional>
 #include <os/resource_files.hpp>
 #include <elem/image.hpp>
 #include <elem/text.hpp>
@@ -288,22 +286,12 @@ int main(const int argc, char** argv) {
             initial_scene = snapshot["runtime_source_scene"].GetString();
         }
     }
-    const auto root_path = std::filesystem::absolute(scene_project).parent_path();
-    auto cutscenes = std::make_shared<editor::ui::cutscene_system>(
-        root_path, [&window] { return window.delta_time(); });
     std::optional<editor::ui::loading_screen> transition_screen;
     if (!project_path.empty()) {
         registry->scenes = std::make_shared<commons::scene_control>();
         auto control = registry->scenes;
+        const auto root_path = std::filesystem::absolute(scene_project).parent_path();
         control->active = initial_scene.lexically_relative(root_path).generic_string();
-        control->play_cutscene = [cutscenes, registry](const std::string& path) {
-            return cutscenes->play(path, registry);
-        };
-        control->pause_cutscene = [cutscenes] { return cutscenes->pause(); };
-        control->resume_cutscene = [cutscenes] { return cutscenes->resume(); };
-        control->stop_cutscene = [cutscenes] { return cutscenes->stop(); };
-        control->cutscene_is_playing = [cutscenes] { return cutscenes->is_playing(); };
-        control->cutscene_error = [cutscenes] { return cutscenes->last_error(); };
         control->set_loading_screen = [&, root_path, weak = std::weak_ptr(control)](const std::string& name) {
             auto scenes = weak.lock();
             if (!scenes) return false;
@@ -344,9 +332,8 @@ int main(const int argc, char** argv) {
             }
             control->loading = true;
             control->last_error.clear();
-            window.defer([&, control, relative, root_path, scripts, sound, cutscenes] {
+            window.defer([&, control, relative, root_path, scripts, sound] {
                 try {
-                    cutscenes->stop();
                     const auto target = root_path / relative;
                     const bool loaded = transition_screen
                         ? editor::ui::run_project_with_modal(*project, scene_project, control->last_error,
@@ -378,7 +365,6 @@ int main(const int argc, char** argv) {
     window.add(scripts);
     window.add(physics_system);
     window.add(sound);
-    window.add(cutscenes);
     if (!script_log_path.empty() && test_spec_path.empty()) window.add<runtime_preview_publisher>(project_path + ".preview");
     window.add<commons::animation_system>([&window] { return window.delta_time(); });
     window.add(render_system);
@@ -393,12 +379,6 @@ int main(const int argc, char** argv) {
     if (registry->scenes) {
         registry->scenes->load = {};
         registry->scenes->set_loading_screen = {};
-        registry->scenes->play_cutscene = {};
-        registry->scenes->pause_cutscene = {};
-        registry->scenes->resume_cutscene = {};
-        registry->scenes->stop_cutscene = {};
-        registry->scenes->cutscene_is_playing = {};
-        registry->scenes->cutscene_error = {};
     }
     for (const auto& [path, chrome] : {std::pair{profile_json, false}, std::pair{profile_trace, true}}) {
         if (path.empty()) continue;

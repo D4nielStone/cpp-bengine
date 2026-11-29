@@ -661,54 +661,6 @@ TEST_F(EditorAssetWorkflowTest, MovingTheMainSceneUpdatesProjectAndMarker) {
     EXPECT_EQ(editor::ui::project_files::read(folder / ".bengine-main-scene"), "scenes/main.scene\n");
 }
 
-TEST_F(EditorAssetWorkflowTest, RenamingAFileUpdatesSceneReferences) {
-    std::ofstream(folder / "Move.lua") << "function update() end";
-    std::ofstream(folder / "main.scene") << R"({"scripts":["Move.lua"]})";
-    editor::ui::files_view files(folder);
-
-    const auto renamed = files.rename_file(folder / "Move.lua", "Renamed.lua");
-
-    EXPECT_EQ(renamed, folder / "Renamed.lua");
-    EXPECT_FALSE(std::filesystem::exists(folder / "Move.lua"));
-    rapidjson::Document scene;
-    scene.Parse(editor::ui::project_files::read(folder / "main.scene").c_str());
-    ASSERT_FALSE(scene.HasParseError());
-    EXPECT_STREQ(scene["scripts"][0].GetString(), "Renamed.lua");
-}
-
-TEST_F(EditorAssetWorkflowTest, MovingAFolderUpdatesReferencesAndMainSceneMarker) {
-    std::filesystem::create_directories(folder / "assets");
-    std::filesystem::create_directory(folder / "destination");
-    std::ofstream(folder / "assets/main.scene") << R"({"entities":[],"scripts":["assets/script.lua"]})";
-    std::ofstream(folder / "assets/script.lua") << "function update() end";
-    std::ofstream(folder / "assets/Material.bmat") << R"({"material":"../shared/texture.png"})";
-    std::filesystem::create_directory(folder / "shared");
-    std::ofstream(folder / "shared/texture.png") << "texture";
-    std::ofstream(folder / "project.bengine") << R"({"scene":"assets/main.scene","scripts":["assets/script.lua"]})";
-    std::ofstream(folder / ".bengine-main-scene") << "assets/main.scene\n";
-    editor::ui::files_view files(folder);
-
-    const auto moved = files.move_directory(folder / "assets", folder / "destination");
-
-    EXPECT_EQ(moved, folder / "destination/assets");
-    EXPECT_TRUE(std::filesystem::is_regular_file(moved / "main.scene"));
-    rapidjson::Document moved_scene;
-    moved_scene.Parse(editor::ui::project_files::read(moved / "main.scene").c_str());
-    ASSERT_FALSE(moved_scene.HasParseError());
-    EXPECT_STREQ(moved_scene["scripts"][0].GetString(), "destination/assets/script.lua");
-    rapidjson::Document material;
-    material.Parse(editor::ui::project_files::read(moved / "Material.bmat").c_str());
-    ASSERT_FALSE(material.HasParseError());
-    EXPECT_STREQ(material["material"].GetString(), "../../shared/texture.png");
-    rapidjson::Document project;
-    project.Parse(editor::ui::project_files::read(folder / "project.bengine").c_str());
-    ASSERT_FALSE(project.HasParseError());
-    EXPECT_STREQ(project["scene"].GetString(), "destination/assets/main.scene");
-    EXPECT_STREQ(project["scripts"][0].GetString(), "destination/assets/script.lua");
-    EXPECT_EQ(editor::ui::project_files::read(folder / ".bengine-main-scene"),
-        "destination/assets/main.scene\n");
-}
-
 TEST_F(EditorAssetWorkflowTest, FailedReferenceStagingLeavesTheFileAndBlockingDirectoryUntouched) {
     std::filesystem::create_directory(folder / "destination");
     std::ofstream(folder / "Move.lua") << "function update() end";

@@ -50,8 +50,7 @@ if(BUILD_MCP)
 endif()
 
 if(BUILD_RUNTIME OR BUILD_EDITOR OR BUILD_TESTING OR BUILD_MCP)
-    add_library(project_persistence STATIC project/project_persistence_system.cpp
-        project/cutscene_asset.cpp project/cutscene_system.cpp)
+    add_library(project_persistence STATIC project/project_persistence_system.cpp)
     target_include_directories(project_persistence PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/project)
     target_link_libraries(project_persistence PUBLIC commons)
 endif()

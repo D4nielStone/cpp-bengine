@@ -9,6 +9,3 @@ target_link_libraries(bengine_profiler_benchmark PRIVATE commons)
 
 add_executable(bengine_foliage_benchmark foliage_benchmark.cpp)
 target_link_libraries(bengine_foliage_benchmark PRIVATE commons)
-
-add_executable(bengine_ecs_benchmark ecs_benchmark.cpp)
-target_link_libraries(bengine_ecs_benchmark PRIVATE commons)

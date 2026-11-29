@@ -746,32 +746,6 @@ void setUpApi(sol::state& lua, const std::shared_ptr<ecs>& registry, std::uint32
         auto control = script_scenes(state);
         return control && control->loading;
     });
-    auto cutscenes = lua.create_named_table("Cutscene");
-    cutscenes.set_function("Play", +[](const std::string& path, sol::this_state state) {
-        auto control = script_scenes(state);
-        return control && control->play_cutscene && control->play_cutscene(path);
-    });
-    cutscenes.set_function("Pause", +[](sol::this_state state) {
-        auto control = script_scenes(state);
-        return control && control->pause_cutscene && control->pause_cutscene();
-    });
-    cutscenes.set_function("Resume", +[](sol::this_state state) {
-        auto control = script_scenes(state);
-        return control && control->resume_cutscene && control->resume_cutscene();
-    });
-    cutscenes.set_function("Stop", +[](sol::this_state state) {
-        auto control = script_scenes(state);
-        return control && control->stop_cutscene && control->stop_cutscene();
-    });
-    cutscenes.set_function("IsPlaying", +[](sol::this_state state) {
-        auto control = script_scenes(state);
-        return control && control->cutscene_is_playing && control->cutscene_is_playing();
-    });
-    cutscenes.set_function("GetLastError", +[](sol::this_state state) {
-        auto control = script_scenes(state);
-        return control && control->cutscene_error ? control->cutscene_error() :
-            std::string("Cutscene runtime is unavailable.");
-    });
     lua["gameObject"] = game_object{registry, id};
     lua["transform"] = registry ? registry->get<transform>(id) : nullptr;
     auto bubble = lua["bubble"].get<sol::table>();

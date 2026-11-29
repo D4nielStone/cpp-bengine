@@ -157,10 +157,6 @@ void window::refresh() {
         return;
     }
 
-    const bool fullscreen_key_down = bgui::get_pressed(bgui::input_key::f11);
-    if (fullscreen_key_down && !m_fullscreen_key_down) toggle_fullscreen();
-    m_fullscreen_key_down = fullscreen_key_down;
-
     if (m_file_drop_bridge) m_file_drop_bridge->poll_events();
     auto drops = std::move(m_pending_drops);
     m_pending_drops.clear();
@@ -203,27 +199,6 @@ void window::reopen() {
 void window::resize(const int width, const int height) {
     if (m_window && width > 0 && height > 0)
         glfwSetWindowSize(m_window, width, height);
-}
-
-void window::toggle_fullscreen() {
-    if (!m_window) return;
-    if (m_fullscreen) {
-        glfwSetWindowMonitor(m_window, nullptr, m_windowed_x, m_windowed_y,
-            m_windowed_width, m_windowed_height, GLFW_DONT_CARE);
-        m_fullscreen = false;
-        return;
-    }
-
-    glfwGetWindowPos(m_window, &m_windowed_x, &m_windowed_y);
-    glfwGetWindowSize(m_window, &m_windowed_width, &m_windowed_height);
-    auto* monitor = glfwGetPrimaryMonitor();
-    const auto* mode = monitor ? glfwGetVideoMode(monitor) : nullptr;
-    if (!monitor || !mode) return;
-    int monitor_x{}, monitor_y{};
-    glfwGetMonitorPos(monitor, &monitor_x, &monitor_y);
-    glfwSetWindowMonitor(m_window, monitor, monitor_x, monitor_y,
-        mode->width, mode->height, mode->refreshRate);
-    m_fullscreen = true;
 }
 
 void window::close_callback(GLFWwindow* native_window) {
