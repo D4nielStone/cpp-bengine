@@ -1,0 +1,73 @@
+{
+    "format": "bengine-material",
+    "version": 1,
+    "vertex_shader": "",
+    "fragment_shader": "",
+    "uniforms": {
+        "material.albedo": {
+            "type": 6,
+            "value": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ]
+        },
+        "material.ao": {
+            "type": 0,
+            "value": [
+                1.0
+            ]
+        },
+        "material.metallic": {
+            "type": 0,
+            "value": [
+                0.0
+            ]
+        },
+        "material.roughness": {
+            "type": 0,
+            "value": [
+                0.5
+            ]
+        },
+        "use_tex_albedo": {
+            "type": 2,
+            "value": true
+        },
+        "use_tex_ao": {
+            "type": 2,
+            "value": false
+        },
+        "use_tex_height": {
+            "type": 2,
+            "value": false
+        },
+        "use_tex_metallic": {
+            "type": 2,
+            "value": true
+        },
+        "use_tex_normal": {
+            "type": 2,
+            "value": false
+        },
+        "use_tex_roughness": {
+            "type": 2,
+            "value": true
+        }
+    },
+    "textures": {
+        "tex_albedo": {
+            "filtering": 0,
+            "path": "38d04f15b022b3af.jpg"
+        },
+        "tex_metallic": {
+            "filtering": 0,
+            "path": "842b27c79ddc8c0d.png"
+        },
+        "tex_roughness": {
+            "filtering": 0,
+            "path": "842b27c79ddc8c0d.png"
+        }
+    }
+}

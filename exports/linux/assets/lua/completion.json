@@ -1,0 +1,708 @@
+{
+  "root": [
+    "Color",
+    "Cutscene",
+    "Debug",
+    "Destroy",
+    "GameObject",
+    "Globals",
+    "Shader",
+    "Input",
+    "SceneManager",
+    "Time",
+    "Vector3",
+    "bubble",
+    "gameObject",
+    "transform",
+    "print",
+    "setup",
+    "update"
+  ],
+  "members": {
+    "Debug.": [
+      "Log"
+    ],
+    "GameObject.": [
+      "Find"
+    ],
+    "Globals.": [
+      "Clear",
+      "Get",
+      "Has",
+      "Remove",
+      "Set"
+    ],
+    "Input.": [
+      "GetAxis",
+      "GetKey",
+      "GetMouseDelta",
+      "SetMouseCaptured"
+    ],
+    "SceneManager.": [
+      "GetActiveScene",
+      "GetLastError",
+      "IsLoading",
+      "LoadScene",
+      "SetLoadingScreen",
+      "ReloadScene"
+    ],
+    "Cutscene.": [
+      "GetLastError",
+      "IsPlaying",
+      "Pause",
+      "Play",
+      "Resume",
+      "Stop"
+    ],
+    "Shader.": [
+      "GetUniforms"
+    ],
+    "Time.": [
+      "deltaTime",
+      "time",
+      "Wait"
+    ],
+    "Vector3.": [
+      "cross",
+      "distance",
+      "dot",
+      "length",
+      "lerp",
+      "normalized"
+    ],
+    "animation.": [
+      "CrossFade",
+      "Pause",
+      "Play",
+      "Seek",
+      "SetSpeed",
+      "Stop",
+      "isBlending",
+      "isPlaying",
+      "speed",
+      "time"
+    ],
+    "animation:": [
+      "CrossFade",
+      "Pause",
+      "Play",
+      "Seek",
+      "SetSpeed",
+      "Stop"
+    ],
+    "bubble.": [
+      "delta_time",
+      "entity",
+      "input",
+      "log",
+      "meuID",
+      "transform"
+    ],
+    "bubble.entity.": [
+      "get_position",
+      "remove_physics",
+      "set_visible"
+    ],
+    "bubble.input.": [
+      "is_key_down",
+      "mouse_delta",
+      "set_mouse_captured"
+    ],
+    "bubble.transform.": [
+      "get_position",
+      "get_rotation",
+      "move_forward",
+      "move_right",
+      "set_rotation"
+    ],
+    "camera.": [
+      "RemoveUniform",
+      "SetUniform",
+      "aspect",
+      "backgroundColor",
+      "farClipPlane",
+      "fieldOfView",
+      "fogColor",
+      "fogDensity",
+      "fogEnabled",
+      "forward",
+      "nearClipPlane",
+      "orthographic",
+      "orthographicSize",
+      "postProcessPasses",
+      "postProcessShader",
+      "screenToWorld",
+      "skyboxImage",
+      "traceRay",
+      "useSkybox",
+      "viewportHeight",
+      "viewportWidth",
+      "worldToScreen"
+    ],
+    "camera:": [
+      "RemoveUniform",
+      "SetUniform",
+      "screenToWorld",
+      "traceRay",
+      "worldToScreen"
+    ],
+    "color.": [
+      "a",
+      "b",
+      "g",
+      "r"
+    ],
+    "directionalLight.": [
+      "ambient",
+      "color",
+      "direction",
+      "intensity",
+      "shadowBias",
+      "shadowDistance",
+      "shadowStrength",
+      "shadows"
+    ],
+    "gameObject.": [
+      "AddHUD",
+      "GetComponent",
+      "IsCollidingWith",
+      "IsDescendantOf",
+      "IsOverlappingTrigger",
+      "SetParent",
+      "id",
+      "transform"
+    ],
+    "gameObject:": [
+      "AddHUD",
+      "GetComponent",
+      "IsCollidingWith",
+      "IsDescendantOf",
+      "IsOverlappingTrigger",
+      "SetParent"
+    ],
+    "hud.": [
+      "Add",
+      "Find",
+      "Get",
+      "count",
+      "enabled"
+    ],
+    "hud:": [
+      "Add",
+      "Find",
+      "Get"
+    ],
+    "hudElement.": [
+      "ConsumeClick",
+      "SetScreenPosition",
+      "absolute",
+      "alignment",
+      "anchorX",
+      "anchorY",
+      "background",
+      "borderColor",
+      "borderRadius",
+      "borderSize",
+      "callback",
+      "color",
+      "font",
+      "height",
+      "hoverColor",
+      "id",
+      "image",
+      "margin",
+      "opacity",
+      "padding",
+      "position",
+      "pressedColor",
+      "relative",
+      "scale",
+      "shader",
+      "text",
+      "visible",
+      "width"
+    ],
+    "hudElement:": [
+      "ConsumeClick",
+      "SetScreenPosition"
+    ],
+    "pathfinder.": [
+      "Clear",
+      "Configure",
+      "FindPath",
+      "GetPath"
+    ],
+    "pathfinder:": [
+      "Clear",
+      "Configure",
+      "FindPath",
+      "GetPath"
+    ],
+    "pointLight.": [
+      "color",
+      "constant",
+      "intensity",
+      "linear",
+      "position",
+      "quadratic"
+    ],
+    "renderer.": [
+      "ClearFoliage",
+      "ConfigureFoliage",
+      "GetInstance",
+      "GetInstanceCount",
+      "RemoveUniform",
+      "SetInstance",
+      "SetInstances",
+      "SetShader",
+      "SetUniform",
+      "castShadows",
+      "enabled",
+      "localInstances",
+      "receiveShadows",
+      "visible"
+    ],
+    "renderer:": [
+      "ClearFoliage",
+      "ConfigureFoliage",
+      "GetInstance",
+      "GetInstanceCount",
+      "RemoveUniform",
+      "SetInstance",
+      "SetInstances",
+      "SetShader",
+      "SetUniform"
+    ],
+    "rigidbody.": [
+      "AddForce",
+      "SetAngularFactor",
+      "SetLinearFactor",
+      "friction",
+      "mass",
+      "restitution",
+      "velocity"
+    ],
+    "rigidbody:": [
+      "AddForce",
+      "SetAngularFactor",
+      "SetLinearFactor"
+    ],
+    "soundListener.": [
+      "enabled"
+    ],
+    "soundPlayer.": [
+      "Pause",
+      "Play",
+      "Resume",
+      "Stop",
+      "clip",
+      "isPlaying",
+      "looping",
+      "pitch",
+      "playOnAwake",
+      "radius",
+      "volume"
+    ],
+    "spotLight.": [
+      "color",
+      "constant",
+      "direction",
+      "innerCutoff",
+      "intensity",
+      "linear",
+      "outerCutoff",
+      "position",
+      "quadratic",
+      "shadowBias",
+      "shadowDistance",
+      "shadowStrength",
+      "shadows",
+      "worldDirection",
+      "worldPosition"
+    ],
+    "spotLight:": [
+      "GetWorldDirection",
+      "SetInnerCutoff",
+      "SetOuterCutoff"
+    ],
+    "transform.": [
+      "Rotate",
+      "Translate",
+      "eulerAngles",
+      "localEulerAngles",
+      "localPosition",
+      "localScale",
+      "position"
+    ],
+    "transform:": [
+      "Rotate",
+      "Translate"
+    ],
+    "vector3.": [
+      "cross",
+      "distance",
+      "dot",
+      "length",
+      "lerp",
+      "normalized",
+      "x",
+      "y",
+      "z"
+    ],
+    "vector3:": [
+      "cross",
+      "distance",
+      "dot",
+      "length",
+      "lerp",
+      "normalized"
+    ]
+  },
+  "details": {
+    "Time.Wait": {
+      "kind": "function",
+      "detail": "(secs)",
+      "description": "Aguarda segundos de jogo e continua na linha seguinte."
+    },
+    "camera.backgroundColor": {
+      "description": "Cor do céu. Câmeras novas usam cinza neutro: Color(0.16, 0.16, 0.16, 1). Cenas existentes preservam suas cores."
+    },
+    "Debug.Log": {
+      "kind": "function",
+      "detail": "(message)",
+      "description": "Escreve uma mensagem no console."
+    },
+    "update": {
+      "kind": "function",
+      "detail": "()"
+    },
+    "setup": {
+      "kind": "function",
+      "detail": "()"
+    },
+    "Input.GetKey": {
+      "kind": "function",
+      "detail": "(key)",
+      "description": "true enquanto a tecla mapeada está pressionada."
+    },
+    "Input.GetAxis": {
+      "kind": "function",
+      "detail": "(name)",
+      "description": "Eixos Horizontal e Vertical, derivados de D/A e W/S. Nomes diferentes retornam 0."
+    },
+    "Input.GetMouseDelta": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Deslocamento X e Y desde a leitura anterior."
+    },
+    "Input.SetMouseCaptured": {
+      "kind": "function",
+      "detail": "(captured)",
+      "description": "Captura/oculta o cursor quando verdadeiro; restaura quando falso."
+    },
+    "Globals.Set": {
+      "kind": "function",
+      "detail": "(nome, valor)",
+      "description": "Grava uma cópia do valor; nil remove a chave."
+    },
+    "Globals.Get": {
+      "kind": "function",
+      "detail": "(nome)",
+      "description": "Retorna uma cópia ou nil se ausente."
+    },
+    "Globals.Has": {
+      "kind": "function",
+      "detail": "(nome)",
+      "description": "Consulta a existência."
+    },
+    "Globals.Remove": {
+      "kind": "function",
+      "detail": "(nome)",
+      "description": "Remove e retorna se a chave existia."
+    },
+    "Globals.Clear": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Remove todos os valores compartilhados da cena."
+    },
+    "gameObject.IsDescendantOf": {
+      "kind": "function",
+      "detail": "(other)",
+      "description": "Verifica se o objeto está abaixo de outro na hierarquia."
+    },
+    "gameObject.SetParent": {
+      "kind": "function",
+      "detail": "(parent, preserveWorld)",
+      "description": "Define um pai da mesma cena ou desvincula com nil. Retorna false se a mudança for inválida."
+    },
+    "gameObject.IsCollidingWith": {
+      "kind": "function",
+      "detail": "(other)",
+      "description": "Verifica contato entre dois colisores sólidos."
+    },
+    "gameObject.IsOverlappingTrigger": {
+      "kind": "function",
+      "detail": "(area)",
+      "description": "Verifica se o colisor do objeto sobrepõe o colisor de uma entidade marcada como Trigger."
+    },
+    "gameObject.GetComponent": {
+      "kind": "function",
+      "detail": "(\"Pathfinder\")",
+      "description": "Componente ou nil"
+    },
+    "vector3.length": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Comprimento do vetor."
+    },
+    "vector3.normalized": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Vetor unitário na mesma direção. Para o vetor zero, retorna zero."
+    },
+    "vector3.distance": {
+      "kind": "function",
+      "detail": "(b)",
+      "description": "Distância euclidiana entre dois pontos."
+    },
+    "vector3.lerp": {
+      "kind": "function",
+      "detail": "(b, t)",
+      "description": "Interpolação linear. t = 0 retorna o início e t = 1 retorna o fim. Valores fora desse intervalo extrapolam."
+    },
+    "vector3.dot": {
+      "kind": "function",
+      "detail": "(b)",
+      "description": "Produto escalar."
+    },
+    "vector3.cross": {
+      "kind": "function",
+      "detail": "(b)",
+      "description": "Produto vetorial."
+    },
+    "SceneManager.SetLoadingScreen": {
+      "kind": "function",
+      "detail": "(path)",
+      "description": "Seleciona uma imagem do projeto para as transições. Uma string vazia desativa a tela."
+    },
+    "SceneManager.LoadScene": {
+      "kind": "function",
+      "detail": "(path)",
+      "description": "true se a solicitação foi enfileirada"
+    },
+    "SceneManager.ReloadScene": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Enfileira a cena ativa novamente"
+    },
+    "SceneManager.GetActiveScene": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Caminho da cena relativo à pasta do .bengine"
+    },
+    "SceneManager.IsLoading": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Há uma solicitação pendente/em processamento"
+    },
+    "SceneManager.GetLastError": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Último erro; string vazia quando não há erro"
+    },
+    "Cutscene.Play": {
+      "kind": "function",
+      "detail": "(path)",
+      "description": "Carrega e inicia uma cutscene do projeto; retorna true em caso de sucesso"
+    },
+    "Cutscene.Pause": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Pausa a cutscene atual"
+    },
+    "Cutscene.Resume": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Retoma a cutscene pausada"
+    },
+    "Cutscene.Stop": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Interrompe a cutscene atual"
+    },
+    "Cutscene.IsPlaying": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Indica se uma cutscene está em reprodução"
+    },
+    "Cutscene.GetLastError": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Retorna o último erro ao carregar uma cutscene"
+    },
+    "GameObject.Find": {
+      "kind": "function"
+    },
+    "Shader.GetUniforms": {
+      "kind": "function"
+    },
+    "Vector3.cross": {
+      "kind": "function"
+    },
+    "Vector3.distance": {
+      "kind": "function"
+    },
+    "Vector3.dot": {
+      "kind": "function"
+    },
+    "Vector3.length": {
+      "kind": "function"
+    },
+    "Vector3.lerp": {
+      "kind": "function"
+    },
+    "Vector3.normalized": {
+      "kind": "function"
+    },
+    "animation.CrossFade": {
+      "kind": "function"
+    },
+    "animation.Pause": {
+      "kind": "function"
+    },
+    "animation.Play": {
+      "kind": "function"
+    },
+    "animation.Seek": {
+      "kind": "function"
+    },
+    "animation.SetSpeed": {
+      "kind": "function"
+    },
+    "animation.Stop": {
+      "kind": "function"
+    },
+    "camera.RemoveUniform": {
+      "kind": "function"
+    },
+    "camera.SetUniform": {
+      "kind": "function"
+    },
+    "camera.screenToWorld": {
+      "kind": "function"
+    },
+    "camera.traceRay": {
+      "kind": "function"
+    },
+    "camera.worldToScreen": {
+      "kind": "function"
+    },
+    "gameObject.AddHUD": {
+      "kind": "function"
+    },
+    "hud.Add": {
+      "kind": "function"
+    },
+    "hud.Find": {
+      "kind": "function"
+    },
+    "hud.Get": {
+      "kind": "function"
+    },
+    "hudElement.ConsumeClick": {
+      "kind": "function"
+    },
+    "hudElement.SetScreenPosition": {
+      "kind": "function"
+    },
+    "pathfinder.Clear": {
+      "kind": "function"
+    },
+    "pathfinder.Configure": {
+      "kind": "function"
+    },
+    "pathfinder.FindPath": {
+      "kind": "function"
+    },
+    "pathfinder.GetPath": {
+      "kind": "function"
+    },
+    "renderer.ClearFoliage": {
+      "kind": "function"
+    },
+    "renderer.ConfigureFoliage": {
+      "kind": "function"
+    },
+    "renderer.GetInstance": {
+      "kind": "function"
+    },
+    "renderer.GetInstanceCount": {
+      "kind": "function"
+    },
+    "renderer.RemoveUniform": {
+      "kind": "function"
+    },
+    "renderer.SetInstance": {
+      "kind": "function"
+    },
+    "renderer.SetInstances": {
+      "kind": "function"
+    },
+    "renderer.SetShader": {
+      "kind": "function"
+    },
+    "renderer.SetUniform": {
+      "kind": "function"
+    },
+    "rigidbody.AddForce": {
+      "kind": "function"
+    },
+    "rigidbody.SetAngularFactor": {
+      "kind": "function"
+    },
+    "rigidbody.SetLinearFactor": {
+      "kind": "function"
+    },
+    "soundPlayer.Pause": {
+      "kind": "function"
+    },
+    "soundPlayer.Play": {
+      "kind": "function"
+    },
+    "soundPlayer.Resume": {
+      "kind": "function"
+    },
+    "soundPlayer.Stop": {
+      "kind": "function"
+    },
+    "spotLight.GetWorldDirection": {
+      "kind": "function"
+    },
+    "spotLight.SetInnerCutoff": {
+      "kind": "function"
+    },
+    "spotLight.SetOuterCutoff": {
+      "kind": "function"
+    },
+    "transform.Rotate": {
+      "kind": "function"
+    },
+    "transform.Translate": {
+      "kind": "function"
+    }
+  },
+  "components": {
+    "Transform": "transform",
+    "Renderer": "renderer",
+    "Rigidbody": "rigidbody",
+    "DirectionalLight": "directionalLight",
+    "PointLight": "pointLight",
+    "SpotLight": "spotLight",
+    "SoundListener": "soundListener",
+    "SoundPlayer": "soundPlayer",
+    "Camera": "camera",
+    "Pathfinder": "pathfinder",
+    "Animation": "animation",
+    "HUD": "hud"
+  }
+}
