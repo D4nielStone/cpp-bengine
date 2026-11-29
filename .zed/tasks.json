@@ -1,0 +1,17 @@
+[
+  {
+    "label": "CMake: Configure",
+    "command": "cmake",
+    "args": ["-S", ".", "-B", "build", "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "allow_concurrent_runs": false
+  },
+  {
+    "label": "CMake: Build Debug",
+    "command": "cmake",
+    "args": ["--build", ".", "--config", "Debug", "--target", "all"],
+    "cwd": "$ZED_WORKTREE_ROOT/out",
+    "allow_concurrent_runs": false,
+    "hide": "never"
+  }
+]
