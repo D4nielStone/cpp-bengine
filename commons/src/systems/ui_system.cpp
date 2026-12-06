@@ -22,11 +22,21 @@ void ui_system::setup(const std::shared_ptr<ecs>&)
     bgui::set_up_gl3();
     bgui::set_font_antialiasing(true);
     bgui::set_up_freetype();
-    constexpr const char* interface_font = "Hack Nerd Font";
-    const auto font_file = "fonts/HackNerdFont-Regular.ttf";
-    auto interface_font_path = std::filesystem::path("assets") / font_file;
+    constexpr const char* code_font = "3270NerdFont";
+    constexpr const char* interface_font = "BubbleUI";
+    const auto code_font_file = "fonts/3270NerdFont-Regular.ttf";
+    auto code_font_path = std::filesystem::path("assets") / code_font_file;
+    if (!bgui::resource_files::exists(code_font_path))
+        code_font_path = std::filesystem::path(COMMONS_ASSET_DIR) / code_font_file;
+    const auto interface_font_file = "fonts/3270NerdFont-Regular.ttf";
+    auto interface_font_path = std::filesystem::path("assets") / interface_font_file;
     if (!bgui::resource_files::exists(interface_font_path))
-        interface_font_path = std::filesystem::path(COMMONS_ASSET_DIR) / font_file;
+        interface_font_path = std::filesystem::path(COMMONS_ASSET_DIR) / interface_font_file;
+    bgui::ft_load_font(
+        code_font,
+        code_font_path.string(),
+        bgui::font_manager::m_default_resolution
+    );
     bgui::ft_load_font(
         interface_font,
         interface_font_path.string(),

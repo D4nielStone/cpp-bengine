@@ -1,0 +1,9 @@
+
+CompileFlags:
+  Add:
+    - -std=c++23
+    - -Iinclude
+    - -Isrc
+
+Diagnostics:
+  MissingIncludes: Strict

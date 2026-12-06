@@ -15,6 +15,7 @@
 #include "systems/ui_system.hpp"
 
 #include "editor/panels/editor_ui.hpp"
+#include "editor/panels/window_chrome.hpp"
 #include "editor/panels/project_context_menu.hpp"
 #include "editor/systems/native_file_dialog.hpp"
 #include "editor/core/editor_context.hpp"
@@ -146,6 +147,7 @@ project_choice show_project_manager(
     manager_root = &root;
     root.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::match_parent);
     root.add_class("project-manager");
+    root.add<editor::ui::window_chrome>(window, "Bubble Engine");
     auto& header = root.add<bgui::linear>(bgui::orientation::vertical);
     header.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
     header.style.layout.padding = bgui::vec4i{24, 16, 24, 12};
@@ -181,8 +183,8 @@ project_choice show_project_manager(
     dock_layout.left_ratio = 0.27f;
     dock_layout.right_ratio = 0.25f;
     project_dock.apply_configuration(dock_layout);
-    auto& recent = project_dock.add_window("Recent Projects", bgui::dock_area::left);
-    auto& actions = project_dock.add_window("Project Setup", bgui::dock_area::center);
+    auto& recent = project_dock.add_window("Recent Projects", bgui::dock_area::left, .3f);
+    auto& actions = project_dock.add_window("Project Setup", bgui::dock_area::center, .3f);
     recent.style.layout.padding = bgui::vec4i{16, 12, 16, 16};
     auto& recent_title = bgui::panel_content(recent).add<bgui::text>("Your workspaces", 0.42f);
     recent_title.style.layout.set_margin(0, 8);
@@ -271,6 +273,7 @@ project_choice show_project_manager(
     });
     open_button.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
     open_button.style.layout.set_padding(6, 4);
+    open_button.add_class("primary");
 
     auto& create_label = bgui::panel_content(actions).add<bgui::text>("Create a new project", 0.32f);
     create_label.style.layout.set_margin(0, 8);
@@ -346,6 +349,7 @@ project_choice show_project_manager(
     });
     create_button.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
     create_button.style.layout.set_padding(6, 4);
+    create_button.add_class("primary");
     status = &bgui::panel_content(actions).add<bgui::text>("", 0.28f);
 
     auto& templates = project_dock.add_window("Templates", bgui::dock_area::right);
@@ -436,12 +440,15 @@ public:
         );
 
         m_project_persistence->set_animation_assets_provider([context=m_context] { return context->animation_assets; });
-        auto& root = bgui::get_layout().add<bgui::linear>(bgui::orientation::horizontal);
+        auto& shell = bgui::get_layout().add<bgui::linear>(bgui::orientation::vertical);
+        shell.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::match_parent);
+        auto& windowchrome = shell.add<editor::ui::window_chrome>(m_window, "");
+        auto& root = shell.add<bgui::linear>(bgui::orientation::horizontal);
         m_root = &root;
-        root.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::match_parent);
+        root.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::stretch);
         m_side_bar = &root.add<bgui::linear>(bgui::orientation::vertical);
         m_center_area = &root.add<bgui::linear>(bgui::orientation::vertical);
-        m_menu_bar = &m_center_area->add<bgui::menu_bar>(root);
+        m_menu_bar = &windowchrome.add<bgui::menu_bar>(root);
         m_dock = &m_center_area->add<bgui::dock>();
         m_model_dock = &m_center_area->add<bgui::dock>();
         m_management_dock = &m_center_area->add<bgui::dock>();
@@ -974,7 +981,8 @@ int main(int argc, char** argv) {
     commons::window window(
         "Bubble Engine " BUBBLE_VERSION_COMPLETA_STR " - Editor",
         1200,
-        600
+        600,
+        true
     );
     window.add<commons::ui_system>();
     std::optional<editor::ui::loading_screen> splash;

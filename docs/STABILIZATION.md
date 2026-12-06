@@ -1231,6 +1231,32 @@ No build headless com GCC 13, a regressão passou. Dos 20 testes de
 `InputAreaTest`, 19 passaram e `LoadsOrderedRegexHighlightRulesFromJsonAsset`
 falhou ao ler um lookbehind já presente nas regras Lua.
 
+## Sombras de janelas e layouts (2026-12-05)
+
+A BGUI agora oferece `style.visual.shadow` com deslocamento, desfoque,
+expansão e cor. Janelas flutuantes recebem sombra padrão na ordem de pintura da
+janela, para que uma sombra ao fundo não cubra janelas à frente.
+`box_shadow::above_siblings` permite que layouts elevados pintem a sombra por
+cima dos irmãos seguintes. Entities e Inspector usam essa opção em suas barras
+superiores para separar a pesquisa e as ações da lista e dos componentes.
+`bgui_core` e `editor_app` compilaram. Não executei testes automatizados nem
+fiz validação visual do editor nesta alteração.
+
+Após a revisão da sobreposição, janelas agora pintam a sombra antes do próprio
+conteúdo, preservando a ordem de foco entre janelas flutuantes. O modo
+`above_siblings` fica reservado a layouts que precisam projetar sombra sobre
+irmãos posteriores, como as barras desses dois painéis. Os dois alvos foram
+recompilados com a correção.
+
+## Conteúdo de painéis flutuantes durante o arraste (2026-12-05)
+
+Ao mover uma janela, a janela e seus ancestrais invalidavam o cache de desenho,
+mas os filhos mantinham vértices com as posições anteriores. A árvore de
+desenho reutilizava esses vértices; o problema era mais visível em painéis com
+muitos elementos. Mudanças de posição agora invalidam também os caches da
+subárvore. `bgui_core` compilou; não executei testes automatizados nem fiz
+validação visual do arraste.
+
 ## Geometria de janelas flutuantes minimizadas (2026-12-05)
 
 Ao salvar o layout com uma janela flutuante minimizada, a configuração usava
@@ -1241,3 +1267,20 @@ retângulo de restauração de janelas minimizadas ou maximizadas, e aplicar uma
 configuração restaura o estado visual da janela antes de aplicar a geometria.
 O alvo `bgui_core` foi compilado; os testes automatizados não foram executados
 nesta alteração.
+
+## Moldura própria do editor (2026-12-06)
+
+O editor agora solicita ao backend GLFW uma janela sem decoração nativa e
+desenha uma barra superior BGUI com arraste, minimizar, maximizar/restaurar e
+fechar. A opção de decoração mantém o padrão nativo em outras janelas do
+engine. A tela de projetos usa a mesma barra. O tema escuro recebeu camadas e
+acentos mais próximos do Zed, preservando cantos retos. A interface usa Inter
+Medium para dar mais corpo e definição aos rótulos; campos de edição e trechos
+de código continuam usando Hack Nerd Font. A fonte Inter e sua licença OFL
+estão incluídas nos assets.
+
+O alvo `editor_app` compilou. As telas do editor e do gerenciador de projetos
+foram abertas e capturadas em `revisao/editor-zed.png` e
+`revisao/gerenciador-zed.png`, confirmando a hierarquia de cores, a nitidez do
+texto e os três controles da barra. Os controles de janela não foram exercitados
+por clique e os testes automatizados não foram executados.

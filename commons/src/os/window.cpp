@@ -94,9 +94,9 @@ namespace {
     }
 }
 
-window::window(const std::string& title, const int width, const int height)
+window::window(const std::string& title, const int width, const int height, const bool custom_chrome)
     : m_ecs(std::make_shared<ecs>()) {
-    m_window = bgui::set_up_glfw(width, height, title.c_str());
+    m_window = bgui::set_up_glfw(width, height, title.c_str(), 0, nullptr, nullptr, !custom_chrome);
     glfwSetWindowUserPointer(m_window, this);
     bgui::style_manager::get_instance().apply_theme(editor_theme());
 
@@ -199,6 +199,25 @@ void window::reopen() {
 void window::resize(const int width, const int height) {
     if (m_window && width > 0 && height > 0)
         glfwSetWindowSize(m_window, width, height);
+}
+
+void window::minimize() {
+    if (m_window) glfwIconifyWindow(m_window);
+}
+
+void window::toggle_maximize() {
+    if (!m_window) return;
+    if (!m_maximized) {
+        glfwGetWindowPos(m_window, &m_restore_x, &m_restore_y);
+        glfwGetWindowSize(m_window, &m_restore_width, &m_restore_height);
+        glfwMaximizeWindow(m_window);
+        m_maximized = true;
+    } else {
+        glfwRestoreWindow(m_window);
+        glfwSetWindowPos(m_window, m_restore_x, m_restore_y);
+        glfwSetWindowSize(m_window, m_restore_width, m_restore_height);
+        m_maximized = false;
+    }
 }
 
 void window::close_callback(GLFWwindow* native_window) {

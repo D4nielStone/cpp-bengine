@@ -21,7 +21,7 @@ namespace COMMONS_NS {
     namespace detail { class file_drop_bridge; }
     class window final {
     public:
-        window(const std::string& title, int width = 1200, int height = 600);
+        window(const std::string& title, int width = 1200, int height = 600, bool custom_chrome = false);
         ~window();
 
         window(const window&) = delete;
@@ -48,6 +48,8 @@ namespace COMMONS_NS {
         void close();
         void reopen();
         void resize(int width, int height);
+        void minimize();
+        void toggle_maximize();
         using file_drop_callback = std::function<void(const std::vector<std::filesystem::path>&, int, int)>;
         void set_file_drop_callback(file_drop_callback callback);
         bool file_drag_hovered() const;
@@ -71,6 +73,8 @@ namespace COMMONS_NS {
         std::vector<pending_drop> m_pending_drops;
         time m_time;
         bool m_looping{false};
+        bool m_maximized{false};
+        int m_restore_x{0}, m_restore_y{0}, m_restore_width{0}, m_restore_height{0};
         std::vector<std::function<void()>> m_deferred;
     };
 }

@@ -10,16 +10,7 @@
 
 namespace editor::ui {
 void editor_ui::setup_sidebar(bgui::linear& side_bar) {
-    side_bar.style.visual.background.normal =
-        bgui::color{0.055f, 0.055f, 0.055f, 1.f};
-    side_bar.style.visual.visible = true;
-    side_bar.style.visual.border_radius = 9.f;
-    side_bar.style.layout.padding = bgui::vec4i{0, 0, 0, 0};
-    side_bar.style.layout.require_width(bgui::mode::pixel, 36.f);
-    side_bar.style.layout.align = bgui::vec<2, bgui::alignment>{
-        bgui::alignment::start, bgui::alignment::center
-    };
-
+    side_bar.add_class("editor-ui-sidebar");
     auto add_vertical_spacer = [&side_bar]() {
         auto& spacer = side_bar.add<bgui::linear>();
         spacer.style.layout.require_mode(
@@ -77,13 +68,13 @@ void editor_ui::setup_sidebar(bgui::linear& side_bar) {
         m_workspace_navigation.buttons[index] = &button;
         const bool selected = index == 0;
         icon.style.visual.text.normal = selected
-            ? bgui::color{1.f, 1.f, 1.f, 1.f}
+            ? bgui::color{0.78f, 0.79f, 1.f, 1.f}
             : bgui::color{0.65f, 0.65f, 0.65f, 1.f};
         button.style.visual.background.normal = selected
-            ? bgui::color{.22f, .22f, .22f, 1.f}
+            ? bgui::color{.18f, .18f, .22f, 1.f}
             : bgui::color{0.f, 0.f, 0.f, 0.f};
-        button.style.visual.background.hover = bgui::color{.26f, .26f, .26f, 1.f};
-        button.style.visual.border_radius = 8.f;
+        button.style.visual.background.hover = bgui::color{.20f, .20f, .24f, 1.f};
+        button.style.visual.border_radius = 2.f;
     };
     add_workspace_button("home", editor_workspace_mode::editor, 0);
     add_workspace_button(

@@ -114,7 +114,7 @@ void run(std::ostream& out,int frames,int warmup,const std::string& selected) {
         bgui::get_context().m_size={1280,720};
         bgui::get_context().m_mouse_position={-100,-100};
         bgui::style_manager::get_instance().apply_theme(bgui::dark_theme());
-        const auto& font = bgui::ft_load_font("benchmark",std::string(COMMONS_ASSET_DIR)+"/fonts/HackNerdFont-Regular.ttf",40);
+        const auto& font = bgui::ft_load_font("benchmark",std::string(COMMONS_ASSET_DIR)+"/fonts/3270NerdFont-Regular.ttf",40);
         if (font.chs.find(U'A') == font.chs.end())
             throw std::runtime_error("Benchmark font glyphs were not loaded");
         bgui::font_manager::get_instance().set_default_font("benchmark");

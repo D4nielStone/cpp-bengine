@@ -91,9 +91,8 @@ constexpr const char* icon_play = "\xef\x81\x8b";
 constexpr const char* icon_stop = "\xef\x81\x8d";
 constexpr const char* icon_pause = "\xef\x81\x8c";
 
-// Cores no estilo Unity
-const bgui::color play_normal   {0.220f, 0.220f, 0.220f, 1.f}; // #383838
-const bgui::color play_hover    {0.310f, 0.310f, 0.310f, 1.f}; // #4F4F4F
+const bgui::color play_normal   {0.220f, 0.220f, 0.220f, 1.f};
+const bgui::color play_hover    {0.310f, 0.310f, 0.310f, 1.f};
 const bgui::color play_pressed  {0.160f, 0.160f, 0.160f, 1.f};
 const bgui::color playing_normal{0.300f, 0.300f, 0.300f, 1.f};
 const bgui::color playing_hover {0.360f, 0.360f, 0.360f, 1.f};
@@ -290,13 +289,13 @@ void editor_ui::set_workspace_mode(editor_workspace_mode mode) {
     };
     for (std::size_t index = 0; index < modes.size(); ++index) {
         const bool selected = selected_mode == modes[index];
-        m_workspace_navigation.icons[index]->style.visual.text.normal =
-            selected ? selected_icon_color : icon_color;
+        m_workspace_navigation.icons[index]->style.visual.text.normal = selected
+            ? bgui::color{0.78f, 0.79f, 1.f, 1.f} : icon_color;
         m_workspace_navigation.icons[index]->mark_style_dirty();
         m_workspace_navigation.buttons[index]->style.visual.background.normal = selected
-            ? bgui::color{.22f, .22f, .22f, 1.f} : bgui::color{0.f, 0.f, 0.f, 0.f};
-        m_workspace_navigation.buttons[index]->style.visual.background.hover = bgui::color{.26f, .26f, .26f, 1.f};
-        m_workspace_navigation.buttons[index]->style.visual.border_radius = 8.f;
+            ? bgui::color{.18f, .18f, .22f, 1.f} : bgui::color{0.f, 0.f, 0.f, 0.f};
+        m_workspace_navigation.buttons[index]->style.visual.background.hover = bgui::color{.20f, .20f, .24f, 1.f};
+        m_workspace_navigation.buttons[index]->style.visual.border_radius = 2.f;
         m_workspace_navigation.buttons[index]->mark_style_dirty();
     }
 }

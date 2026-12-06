@@ -207,7 +207,7 @@ def main():
             atomic_write(raw_path, json.dumps(run, indent=2, allow_nan=False) + "\n")
     environment, scenarios = aggregate(runs)
     environment.update(cpu=cpu_name(), os=platform.platform(), machine=platform.machine(),
-                       font_sha256=hashlib.sha256((ROOT / "commons/assets/fonts/HackNerdFont-Regular.ttf").read_bytes()).hexdigest())
+                       font_sha256=hashlib.sha256((ROOT / "commons/assets/fonts/3270NerdFont-Regular.ttf").read_bytes()).hexdigest())
     environment["software_rendering"] = any(name in environment["gpu_renderer"].lower() for name in ("llvmpipe", "softpipe", "software"))
     report = dict(schema_version=1, release=args.release, created_utc=datetime.datetime.now(datetime.timezone.utc).isoformat(),
                   commit=git("rev-parse", "HEAD"), bgui_commit=git("rev-parse", "HEAD", directory=ROOT / "external/cpp-bgui"),

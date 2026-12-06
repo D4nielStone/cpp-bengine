@@ -130,6 +130,7 @@ public:
             bgui::mode::wrap_content
         );
         m_toolbar->style.layout.padding = bgui::vec4i{4, 3, 4, 3};
+        m_toolbar->style.visual.shadow = bgui::box_shadow{{0.f, 2.f}, 7.f, 0.f, {0.f, 0.f, 0.f, .32f}, true};
 
         m_refresh_requested = true;
     }
