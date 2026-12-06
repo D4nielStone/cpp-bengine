@@ -35,6 +35,17 @@ TEST(LuaCompletion, SuggestsVectorHelpersForTheTypeAndLocalValues) {
     EXPECT_EQ(result->members, (std::vector<std::string>{"length", "lerp"}));
 }
 
+TEST(LuaCompletion, SuggestsStandardMathFunctionsAndLerp) {
+    auto result = complete_lua("math.", 5);
+    ASSERT_TRUE(result);
+    EXPECT_NE(std::find(result->members.begin(), result->members.end(), "abs"), result->members.end());
+    EXPECT_NE(std::find(result->members.begin(), result->members.end(), "lerp"), result->members.end());
+    result = complete_lua("math.le", 7);
+    ASSERT_TRUE(result);
+    EXPECT_EQ(result->members, (std::vector<std::string>{"lerp"}));
+    EXPECT_NE(result->description("lerp").find("dois números"), std::string::npos);
+}
+
 TEST(LuaCompletion, IgnoresUnknownObjectsCommentsAndStrings) {
     for (const std::string source : {"unknown.", "-- Input.", "print('Input.", "[[transform:", "--[[\nInput.", "Time:"})
         EXPECT_FALSE(complete_lua(source, source.size())) << source;

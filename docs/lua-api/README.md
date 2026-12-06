@@ -22,7 +22,7 @@ que a contém. A implementação de referência está em
 
 | Categoria | Símbolos |
 |---|---|
-| Valores | `Vector3`, `Color` |
+| Valores | `Vector3`, `Color`, `math.lerp(a, b, t)` |
 | Entidades | `gameObject`, `GameObject.Find`, `GetComponent`, `SetParent`, `IsCollidingWith`, `IsOverlappingTrigger`, `Destroy` |
 | Componentes | `Transform`, `Renderer`, `Rigidbody`, `Camera`, `DirectionalLight`, `PointLight`, `SpotLight`, `SoundListener`, `SoundPlayer`, `HUD`, `Animation`, `Pathfinder` |
 | Entrada e tempo | `Input.GetKey`, `Input.GetAxis`, `Input.GetMouseDelta`, `Input.SetMouseCaptured`, `Time.deltaTime`, `Time.time`, `Time.Wait(secs)` |

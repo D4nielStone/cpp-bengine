@@ -174,16 +174,18 @@ namespace {
 
         const auto clip = camera.projMatriz * camera.viewMatrix * glm::vec4(world.x, world.y, world.z, 1.f);
 
-        if (clip.w <= 0.0001f)
+        if (!std::isfinite(clip.x) || !std::isfinite(clip.y) || !std::isfinite(clip.w) || clip.w <= 0.0001f)
             return false;
 
         const float ndc_x = clip.x / clip.w;
         const float ndc_y = clip.y / clip.w;
+        if (!std::isfinite(ndc_x) || !std::isfinite(ndc_y))
+            return false;
 
         screen = {viewport.x + (ndc_x * 0.5f + 0.5f) * viewport.z,
                   viewport.y + (0.5f - ndc_y * 0.5f) * viewport.w};
 
-        return true;
+        return std::isfinite(screen.x) && std::isfinite(screen.y);
     }
 
     glm::quat orientation(const glm::mat4& matrix) {
@@ -283,8 +285,13 @@ bool editor::transform_gizmo::update(const COMMONS_NS::camera& camera, COMMONS_N
     }
 
     const auto position = target->get_world_position();
-    if (!project(camera, viewport, position, m_center))
-        return m_dragging;
+    if (!project(camera, viewport, position, m_center)) {
+        m_dragging = false;
+        m_active_axis = -1;
+        m_draw_cache_valid = false;
+        m_ring_projection_valid = false;
+        return false;
+    }
     if (!m_dragging && (m_center.x < viewport.x || m_center.x > viewport.x + viewport.z ||
                         m_center.y < viewport.y || m_center.y > viewport.y + viewport.w))
         return false;
@@ -323,6 +330,13 @@ bool editor::transform_gizmo::update(const COMMONS_NS::camera& camera, COMMONS_N
     const bool rings_changed = !m_ring_projection_valid || projection != m_ring_projection;
     const auto view_projection = camera.projMatriz * camera.viewMatrix;
     const auto center_clip = view_projection * glm::vec4(position.x, position.y, position.z, 1.f);
+    if (!std::isfinite(center_clip.w) || center_clip.w <= 0.0001f) {
+        m_dragging = false;
+        m_active_axis = -1;
+        m_draw_cache_valid = false;
+        m_ring_projection_valid = false;
+        return false;
+    }
     for (int axis_index = 0; axis_index < 3; ++axis_index) {
         const auto& axis = axis_vectors[axis_index];
         const auto direction = view_projection * glm::vec4(axis.x, axis.y, axis.z, 0.f);
@@ -331,14 +345,16 @@ bool editor::transform_gizmo::update(const COMMONS_NS::camera& camera, COMMONS_N
             (direction.x * center_clip.w - center_clip.x * direction.w) / divisor * viewport.z * .5f,
             -(direction.y * center_clip.w - center_clip.y * direction.w) / divisor * viewport.w * .5f};
         pixels_per_unit[axis_index] = length(unit_screen_direction);
-        if (pixels_per_unit[axis_index] < 1e-8f)
+        if (!std::isfinite(pixels_per_unit[axis_index]) || pixels_per_unit[axis_index] < 1e-8f)
             continue;
         axis_directions[axis_index] = unit_screen_direction / pixels_per_unit[axis_index];
     }
 
     const float pixels_per_world =
-        viewport.w * std::abs(camera.projMatriz[1][1]) / (2.f * std::max(center_clip.w, 0.0001f));
-    const float ring_radius = 74.f / std::max(pixels_per_world, 1e-8f);
+        viewport.w * std::abs(camera.projMatriz[1][1]) / (2.f * center_clip.w);
+    const float ring_radius = std::isfinite(pixels_per_world) && pixels_per_world > 1e-8f
+                                  ? 74.f / pixels_per_world
+                                  : 0.f;
 
     for (int axis_index = 0; axis_index < 3; ++axis_index) {
         if (m_mode == mode::rotate) {
@@ -406,12 +422,12 @@ bool editor::transform_gizmo::update(const COMMONS_NS::camera& camera, COMMONS_N
             const auto a = axis_directions[pair[0]], b = axis_directions[pair[1]];
             if (std::abs(a.x * b.y - a.y * b.x) < .2f)
                 continue;
-            planes[i] = {m_center + a * 18.f + b * 18.f, m_center + a * 34.f + b * 18.f,
-                         m_center + a * 34.f + b * 34.f, m_center + a * 18.f + b * 34.f};
+            planes[i] = {m_center + a * 22.f + b * 22.f, m_center + a * 38.f + b * 22.f,
+                         m_center + a * 38.f + b * 38.f, m_center + a * 22.f + b * 38.f};
             const auto d = mouse - m_center;
             const float det = a.x * b.y - a.y * b.x;
             const float u = (d.x * b.y - d.y * b.x) / det, v = (a.x * d.y - a.y * d.x) / det;
-            if (pickable && u >= 15.f && u <= 37.f && v >= 15.f && v <= 37.f)
+            if (pickable && u >= 19.f && u <= 41.f && v >= 19.f && v <= 41.f)
                 hovered_axis = i + 3;
         }
     }
@@ -660,7 +676,9 @@ bool editor::transform_gizmo::update(const COMMONS_NS::camera& camera, COMMONS_N
         if (pixels_per_unit[axis_index] < 1e-8f)
             continue;
         const auto end = axis_ends[axis_index];
-        add_clipped_line(draw_list, visible_regions, m_line_vertices, m_center, end,
+        const auto cone_base = end - axis_directions[axis_index] * 14.f;
+        add_clipped_line(draw_list, visible_regions, m_line_vertices, m_center,
+                         m_mode == mode::translate ? cone_base : end,
                          highlighted ? 5.f : 3.5f);
         const auto projected_axis = [&](int i) {
             return axis_directions[i] *
@@ -668,17 +686,11 @@ bool editor::transform_gizmo::update(const COMMONS_NS::camera& camera, COMMONS_N
         };
         const auto plane = rotation_planes[axis_index];
         if (m_mode == mode::translate) {
-            const auto base = end - axis_directions[axis_index] * 12.f;
+            const auto base = cone_base;
             const auto u = projected_axis(plane[0]) * 5.f;
             const auto v = projected_axis(plane[1]) * 5.f;
             for (int i = 0; i < 12; ++i) {
                 const auto a = circle[i * 8], b = circle[((i + 1) * 8) % circle.size()];
-                auto shade = color;
-                const float light = .65f + .35f * (.5f + .5f * a.x);
-                shade.x *= light;
-                shade.y *= light;
-                shade.z *= light;
-                draw_list.set_color(shade);
                 add_clipped_polygon(draw_list, visible_regions,
                                     {end, base + u * a.x + v * a.y, base + u * b.x + v * b.y});
             }
@@ -695,12 +707,7 @@ bool editor::transform_gizmo::update(const COMMONS_NS::camera& camera, COMMONS_N
                 const int side = depth.z >= 0.f ? 1 << i : 0;
                 const auto pair = rotation_planes[i];
                 const int u = 1 << pair[0], v = 1 << pair[1];
-                auto shade = color;
-                const float light = .65f + .15f * i;
-                shade.x *= light;
-                shade.y *= light;
-                shade.z *= light;
-                draw_list.set_color(shade);
+                draw_list.set_color(color);
                 add_clipped_polygon(
                     draw_list, visible_regions,
                     {corners[side], corners[side | u], corners[side | u | v], corners[side | v]});

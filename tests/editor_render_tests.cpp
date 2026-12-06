@@ -292,7 +292,8 @@ TEST_F(EditorRenderTest, SmallInterfaceTextUsesAntialiasedMipmappedGlyphs) {
     bgui::set_up_freetype();
     struct cleanup { ~cleanup() { bgui::shutdown_freetype(); } } cleanup;
     auto& font = bgui::ft_load_font("Editor quality regression",
-        (std::filesystem::path(COMMONS_ASSET_DIR) / "fonts/3270NerdFont-Regular.ttf").string(), 40);
+        (std::filesystem::path(COMMONS_ASSET_DIR) / "fonts/3270NerdFont-Regular.ttf").string(),
+        bgui::font_manager::m_default_resolution);
     EXPECT_TRUE(std::any_of(font.atlas.m_buffer.begin(), font.atlas.m_buffer.end(),
         [](unsigned char coverage) { return coverage > 0 && coverage < 255; }))
         << "FreeType must retain partial glyph coverage";

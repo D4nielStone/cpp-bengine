@@ -78,6 +78,9 @@ private:
 
     static constexpr const char* selected_class = "editor-entity-row-selected";
     static constexpr const char* selected_class_legacy = "entity-row-selected";
+    static constexpr const char* hierarchy_selected_class = "editor-hierarchy-row-selected";
+    static constexpr const char* hierarchy_even_class = "editor-hierarchy-row-even";
+    static constexpr const char* hierarchy_odd_class = "editor-hierarchy-row-odd";
 
     entities_presenter m_presenter;
 
@@ -179,7 +182,6 @@ private:
 
     void update_row_styles() {
         const bgui::color transparent{0.f, 0.f, 0.f, 0.f};
-        const bgui::color selected_background{0.16f, 0.28f, 0.42f, 1.f};
 
         for (auto& item : m_rows) {
             if (!item.selection || !item.node->is_enabled())
@@ -197,22 +199,12 @@ private:
             if (state.selected) {
                 item.selection->add_class(selected_class);
                 item.selection->add_class(selected_class_legacy);
-                item.selection->style.visual.background.normal = selected_background;
-                item.selection->style.visual.background.hover = selected_background;
-                item.selection->style.visual.background.pressed = selected_background;
-                item.selection->style.visual.background.focused = selected_background;
+                item.selection->add_class(hierarchy_selected_class);
             } else {
                 item.selection->remove_class(selected_class);
                 item.selection->remove_class(selected_class_legacy);
-                item.selection->style.visual.background.normal = transparent;
-                item.selection->style.visual.background.hover = transparent;
-                item.selection->style.visual.background.pressed = transparent;
-                item.selection->style.visual.background.focused = transparent;
+                item.selection->remove_class(hierarchy_selected_class);
             }
-            item.selection->style.visual.border.normal = transparent;
-            item.selection->style.visual.border.hover = transparent;
-            item.selection->style.visual.border.pressed = transparent;
-            item.selection->style.visual.border.focused = transparent;
             item.selection->style.visual.border_radius = 0.f;
             item.selection->style.visual.border_size = 0.f;
             item.selection->mark_style_dirty();
@@ -264,14 +256,29 @@ private:
         result.lock = &lock_icon;
         result.eye_button = &eye;
         result.lock_button = &lock;
+        node.children().style.layout.padding = bgui::vec4i{0};
+        node.children().mark_style_dirty();
         return result;
     }
 
-    void bind_row(row& slot, const entry& item, bool branch, bool expanded) {
+    void bind_row(
+        row& slot,
+        const entry& item,
+        bool branch,
+        bool expanded,
+        const std::size_t depth,
+        const std::size_t row_index
+    ) {
         const auto id = item.id;
         slot.id = id;
         slot.node->set_leaf(!branch);
         slot.node->set_expanded(expanded);
+        slot.expand->style.layout.margin =
+            bgui::vec4i{static_cast<int>(std::min<std::size_t>(depth, 20)) * 14, 0, 0, 0};
+        slot.expand->mark_style_dirty();
+        slot.selection->remove_class(hierarchy_even_class);
+        slot.selection->remove_class(hierarchy_odd_class);
+        slot.selection->add_class(row_index % 2 == 0 ? hierarchy_even_class : hierarchy_odd_class);
         slot.node->label().set_buffer(item.label);
         if (slot.kind != item.kind) {
             slot.kind = item.kind;
@@ -297,7 +304,9 @@ private:
         bgui::linear& parent,
         const std::unordered_map<entity_id, std::vector<entity_id>>& children_by_parent,
         const std::unordered_map<entity_id, const entry*>& entries_by_id,
-        std::unordered_set<entity_id>& recursion_path
+        std::unordered_set<entity_id>& recursion_path,
+        const std::size_t depth,
+        std::size_t& row_index
     ) {
         if (!recursion_path.insert(item.id).second)
             return;
@@ -308,14 +317,14 @@ private:
         auto& slot = create_row(parent);
         const bool expanded = has_children && (m_filtered || !m_expanded_entities.contains(item.id) ||
             m_expanded_entities.at(item.id));
-        bind_row(slot, item, has_children, expanded);
+        bind_row(slot, item, has_children, expanded, depth, row_index++);
         auto& nested = *slot.children;
         if (has_children) {
             for (const auto child_id : child_it->second) {
                 const auto child = entries_by_id.find(child_id);
                 if (child != entries_by_id.end())
                     build_entity_node(*child->second, nested, children_by_parent,
-                        entries_by_id, recursion_path);
+                        entries_by_id, recursion_path, depth + 1, row_index);
             }
         }
         recursion_path.erase(item.id);
@@ -383,12 +392,10 @@ private:
             const auto& info = m_visible[first + i];
             const auto& item = m_last_entries[info.index];
             if (slot.id == item.id && slot.binding_version == m_binding_version) continue;
-            bind_row(slot, item, info.branch, info.expanded);
+            bind_row(slot, item, info.branch, info.expanded, info.depth, first + i);
             slot.binding_version = m_binding_version;
             slot.node->style.layout.require_height(bgui::mode::pixel, row_height);
             slot.node->style.layout.margin = bgui::vec4i{0};
-            slot.node->style.layout.padding = bgui::vec4i{
-                static_cast<int>(std::min<std::size_t>(info.depth, 20)) * 14, 0, 0, 0};
             slot.node->mark_style_dirty();
             slot.expand->set_function([this, id = item.id, expanded = info.expanded] {
                 if (m_filtered) {
@@ -613,6 +620,8 @@ private:
         if (!m_scene_tree) {
             m_scene_tree = &m_list->add<bgui::tree>("Scene", .30f, true);
             m_scene_tree->set_icon("directory_open", 0.24f);
+            m_scene_tree->children().style.layout.padding = bgui::vec4i{0};
+            m_scene_tree->children().mark_style_dirty();
         }
         m_last_entries = entries;
         m_last_filter = m_filter->get_buffer();
@@ -642,11 +651,13 @@ private:
         clear_tree(*m_scene_tree);
         const auto hierarchy = entities_presenter::build_hierarchy(entries, filter);
         std::unordered_set<entity_id> recursion_path;
+        std::size_t row_index{};
         for (const auto id : hierarchy.roots) {
             const auto item = hierarchy.entries_by_id.find(id);
             if (item != hierarchy.entries_by_id.end())
                 build_entity_node(*item->second, m_scene_tree->children(),
-                    hierarchy.children_by_parent, hierarchy.entries_by_id, recursion_path);
+                    hierarchy.children_by_parent, hierarchy.entries_by_id, recursion_path,
+                    0, row_index);
         }
 
         if (!hierarchy.has_matches) {

@@ -448,7 +448,7 @@ public:
         root.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::stretch);
         m_side_bar = &root.add<bgui::linear>(bgui::orientation::vertical);
         m_center_area = &root.add<bgui::linear>(bgui::orientation::vertical);
-        m_menu_bar = &windowchrome.add<bgui::menu_bar>(root);
+        m_menu_bar = &windowchrome.add_menu_bar(root);
         m_dock = &m_center_area->add<bgui::dock>();
         m_model_dock = &m_center_area->add<bgui::dock>();
         m_management_dock = &m_center_area->add<bgui::dock>();
@@ -502,6 +502,7 @@ public:
         m_scene = &m_editor->add_panel<editor::ui::scene_view>(
             m_window, m_camera, m_context
         );
+        m_editor->set_runtime_controls_parent(m_scene->runtime_controls());
         m_editor->add_panel<editor::ui::game_view>(m_context);
         m_entities = &m_editor->add_panel<editor::ui::entities_view>(
             m_context,
@@ -732,6 +733,23 @@ public:
         m_runtime_tools = &m_editor->add_panel<editor::ui::runtime_tools_view>(
             m_window, m_context, m_render_system
         );
+        m_editor->add_panel_action("Game", [this] {
+            if (!m_editor->focus_panel("Game"))
+                m_editor->add_panel<editor::ui::game_view>(m_context);
+            m_editor->focus_panel("Game");
+        });
+        m_editor->add_panel_action("Debug", [this] {
+            if (!m_editor->focus_panel("Debug"))
+                m_editor->add_panel<editor::ui::debug_view>();
+            m_editor->focus_panel("Debug");
+        });
+        m_editor->add_panel_action("Profiler", [this] {
+            if (!m_editor->focus_panel("Profiler"))
+                m_runtime_tools = &m_editor->add_panel<editor::ui::runtime_tools_view>(
+                    m_window, m_context, m_render_system
+                );
+            m_editor->focus_panel("Profiler");
+        });
         register_runtime_commands();
         using editor::ui::model_shortcut;
         bgui::get_layout().add<editor::ui::undo_redo_shortcuts_system>(m_commands, [this](bool redo) {
@@ -776,6 +794,7 @@ public:
             m_context->model_orbital_view = false;
             m_context->inspector_sections.clear();
             m_editor->reset_ui();
+            m_editor->ensure_panel_actions();
             m_project_path = path;
             m_workspace->set_project_file(path);
             if (!m_workspace->load_workspace(*m_files, error))
@@ -784,6 +803,7 @@ public:
             m_components->restore_session();
         });
         m_editor->reset_ui();
+        m_editor->ensure_panel_actions();
         const bool loaded = m_workspace->load_workspace(*m_files, error);
         m_editor->set_workspace_mode(static_cast<editor::ui::editor_workspace_mode>(m_context->workspace_mode));
         m_components->restore_session();

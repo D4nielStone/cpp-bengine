@@ -17,7 +17,12 @@ public:
 private:
     std::shared_ptr<editor_context> m_context;
     bgui::text* m_summary{};
+    bgui::text* m_stats{};
     bgui::text* m_details{};
+    bgui::text* m_frametime_value{};
+    bgui::text* m_fps_value{};
+    bgui::text* m_gpu_value{};
+    bgui::text* m_draws_value{};
     std::vector<bubble::profile_frame> m_capture, m_baseline;
     std::string m_filter, m_status;
     std::size_t m_selected{};

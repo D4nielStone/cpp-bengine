@@ -28,6 +28,9 @@ namespace commons::api {
 void setClasses(sol::state& lua) {
     lua.open_libraries(sol::lib::math);
     luaL_openlibs(lua.lua_state());
+    lua["math"].get<sol::table>().set_function("lerp", [](double a, double b, double t) {
+        return std::lerp(a, b, t);
+    });
 }
 
 void setNamespaces(sol::state& lua) {

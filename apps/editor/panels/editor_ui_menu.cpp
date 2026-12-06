@@ -11,7 +11,9 @@
 #include <elem/menu_bar.hpp>
 #include <elem/modal.hpp>
 #include <elem/text.hpp>
+#include <elem/window.hpp>
 #include <lay/linear.hpp>
+#include <algorithm>
 #include <iostream>
 #include <filesystem>
 #include <stdexcept>
@@ -19,11 +21,6 @@
 
 namespace editor::ui {
 namespace {
-void add_flexible_spacer(bgui::menu_bar& menu_bar) {
-    auto& spacer = menu_bar.add<bgui::linear>();
-    spacer.style.layout.require_mode(bgui::mode::stretch, bgui::mode::match_parent);
-}
-
 void report_result(const char* action, bool success, const std::string& error) {
     if (success) std::clog << "[editor] " << action << " completed.\n";
     else std::cerr << "[editor] " << action << " failed: " << error << '\n';
@@ -89,7 +86,7 @@ void editor_ui::setup_menu(bgui::menu_bar& menu_bar, ui_persistence_system& ui_p
             menu.add_button(tr("Exit"), [this]() { confirm_exit(); });
         }
     );
-    file_menu_button.style.layout.margin = bgui::vec4i{14, 0, 0, 0};
+    file_menu_button.style.layout.margin = bgui::vec4i{8, 0, 0, 0};
     menu_bar.add_menu(
         tr("Build"),
         0.3f,
@@ -180,8 +177,55 @@ void editor_ui::setup_menu(bgui::menu_bar& menu_bar, ui_persistence_system& ui_p
             );
         }
     );
-    add_flexible_spacer(menu_bar);
+    menu_bar.add_menu(
+        tr("Panels"),
+        0.3f,
+        [this](bgui::context_menu& menu) {
+            for (const auto& [title, action] : m_panel_actions)
+                menu.add_button(tr(title), action);
+        }
+    );
+}
 
+void editor_ui::add_panel_action(std::string title, std::function<void()> action) {
+    if (title.empty() || !action)
+        throw std::invalid_argument("Panel action requires a title and callback.");
+    if (std::any_of(m_panel_actions.begin(), m_panel_actions.end(),
+        [&title](const auto& current) { return current.first == title; }))
+        throw std::logic_error("A panel action with this title is already registered.");
+    m_panel_actions.emplace_back(std::move(title), std::move(action));
+}
 
+bool editor_ui::focus_panel(const std::string& title) {
+    bgui::window* match = nullptr;
+    const auto visit = [&](auto&& self, bgui::layout& layout) -> void {
+        for (auto& [layer, children] : layout.get_elements()) {
+            (void)layer;
+            for (auto& child : children) {
+                if (auto* window = dynamic_cast<bgui::window*>(child.get())) {
+                    const auto& current = window->get_title().get_buffer();
+                    if (current == title || current == tr(title) ||
+                        (title == "Profiler" && current == tr("Editor Diagnostics")))
+                        match = window;
+                }
+                if (auto* nested = child->as_layout())
+                    self(self, *nested);
+            }
+        }
+    };
+    visit(visit, m_dock);
+    if (!match)
+        return false;
+    match->set_enable(true);
+    m_dock.focus_window(match);
+    m_ui_persistence.set_panel_hidden(title, false);
+    return true;
+}
+
+void editor_ui::ensure_panel_actions() {
+    for (const auto& [title, action] : m_panel_actions) {
+        (void)title;
+        action();
+    }
 }
 }

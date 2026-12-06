@@ -1053,6 +1053,36 @@ TEST_F(EditorAssetWorkflowTest, FilesAndFoldersShareResponsiveGrid) {
     EXPECT_EQ(files.folder_at(children[0]->processed_position()), folder / "assets");
 }
 
+TEST_F(EditorAssetWorkflowTest, FolderHierarchyRowsFillWidthAndAlternateThemeClasses) {
+    std::filesystem::create_directories(folder / "assets" / "nested");
+    auto& dock = bgui::get_layout().add<bgui::dock>();
+    editor::ui::files_view files(folder);
+    files.build(dock);
+    bgui::on_update();
+
+    auto* project = find<bgui::tree>(dock, [](auto& item) {
+        return item.label().get_buffer() == "Projeto";
+    });
+    auto* assets = find<bgui::tree>(dock, [](auto& item) {
+        return item.label().get_buffer() == "assets";
+    });
+    auto* nested = find<bgui::tree>(dock, [](auto& item) {
+        return item.label().get_buffer() == "nested";
+    });
+    ASSERT_NE(project, nullptr);
+    ASSERT_NE(assets, nullptr);
+    ASSERT_NE(nested, nullptr);
+    assets->set_expanded(true);
+    bgui::on_update();
+
+    EXPECT_EQ(project->header().processed_width(), assets->header().processed_width());
+    EXPECT_EQ(assets->header().processed_width(), nested->header().processed_width());
+    EXPECT_TRUE(project->header().has_class("editor-hierarchy-row-even"));
+    EXPECT_TRUE(assets->header().has_class("editor-hierarchy-row-odd"));
+    EXPECT_TRUE(nested->header().has_class("editor-hierarchy-row-even"));
+    EXPECT_TRUE(project->header().has_class("editor-hierarchy-row-selected"));
+}
+
 #include "loaders/material_asset.hpp"
 #include "loaders/editable_model.hpp"
 

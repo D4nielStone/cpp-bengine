@@ -3,6 +3,7 @@
 #define GLFW_INCLUDE_NONE
 #include <bgui.hpp>
 #include <chrono>
+#include <limits>
 #include "guizmo_system.hpp"
 
 namespace {
@@ -37,6 +38,55 @@ TEST_F(BlenderGizmoTest, CenterTranslationWorksInBothProjections) {
         EXPECT_NEAR(target.get_position().z, 0.f, 1e-5f);
         drag({220, 180}, false, false);
     }
+}
+
+TEST_F(BlenderGizmoTest, PerspectiveProjectionRejectsZeroAndNonFiniteDepth) {
+    camera.projMatriz = glm::perspective(glm::radians(45.f), 1.f, .1f, 100.f);
+    auto& draw = bgui::get_draw_list();
+    draw.clear();
+    EXPECT_FALSE(drag({200, 200}, true));
+    EXPECT_FALSE(gizmo.is_dragging());
+    EXPECT_TRUE(draw.get_vertices().empty());
+
+    camera.viewMatrix = glm::translate(glm::mat4(1.f), glm::vec3(0, 0, -5));
+    ASSERT_TRUE(drag({200, 160}, true));
+    ASSERT_TRUE(gizmo.is_dragging());
+    camera.viewMatrix = glm::mat4(1.f);
+    EXPECT_FALSE(drag({200, 160}));
+    EXPECT_FALSE(gizmo.is_dragging());
+
+    camera.projMatriz = glm::mat4(1.f);
+    camera.projMatriz[3][3] = std::numeric_limits<float>::quiet_NaN();
+    draw.clear();
+    EXPECT_FALSE(drag({200, 200}, true));
+    EXPECT_TRUE(draw.get_vertices().empty());
+}
+
+TEST_F(BlenderGizmoTest, TranslationConesAndScaleCubesUseFlatAxisColors) {
+    auto& draw = bgui::get_draw_list();
+    const auto flat_red_handle = [&] {
+        bool found = false;
+        for (const auto& vertex : draw.get_vertices()) {
+            if (vertex.m_position.x < 269.f || vertex.m_position.x > 290.f ||
+                vertex.m_position.y < 190.f || vertex.m_position.y > 210.f ||
+                vertex.m_color.r < .5f || vertex.m_color.g > .3f || vertex.m_color.b > .3f)
+                continue;
+            found = true;
+            EXPECT_NEAR(vertex.m_color.r, .95f, .001f);
+            EXPECT_NEAR(vertex.m_color.g, .22f, .001f);
+            EXPECT_NEAR(vertex.m_color.b, .20f, .001f);
+        }
+        EXPECT_TRUE(found);
+    };
+
+    draw.clear();
+    drag({0, 0}, false, false);
+    flat_red_handle();
+
+    draw.clear();
+    key(bgui::input_key::s);
+    drag({0, 0}, false, false);
+    flat_red_handle();
 }
 
 TEST_F(BlenderGizmoTest, PlaneHandleMovesOnlyInItsPlane) {

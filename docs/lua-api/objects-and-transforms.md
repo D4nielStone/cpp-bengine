@@ -93,12 +93,17 @@ um erro Lua.
 Os auxiliares também aceitam a forma `Vector3.distance(a, b)` ou
 `Vector3.lerp(a, b, t)`.
 
+`Vector3:lerp(b, t)` interpola do vetor receptor até `b`. Para números, use
+`math.lerp(a, b, t)`; `t = 0` retorna `a`, `t = 1` retorna `b` e valores
+fora desse intervalo extrapolam.
+
 ```lua
 local atual = transform.position
 local alvo = Vector3(10, 0, 5)
 if atual:distance(alvo) > 0.1 then
     transform.position = atual:lerp(alvo, 0.1)
 end
+local intensidade = math.lerp(0, 10, 0.25)
 ```
 
 ## `Transform`

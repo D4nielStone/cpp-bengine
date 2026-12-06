@@ -101,6 +101,28 @@ TEST_F(EditorOverlayInputTest, OrdinaryOverlaysStillBlockControlsBehindThem) {
     EXPECT_EQ(clicks, 1);
 }
 
+TEST_F(EditorOverlayInputTest, ViewportOverlaysDoNotBlockSceneToolbarControls) {
+    int clicks = 0;
+    auto& root = bgui::get_layout();
+    auto& play = root.add<bgui::button>("Play", .3f, [&] { ++clicks; });
+    play.set_flex(false);
+    play.set_final_rect(8, 8, 80, 34);
+
+    for (int i = 0; i < 2; ++i) {
+        auto& overlay = root.add<bgui::element, bgui::layer::overlay>();
+        overlay.set_flex(false);
+        overlay.set_final_rect(0, 0, 900, 600);
+        overlay.receives_input(false);
+        overlay.set_input_passthrough(true);
+    }
+
+    frame();
+    frame();
+    click(play);
+    EXPECT_EQ(clicks, 1);
+    EXPECT_EQ(bgui::get_mouse_target(), &play);
+}
+
 TEST_F(EditorOverlayInputTest, DropHintDoesNotBypassModalInputBlocking) {
     int clicks = 0;
     auto& root = bgui::get_layout();

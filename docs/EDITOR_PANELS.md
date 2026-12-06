@@ -54,6 +54,12 @@ O layout do dock e as sessões de documentos são guardados por projeto por meio
 de `editor_workspace`. A interface BGUI é responsável por widgets/layout; o
 `editor_context` e comandos do editor mantêm estado e ações.
 
+Use **Panels** na barra de menu para abrir novamente os painéis opcionais
+**Game**, **Debug** e **Profiler** depois de fechá-los. A visibilidade desses
+painéis acompanha o layout salvo do projeto; eles não reaparecem ao reabrir um
+workspace em que foram removidos. Workspaces antigos sem esse estado continuam
+carregando como antes.
+
 Para adicionar painel, prefira `editor_ui::add_panel<T>(...)`. Não faça o painel
 manter referências de componentes ECS sem considerar remoção/substituição;
 widgets ligados a componentes devem usar ownership/callbacks e validar o
@@ -204,9 +210,10 @@ seleção e ações. Blocos de scripts e o grafo seguem a mesma paleta neutra.
 
 Os presets **View → Layout: Standard / Layout: Wide Scene** agrupam Arquivos,
 Debug e Animação em abas, Scene/Game em outro grupo e Inspector/Profiler
-à direita. O layout padrão reserva mais espaço para os campos do Inspector e
-para o painel inferior. Os layouts já salvos continuam sendo carregados; use um
-preset ou **Reset UI** para adotar a nova composição sem fechar documentos.
+à direita quando esses painéis estão presentes. O layout padrão reserva mais
+espaço para os campos do Inspector e para o painel inferior. Os layouts já
+salvos continuam sendo carregados; use um preset ou **Reset UI** para adotar a
+nova composição sem fechar documentos.
 
 A barra lateral destaca o espaço de trabalho ativo com uma superfície roxa.
 Na Modelagem, Sólido e Material usam fundo neutro de trabalho; Render preserva o

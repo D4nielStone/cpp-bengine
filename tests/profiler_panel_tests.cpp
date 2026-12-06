@@ -2,6 +2,36 @@
 #include "runtime_tools_view.hpp"
 #include "localized_layout.hpp"
 
+TEST(ProfilerPanel, OrganizesCaptureIntoReadableSections) {
+    bgui::scoped_interface scope;
+    auto context = std::make_shared<editor::ui::editor_context>(std::make_shared<commons::ecs>());
+    editor::ui::runtime_tools_view panel(context, std::make_shared<commons::render_system>());
+    auto& dock = bgui::get_layout().add<bgui::dock>();
+    panel.build(dock);
+
+    const auto contains_text = [](const std::string& value) {
+        bool found = false;
+        const auto visit = [&](auto&& self, bgui::layout& layout) -> void {
+            for (const auto& [layer, children] : layout.get_elements()) {
+                (void)layer;
+                for (const auto& child : children) {
+                    if (const auto* text = dynamic_cast<const bgui::text*>(child.get());
+                        text && text->get_buffer() == value)
+                        found = true;
+                    if (auto* nested = child->as_layout())
+                        self(self, *nested);
+                }
+            }
+        };
+        visit(visit, bgui::get_layout());
+        return found;
+    };
+
+    EXPECT_TRUE(contains_text("Frame overview"));
+    EXPECT_TRUE(contains_text("History and diagnostics"));
+    EXPECT_TRUE(contains_text("CPU timeline and hot spots"));
+}
+
 TEST(ProfilerPanel, DockRemovalLeavesUpdatesSafe) {
     bgui::scoped_interface scope;
     auto context = std::make_shared<editor::ui::editor_context>(std::make_shared<commons::ecs>());

@@ -44,10 +44,10 @@ public:
           ),
           m_context(std::move(context)), m_image(image), m_camera(std::move(camera)) {
         set_flex(false);
-        // This overlay spans the scene window. It acts as the scene viewport's
-        // input hit target so hit testing can consume input without hiding the
-        // owning window from viewport_input_state.
-        receives_input(true);
+        // The viewport image remains the hit target; this overlay only draws
+        // visual guides and updates viewport tools.
+        receives_input(false);
+        set_input_passthrough(true);
         m_camera_movement.set_primary_drag_enabled(false);
         m_entity_picking.set_rectangle_selection_enabled(true);
         m_camera_movement.setup(m_registry);

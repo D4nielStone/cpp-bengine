@@ -1,0 +1,2157 @@
+[
+  {
+    "category": "Globais",
+    "title": "Definir global",
+    "source": "Globals.Set(\"pontos\", 0)",
+    "arguments": [
+      "Nome",
+      "Valor"
+    ]
+  },
+  {
+    "category": "Globais",
+    "title": "Ler global",
+    "source": "local valor = Globals.Get(\"pontos\")",
+    "arguments": [
+      "Nome"
+    ]
+  },
+  {
+    "category": "Globais",
+    "title": "Existe global",
+    "source": "local existe = Globals.Has(\"pontos\")",
+    "arguments": [
+      "Nome"
+    ]
+  },
+  {
+    "category": "Globais",
+    "title": "Remover global",
+    "source": "local removida = Globals.Remove(\"pontos\")",
+    "arguments": [
+      "Nome"
+    ]
+  },
+  {
+    "category": "Globais",
+    "title": "Limpar globais",
+    "source": "Globals.Clear()",
+    "arguments": []
+  },
+  {
+    "category": "Shaders",
+    "title": "Consultar uniforms",
+    "source": "local uniforms = Shader.GetUniforms(\"pbr.vert\", \"pbr.frag\")",
+    "arguments": [
+      "Vertex shader",
+      "Fragment shader"
+    ]
+  },
+  {
+    "category": "Foliage",
+    "title": "Criar campo",
+    "source": "gameObject:GetComponent(\"Renderer\"):ConfigureFoliage([[{\"density\":16,\"seed\":1,\"species\":[0]}]])",
+    "arguments": [
+      "Configuração JSON"
+    ]
+  },
+  {
+    "category": "Foliage",
+    "title": "Remover campo",
+    "source": "gameObject:GetComponent(\"Renderer\"):ClearFoliage()",
+    "arguments": []
+  },
+  {
+    "category": "Instâncias",
+    "title": "Contar instâncias",
+    "source": "local total = gameObject:GetComponent(\"Renderer\"):GetInstanceCount(1)",
+    "arguments": [
+      "Malha"
+    ]
+  },
+  {
+    "category": "Instâncias",
+    "title": "Ler instância",
+    "source": "local pose = gameObject:GetComponent(\"Renderer\"):GetInstance(1, 1)",
+    "arguments": [
+      "Malha",
+      "Instância"
+    ]
+  },
+  {
+    "category": "Instâncias",
+    "title": "Definir instância",
+    "source": "gameObject:GetComponent(\"Renderer\"):SetInstance(1, 1, {position = Vector3(0, 0, 0)})",
+    "arguments": [
+      "Malha",
+      "Instância",
+      "Pose"
+    ]
+  },
+  {
+    "category": "Instâncias",
+    "title": "Substituir instâncias",
+    "source": "gameObject:GetComponent(\"Renderer\"):SetInstances(1, {{position = Vector3(0, 0, 0)}})",
+    "arguments": [
+      "Malha",
+      "Lista de poses"
+    ]
+  },
+  {
+    "category": "Instâncias",
+    "title": "Ler espaço local",
+    "source": "local valor = gameObject:GetComponent(\"Renderer\").localInstances",
+    "arguments": []
+  },
+  {
+    "category": "Instâncias",
+    "title": "Ativar espaço local",
+    "source": "gameObject:GetComponent(\"Renderer\").localInstances = true",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Shaders",
+    "title": "Shader do material",
+    "source": "gameObject:GetComponent(\"Renderer\"):SetShader(1, \"\", \"shaders/material.frag\")",
+    "arguments": [
+      "Malha",
+      "Vertex shader",
+      "Fragment shader"
+    ]
+  },
+  {
+    "category": "Shaders",
+    "title": "Uniform do material",
+    "source": "gameObject:GetComponent(\"Renderer\"):SetUniform(1, \"intensity\", \"float\", 1)",
+    "arguments": [
+      "Malha",
+      "Uniform",
+      "Tipo",
+      "Valor"
+    ]
+  },
+  {
+    "category": "Shaders",
+    "title": "Remover uniform do material",
+    "source": "local removido = gameObject:GetComponent(\"Renderer\"):RemoveUniform(1, \"intensity\")",
+    "arguments": [
+      "Malha",
+      "Uniform"
+    ]
+  },
+  {
+    "category": "Shaders",
+    "title": "Pilha de efeitos da câmera",
+    "source": "gameObject:GetComponent(\"Camera\").postProcessPasses = {\"shaders/ps1.frag\"}",
+    "arguments": [
+      "Passes em ordem"
+    ]
+  },
+  {
+    "category": "Shaders",
+    "title": "Ler pilha de efeitos",
+    "source": "local passes = gameObject:GetComponent(\"Camera\").postProcessPasses",
+    "arguments": []
+  },
+  {
+    "category": "Shaders",
+    "title": "Shader da câmera",
+    "source": "gameObject:GetComponent(\"Camera\").postProcessShader = \"shaders/post.frag\"",
+    "arguments": [
+      "Fragment shader"
+    ]
+  },
+  {
+    "category": "Shaders",
+    "title": "Uniform da câmera",
+    "source": "gameObject:GetComponent(\"Camera\"):SetUniform(\"intensity\", \"float\", 1)",
+    "arguments": [
+      "Uniform",
+      "Tipo",
+      "Valor"
+    ]
+  },
+  {
+    "category": "Shaders",
+    "title": "Remover uniform da câmera",
+    "source": "local removido = gameObject:GetComponent(\"Camera\"):RemoveUniform(\"intensity\")",
+    "arguments": [
+      "Uniform"
+    ]
+  },
+  {
+    "category": "Objeto",
+    "title": "Mover",
+    "source": "gameObject.transform:Translate(Vector3(0, 0, 0))",
+    "arguments": []
+  },
+  {
+    "category": "Objeto",
+    "title": "Girar",
+    "source": "gameObject.transform:Rotate(Vector3(0, 0, 0))",
+    "arguments": []
+  },
+  {
+    "category": "Objeto",
+    "title": "Encontrar objeto",
+    "source": "local objeto = GameObject.Find(\"Objeto\")",
+    "arguments": [
+      "Nome ou ID"
+    ]
+  },
+  {
+    "category": "Objeto",
+    "title": "Obter componente",
+    "source": "local componente = gameObject:GetComponent(\"Transform\")",
+    "arguments": [
+      "Tipo"
+    ]
+  },
+  {
+    "category": "Objeto",
+    "title": "Definir pai",
+    "source": "local resultado = gameObject:SetParent(nil, true)",
+    "arguments": [
+      "Pai",
+      "Preservar posição global"
+    ]
+  },
+  {
+    "category": "Objeto",
+    "title": "É descendente",
+    "source": "local resultado = gameObject:IsDescendantOf(outro)",
+    "arguments": [
+      "Outro objeto"
+    ]
+  },
+  {
+    "category": "Objeto",
+    "title": "Está colidindo",
+    "source": "local resultado = gameObject:IsCollidingWith(outro)",
+    "arguments": [
+      "Outro objeto"
+    ]
+  },
+  {
+    "category": "Objeto",
+    "title": "Está no gatilho",
+    "source": "local resultado = gameObject:IsOverlappingTrigger(outro)",
+    "arguments": [
+      "Outro objeto"
+    ]
+  },
+  {
+    "category": "Objeto",
+    "title": "Adicionar HUD",
+    "source": "local hud = gameObject:AddHUD()",
+    "arguments": []
+  },
+  {
+    "category": "Objeto",
+    "title": "Destruir corpo físico",
+    "source": "Destroy(gameObject:GetComponent(\"Rigidbody\"))",
+    "arguments": [
+      "Corpo físico"
+    ]
+  },
+  {
+    "category": "Física",
+    "title": "Aplicar força",
+    "source": "gameObject:GetComponent(\"Rigidbody\"):AddForce(Vector3(0, 0, 0))",
+    "arguments": []
+  },
+  {
+    "category": "Física",
+    "title": "Limitar movimento",
+    "source": "gameObject:GetComponent(\"Rigidbody\"):SetLinearFactor(Vector3(0, 0, 0))",
+    "arguments": []
+  },
+  {
+    "category": "Física",
+    "title": "Limitar rotação",
+    "source": "gameObject:GetComponent(\"Rigidbody\"):SetAngularFactor(Vector3(0, 0, 0))",
+    "arguments": []
+  },
+  {
+    "category": "Câmera",
+    "title": "Traçar raio",
+    "source": "local resultado = gameObject:GetComponent(\"Camera\"):traceRay(100, nil, 0.5, 0.5)",
+    "arguments": [
+      "Distância",
+      "Ignorar",
+      "Tela X",
+      "Tela Y"
+    ]
+  },
+  {
+    "category": "Câmera",
+    "title": "Mundo para tela",
+    "source": "local resultado = gameObject:GetComponent(\"Camera\"):worldToScreen(Vector3(0, 0, 0))",
+    "arguments": []
+  },
+  {
+    "category": "Câmera",
+    "title": "Tela para mundo",
+    "source": "local resultado = gameObject:GetComponent(\"Camera\"):screenToWorld(Vector3(0, 0, 0))",
+    "arguments": []
+  },
+  {
+    "category": "Luzes",
+    "title": "Direção global",
+    "source": "local resultado = gameObject:GetComponent(\"SpotLight\"):GetWorldDirection()",
+    "arguments": [
+      "Ângulo"
+    ]
+  },
+  {
+    "category": "Luzes",
+    "title": "Cone interno",
+    "source": "gameObject:GetComponent(\"SpotLight\"):SetInnerCutoff(12.5)",
+    "arguments": [
+      "Ângulo"
+    ]
+  },
+  {
+    "category": "Luzes",
+    "title": "Cone externo",
+    "source": "gameObject:GetComponent(\"SpotLight\"):SetOuterCutoff(17.5)",
+    "arguments": [
+      "Ângulo"
+    ]
+  },
+  {
+    "category": "Navegação",
+    "title": "Configurar navegação",
+    "source": "local resultado = gameObject:GetComponent(\"Pathfinder\"):Configure(1, 0.5, 20)",
+    "arguments": [
+      "Célula",
+      "Raio do agente",
+      "Raio de busca"
+    ]
+  },
+  {
+    "category": "Navegação",
+    "title": "Buscar caminho",
+    "source": "local resultado = gameObject:GetComponent(\"Pathfinder\"):FindPath(Vector3(0, 0, 0))",
+    "arguments": []
+  },
+  {
+    "category": "Navegação",
+    "title": "Obter caminho",
+    "source": "local resultado = gameObject:GetComponent(\"Pathfinder\"):GetPath()",
+    "arguments": []
+  },
+  {
+    "category": "Navegação",
+    "title": "Limpar caminho",
+    "source": "gameObject:GetComponent(\"Pathfinder\"):Clear()",
+    "arguments": []
+  },
+  {
+    "category": "Animação",
+    "title": "Reproduzir animação",
+    "source": "local resultado = gameObject:GetComponent(\"Animation\"):Play(\"\")",
+    "arguments": [
+      "Arquivo .banim"
+    ]
+  },
+  {
+    "category": "Animação",
+    "title": "Pausar animação",
+    "source": "local resultado = gameObject:GetComponent(\"Animation\"):Pause()",
+    "arguments": []
+  },
+  {
+    "category": "Animação",
+    "title": "Parar animação",
+    "source": "local resultado = gameObject:GetComponent(\"Animation\"):Stop()",
+    "arguments": []
+  },
+  {
+    "category": "Animação",
+    "title": "Ir ao instante",
+    "source": "local resultado = gameObject:GetComponent(\"Animation\"):Seek(0)",
+    "arguments": [
+      "Segundos"
+    ]
+  },
+  {
+    "category": "Animação",
+    "title": "Velocidade de animação",
+    "source": "local resultado = gameObject:GetComponent(\"Animation\"):SetSpeed(1)",
+    "arguments": [
+      "Multiplicador"
+    ]
+  },
+  {
+    "category": "Animação",
+    "title": "Transição de animação",
+    "source": "local resultado = gameObject:GetComponent(\"Animation\"):CrossFade(\"\", 0.3)",
+    "arguments": [
+      "Arquivo .banim",
+      "Duração"
+    ]
+  },
+  {
+    "category": "Interface",
+    "title": "Adicionar elemento",
+    "source": "local elemento = gameObject:GetComponent(\"HUD\"):Add(\"text\", \"Texto\", -1)",
+    "arguments": [
+      "Tipo",
+      "Texto",
+      "Pai: ID ou índice (-1 para raiz)"
+    ]
+  },
+  {
+    "category": "Interface",
+    "title": "Obter elemento",
+    "source": "local elemento = gameObject:GetComponent(\"HUD\"):Get(0)",
+    "arguments": [
+      "Índice"
+    ]
+  },
+  {
+    "category": "Interface",
+    "title": "Buscar elemento por ID",
+    "source": "local elemento = gameObject:GetComponent(\"HUD\"):Find(\"widget_1\")",
+    "arguments": [
+      "ID"
+    ]
+  },
+  {
+    "category": "Interface",
+    "title": "Posicionar elemento",
+    "source": "elemento:SetScreenPosition(Vector3(0, 0, 0))",
+    "arguments": []
+  },
+  {
+    "category": "Interface",
+    "title": "Consumir clique",
+    "source": "local clicou = elemento:ConsumeClick()",
+    "arguments": []
+  },
+  {
+    "category": "Entrada",
+    "title": "Tecla pressionada",
+    "source": "local resultado = Input.GetKey(\"W\")",
+    "arguments": [
+      "Tecla"
+    ]
+  },
+  {
+    "category": "Entrada",
+    "title": "Ler eixo",
+    "source": "local resultado = Input.GetAxis(\"Horizontal\")",
+    "arguments": [
+      "Eixo"
+    ]
+  },
+  {
+    "category": "Entrada",
+    "title": "Movimento do mouse",
+    "source": "local resultado = Input.GetMouseDelta()",
+    "arguments": []
+  },
+  {
+    "category": "Entrada",
+    "title": "Capturar mouse",
+    "source": "Input.SetMouseCaptured(true)",
+    "arguments": [
+      "Capturado"
+    ]
+  },
+  {
+    "category": "Scenes",
+    "title": "Definir tela de carregamento",
+    "source": "local resultado = SceneManager.SetLoadingScreen(\"assets/loading.png\")",
+    "arguments": [
+      "Imagem"
+    ]
+  },
+  {
+    "category": "Scenes",
+    "title": "Trocar cena",
+    "source": "local resultado = SceneManager.LoadScene(\"cena.scene\")",
+    "arguments": [
+      "Caminho"
+    ]
+  },
+  {
+    "category": "Scenes",
+    "title": "Recarregar cena",
+    "source": "local resultado = SceneManager.ReloadScene()",
+    "arguments": []
+  },
+  {
+    "category": "Scenes",
+    "title": "Cena atual",
+    "source": "local resultado = SceneManager.GetActiveScene()",
+    "arguments": []
+  },
+  {
+    "category": "Scenes",
+    "title": "Erro de cena",
+    "source": "local resultado = SceneManager.GetLastError()",
+    "arguments": []
+  },
+  {
+    "category": "Scenes",
+    "title": "Cena carregando",
+    "source": "local resultado = SceneManager.IsLoading()",
+    "arguments": []
+  },
+  {
+    "category": "Debug",
+    "title": "Registrar mensagem",
+    "source": "Debug.Log(\"Mensagem\")",
+    "arguments": [
+      "Mensagem"
+    ]
+  },
+  {
+    "category": "Debug",
+    "title": "Imprimir",
+    "source": "print(\"Mensagem\")",
+    "arguments": [
+      "Mensagem"
+    ]
+  },
+  {
+    "category": "Time",
+    "title": "Tempo entre quadros",
+    "source": "local tempo = Time.deltaTime",
+    "arguments": []
+  },
+  {
+    "category": "Time",
+    "title": "Aguardar",
+    "source": "Time.Wait(1)",
+    "arguments": [
+      "Segundos"
+    ]
+  },
+  {
+    "category": "Time",
+    "title": "Tempo decorrido",
+    "source": "local tempo = Time.time",
+    "arguments": []
+  },
+  {
+    "category": "Matemática",
+    "title": "Criar vetor",
+    "source": "local resultado = Vector3(0, 0, 0)",
+    "arguments": [
+      "X",
+      "Y",
+      "Z"
+    ]
+  },
+  {
+    "category": "Matemática",
+    "title": "Criar cor",
+    "source": "local resultado = Color(1, 1, 1, 1)",
+    "arguments": [
+      "R",
+      "G",
+      "B",
+      "A"
+    ]
+  },
+  {
+    "category": "Matemática",
+    "title": "Distância",
+    "source": "local resultado = Vector3.distance(a, b)",
+    "arguments": [
+      "A",
+      "B"
+    ]
+  },
+  {
+    "category": "Matemática",
+    "title": "Interpolar número",
+    "source": "local resultado = math.lerp(0, 1, 0.5)",
+    "arguments": [
+      "A",
+      "B",
+      "Fator"
+    ]
+  },
+  {
+    "category": "Matemática",
+    "title": "Interpolar vetor",
+    "source": "local resultado = a:lerp(b, 0.5)",
+    "arguments": [
+      "B",
+      "Fator"
+    ]
+  },
+  {
+    "category": "Matemática",
+    "title": "Produto escalar",
+    "source": "local resultado = Vector3.dot(a, b)",
+    "arguments": [
+      "A",
+      "B"
+    ]
+  },
+  {
+    "category": "Matemática",
+    "title": "Produto vetorial",
+    "source": "local resultado = Vector3.cross(a, b)",
+    "arguments": [
+      "A",
+      "B"
+    ]
+  },
+  {
+    "category": "Matemática",
+    "title": "Comprimento",
+    "source": "local resultado = vetor:length()",
+    "arguments": []
+  },
+  {
+    "category": "Matemática",
+    "title": "Normalizar",
+    "source": "local resultado = vetor:normalized()",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler GameObject.id",
+    "source": "local valor = gameObject.id",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler GameObject.transform",
+    "source": "local valor = gameObject.transform",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Transform.position",
+    "source": "local valor = gameObject.transform.position",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Transform.position",
+    "source": "gameObject.transform.position = Vector3(0, 0, 0)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Transform.localPosition",
+    "source": "local valor = gameObject.transform.localPosition",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Transform.localPosition",
+    "source": "gameObject.transform.localPosition = Vector3(0, 0, 0)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Transform.eulerAngles",
+    "source": "local valor = gameObject.transform.eulerAngles",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Transform.eulerAngles",
+    "source": "gameObject.transform.eulerAngles = Vector3(0, 0, 0)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Transform.localEulerAngles",
+    "source": "local valor = gameObject.transform.localEulerAngles",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Transform.localEulerAngles",
+    "source": "gameObject.transform.localEulerAngles = Vector3(0, 0, 0)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Transform.localScale",
+    "source": "local valor = gameObject.transform.localScale",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Transform.localScale",
+    "source": "gameObject.transform.localScale = Vector3(0, 0, 0)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Renderer.enabled",
+    "source": "local valor = gameObject:GetComponent(\"Renderer\").enabled",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Renderer.enabled",
+    "source": "gameObject:GetComponent(\"Renderer\").enabled = true",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Renderer.visible",
+    "source": "local valor = gameObject:GetComponent(\"Renderer\").visible",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Renderer.visible",
+    "source": "gameObject:GetComponent(\"Renderer\").visible = true",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Renderer.castShadows",
+    "source": "local valor = gameObject:GetComponent(\"Renderer\").castShadows",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Renderer.castShadows",
+    "source": "gameObject:GetComponent(\"Renderer\").castShadows = true",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Renderer.receiveShadows",
+    "source": "local valor = gameObject:GetComponent(\"Renderer\").receiveShadows",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Renderer.receiveShadows",
+    "source": "gameObject:GetComponent(\"Renderer\").receiveShadows = true",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Rigidbody.mass",
+    "source": "local valor = gameObject:GetComponent(\"Rigidbody\").mass",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Rigidbody.mass",
+    "source": "gameObject:GetComponent(\"Rigidbody\").mass = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Rigidbody.friction",
+    "source": "local valor = gameObject:GetComponent(\"Rigidbody\").friction",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Rigidbody.friction",
+    "source": "gameObject:GetComponent(\"Rigidbody\").friction = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Rigidbody.restitution",
+    "source": "local valor = gameObject:GetComponent(\"Rigidbody\").restitution",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Rigidbody.restitution",
+    "source": "gameObject:GetComponent(\"Rigidbody\").restitution = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Rigidbody.velocity",
+    "source": "local valor = gameObject:GetComponent(\"Rigidbody\").velocity",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Rigidbody.velocity",
+    "source": "gameObject:GetComponent(\"Rigidbody\").velocity = Vector3(0, 0, 0)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Camera.viewportWidth",
+    "source": "local valor = gameObject:GetComponent(\"Camera\").viewportWidth",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Camera.viewportHeight",
+    "source": "local valor = gameObject:GetComponent(\"Camera\").viewportHeight",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Camera.forward",
+    "source": "local valor = gameObject:GetComponent(\"Camera\").forward",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Camera.aspect",
+    "source": "local valor = gameObject:GetComponent(\"Camera\").aspect",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Camera.fieldOfView",
+    "source": "local valor = gameObject:GetComponent(\"Camera\").fieldOfView",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Camera.fieldOfView",
+    "source": "gameObject:GetComponent(\"Camera\").fieldOfView = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Camera.nearClipPlane",
+    "source": "local valor = gameObject:GetComponent(\"Camera\").nearClipPlane",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Camera.nearClipPlane",
+    "source": "gameObject:GetComponent(\"Camera\").nearClipPlane = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Camera.farClipPlane",
+    "source": "local valor = gameObject:GetComponent(\"Camera\").farClipPlane",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Camera.farClipPlane",
+    "source": "gameObject:GetComponent(\"Camera\").farClipPlane = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Camera.orthographic",
+    "source": "local valor = gameObject:GetComponent(\"Camera\").orthographic",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Camera.orthographic",
+    "source": "gameObject:GetComponent(\"Camera\").orthographic = true",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Camera.orthographicSize",
+    "source": "local valor = gameObject:GetComponent(\"Camera\").orthographicSize",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Camera.orthographicSize",
+    "source": "gameObject:GetComponent(\"Camera\").orthographicSize = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Camera.backgroundColor",
+    "source": "local valor = gameObject:GetComponent(\"Camera\").backgroundColor",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Camera.backgroundColor",
+    "source": "gameObject:GetComponent(\"Camera\").backgroundColor = Color(0.16, 0.16, 0.16, 1)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Camera.useSkybox",
+    "source": "local valor = gameObject:GetComponent(\"Camera\").useSkybox",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Camera.useSkybox",
+    "source": "gameObject:GetComponent(\"Camera\").useSkybox = true",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Camera.skyboxImage",
+    "source": "local valor = gameObject:GetComponent(\"Camera\").skyboxImage",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Camera.skyboxImage",
+    "source": "gameObject:GetComponent(\"Camera\").skyboxImage = \"\"",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Camera.fogEnabled",
+    "source": "local valor = gameObject:GetComponent(\"Camera\").fogEnabled",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Camera.fogEnabled",
+    "source": "gameObject:GetComponent(\"Camera\").fogEnabled = true",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Camera.fogColor",
+    "source": "local valor = gameObject:GetComponent(\"Camera\").fogColor",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Camera.fogColor",
+    "source": "gameObject:GetComponent(\"Camera\").fogColor = Color(1, 1, 1, 1)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Camera.fogDensity",
+    "source": "local valor = gameObject:GetComponent(\"Camera\").fogDensity",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Camera.fogDensity",
+    "source": "gameObject:GetComponent(\"Camera\").fogDensity = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler DirectionalLight.direction",
+    "source": "local valor = gameObject:GetComponent(\"DirectionalLight\").direction",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir DirectionalLight.direction",
+    "source": "gameObject:GetComponent(\"DirectionalLight\").direction = Vector3(0, 0, 0)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler DirectionalLight.ambient",
+    "source": "local valor = gameObject:GetComponent(\"DirectionalLight\").ambient",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir DirectionalLight.ambient",
+    "source": "gameObject:GetComponent(\"DirectionalLight\").ambient = Vector3(1, 1, 1)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler DirectionalLight.color",
+    "source": "local valor = gameObject:GetComponent(\"DirectionalLight\").color",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir DirectionalLight.color",
+    "source": "gameObject:GetComponent(\"DirectionalLight\").color = Vector3(1, 1, 1)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler DirectionalLight.intensity",
+    "source": "local valor = gameObject:GetComponent(\"DirectionalLight\").intensity",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir DirectionalLight.intensity",
+    "source": "gameObject:GetComponent(\"DirectionalLight\").intensity = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler DirectionalLight.shadows",
+    "source": "local valor = gameObject:GetComponent(\"DirectionalLight\").shadows",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir DirectionalLight.shadows",
+    "source": "gameObject:GetComponent(\"DirectionalLight\").shadows = true",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler DirectionalLight.shadowDistance",
+    "source": "local valor = gameObject:GetComponent(\"DirectionalLight\").shadowDistance",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir DirectionalLight.shadowDistance",
+    "source": "gameObject:GetComponent(\"DirectionalLight\").shadowDistance = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler DirectionalLight.shadowBias",
+    "source": "local valor = gameObject:GetComponent(\"DirectionalLight\").shadowBias",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir DirectionalLight.shadowBias",
+    "source": "gameObject:GetComponent(\"DirectionalLight\").shadowBias = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler DirectionalLight.shadowStrength",
+    "source": "local valor = gameObject:GetComponent(\"DirectionalLight\").shadowStrength",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir DirectionalLight.shadowStrength",
+    "source": "gameObject:GetComponent(\"DirectionalLight\").shadowStrength = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler PointLight.position",
+    "source": "local valor = gameObject:GetComponent(\"PointLight\").position",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir PointLight.position",
+    "source": "gameObject:GetComponent(\"PointLight\").position = Vector3(0, 0, 0)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler PointLight.color",
+    "source": "local valor = gameObject:GetComponent(\"PointLight\").color",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir PointLight.color",
+    "source": "gameObject:GetComponent(\"PointLight\").color = Vector3(1, 1, 1)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler PointLight.intensity",
+    "source": "local valor = gameObject:GetComponent(\"PointLight\").intensity",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir PointLight.intensity",
+    "source": "gameObject:GetComponent(\"PointLight\").intensity = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler PointLight.constant",
+    "source": "local valor = gameObject:GetComponent(\"PointLight\").constant",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir PointLight.constant",
+    "source": "gameObject:GetComponent(\"PointLight\").constant = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler PointLight.linear",
+    "source": "local valor = gameObject:GetComponent(\"PointLight\").linear",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir PointLight.linear",
+    "source": "gameObject:GetComponent(\"PointLight\").linear = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler PointLight.quadratic",
+    "source": "local valor = gameObject:GetComponent(\"PointLight\").quadratic",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir PointLight.quadratic",
+    "source": "gameObject:GetComponent(\"PointLight\").quadratic = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SpotLight.worldPosition",
+    "source": "local valor = gameObject:GetComponent(\"SpotLight\").worldPosition",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SpotLight.worldDirection",
+    "source": "local valor = gameObject:GetComponent(\"SpotLight\").worldDirection",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SpotLight.position",
+    "source": "local valor = gameObject:GetComponent(\"SpotLight\").position",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SpotLight.position",
+    "source": "gameObject:GetComponent(\"SpotLight\").position = Vector3(0, 0, 0)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SpotLight.direction",
+    "source": "local valor = gameObject:GetComponent(\"SpotLight\").direction",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SpotLight.direction",
+    "source": "gameObject:GetComponent(\"SpotLight\").direction = Vector3(0, 0, 0)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SpotLight.color",
+    "source": "local valor = gameObject:GetComponent(\"SpotLight\").color",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SpotLight.color",
+    "source": "gameObject:GetComponent(\"SpotLight\").color = Vector3(1, 1, 1)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SpotLight.intensity",
+    "source": "local valor = gameObject:GetComponent(\"SpotLight\").intensity",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SpotLight.intensity",
+    "source": "gameObject:GetComponent(\"SpotLight\").intensity = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SpotLight.constant",
+    "source": "local valor = gameObject:GetComponent(\"SpotLight\").constant",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SpotLight.constant",
+    "source": "gameObject:GetComponent(\"SpotLight\").constant = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SpotLight.linear",
+    "source": "local valor = gameObject:GetComponent(\"SpotLight\").linear",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SpotLight.linear",
+    "source": "gameObject:GetComponent(\"SpotLight\").linear = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SpotLight.quadratic",
+    "source": "local valor = gameObject:GetComponent(\"SpotLight\").quadratic",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SpotLight.quadratic",
+    "source": "gameObject:GetComponent(\"SpotLight\").quadratic = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SpotLight.innerCutoff",
+    "source": "local valor = gameObject:GetComponent(\"SpotLight\").innerCutoff",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SpotLight.innerCutoff",
+    "source": "gameObject:GetComponent(\"SpotLight\").innerCutoff = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SpotLight.outerCutoff",
+    "source": "local valor = gameObject:GetComponent(\"SpotLight\").outerCutoff",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SpotLight.outerCutoff",
+    "source": "gameObject:GetComponent(\"SpotLight\").outerCutoff = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SpotLight.shadows",
+    "source": "local valor = gameObject:GetComponent(\"SpotLight\").shadows",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SpotLight.shadows",
+    "source": "gameObject:GetComponent(\"SpotLight\").shadows = true",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SpotLight.shadowDistance",
+    "source": "local valor = gameObject:GetComponent(\"SpotLight\").shadowDistance",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SpotLight.shadowDistance",
+    "source": "gameObject:GetComponent(\"SpotLight\").shadowDistance = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SpotLight.shadowBias",
+    "source": "local valor = gameObject:GetComponent(\"SpotLight\").shadowBias",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SpotLight.shadowBias",
+    "source": "gameObject:GetComponent(\"SpotLight\").shadowBias = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SpotLight.shadowStrength",
+    "source": "local valor = gameObject:GetComponent(\"SpotLight\").shadowStrength",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SpotLight.shadowStrength",
+    "source": "gameObject:GetComponent(\"SpotLight\").shadowStrength = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SoundListener.enabled",
+    "source": "local valor = gameObject:GetComponent(\"SoundListener\").enabled",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SoundListener.enabled",
+    "source": "gameObject:GetComponent(\"SoundListener\").enabled = true",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Áudio",
+    "title": "Reproduzir som",
+    "source": "gameObject:GetComponent(\"SoundPlayer\"):Play()",
+    "arguments": []
+  },
+  {
+    "category": "Áudio",
+    "title": "Pausar som",
+    "source": "gameObject:GetComponent(\"SoundPlayer\"):Pause()",
+    "arguments": []
+  },
+  {
+    "category": "Áudio",
+    "title": "Retomar som",
+    "source": "gameObject:GetComponent(\"SoundPlayer\"):Resume()",
+    "arguments": []
+  },
+  {
+    "category": "Áudio",
+    "title": "Parar som",
+    "source": "gameObject:GetComponent(\"SoundPlayer\"):Stop()",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SoundPlayer.isPlaying",
+    "source": "local valor = gameObject:GetComponent(\"SoundPlayer\").isPlaying",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SoundPlayer.clip",
+    "source": "local valor = gameObject:GetComponent(\"SoundPlayer\").clip",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SoundPlayer.clip",
+    "source": "gameObject:GetComponent(\"SoundPlayer\").clip = \"\"",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SoundPlayer.volume",
+    "source": "local valor = gameObject:GetComponent(\"SoundPlayer\").volume",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SoundPlayer.volume",
+    "source": "gameObject:GetComponent(\"SoundPlayer\").volume = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SoundPlayer.pitch",
+    "source": "local valor = gameObject:GetComponent(\"SoundPlayer\").pitch",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SoundPlayer.pitch",
+    "source": "gameObject:GetComponent(\"SoundPlayer\").pitch = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SoundPlayer.radius",
+    "source": "local valor = gameObject:GetComponent(\"SoundPlayer\").radius",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SoundPlayer.radius",
+    "source": "gameObject:GetComponent(\"SoundPlayer\").radius = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SoundPlayer.looping",
+    "source": "local valor = gameObject:GetComponent(\"SoundPlayer\").looping",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SoundPlayer.looping",
+    "source": "gameObject:GetComponent(\"SoundPlayer\").looping = true",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler SoundPlayer.playOnAwake",
+    "source": "local valor = gameObject:GetComponent(\"SoundPlayer\").playOnAwake",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir SoundPlayer.playOnAwake",
+    "source": "gameObject:GetComponent(\"SoundPlayer\").playOnAwake = true",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Animation.time",
+    "source": "local valor = gameObject:GetComponent(\"Animation\").time",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Animation.isPlaying",
+    "source": "local valor = gameObject:GetComponent(\"Animation\").isPlaying",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Animation.isBlending",
+    "source": "local valor = gameObject:GetComponent(\"Animation\").isBlending",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Animation.speed",
+    "source": "local valor = gameObject:GetComponent(\"Animation\").speed",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Animation.speed",
+    "source": "gameObject:GetComponent(\"Animation\").speed = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HUD.count",
+    "source": "local valor = gameObject:GetComponent(\"HUD\").count",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HUD.enabled",
+    "source": "local valor = gameObject:GetComponent(\"HUD\").enabled",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HUD.enabled",
+    "source": "gameObject:GetComponent(\"HUD\").enabled = true",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.id",
+    "source": "local valor = elemento.id",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.id",
+    "source": "elemento.id = \"\"",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.callback",
+    "source": "local valor = elemento.callback",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.callback",
+    "source": "elemento.callback = \"\"",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.font",
+    "source": "local valor = elemento.font",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.font",
+    "source": "elemento.font = \"\"",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.image",
+    "source": "local valor = elemento.image",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.image",
+    "source": "elemento.image = \"\"",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.shader",
+    "source": "local valor = elemento.shader",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.shader",
+    "source": "elemento.shader = \"\"",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.relative",
+    "source": "local valor = elemento.relative",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.relative",
+    "source": "elemento.relative = true",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.opacity",
+    "source": "local valor = elemento.opacity",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.opacity",
+    "source": "elemento.opacity = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.padding",
+    "source": "local valor = elemento.padding",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.padding",
+    "source": "elemento.padding = 0",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.margin",
+    "source": "local valor = elemento.margin",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.margin",
+    "source": "elemento.margin = 0",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.alignment",
+    "source": "local valor = elemento.alignment",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.alignment",
+    "source": "elemento.alignment = 0",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.anchorX",
+    "source": "local valor = elemento.anchorX",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.anchorX",
+    "source": "elemento.anchorX = 0",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.anchorY",
+    "source": "local valor = elemento.anchorY",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.anchorY",
+    "source": "elemento.anchorY = 0",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.borderSize",
+    "source": "local valor = elemento.borderSize",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.borderSize",
+    "source": "elemento.borderSize = 0",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.borderRadius",
+    "source": "local valor = elemento.borderRadius",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.borderRadius",
+    "source": "elemento.borderRadius = 0",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.color",
+    "source": "local valor = elemento.color",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.color",
+    "source": "elemento.color = Color(1, 1, 1, 1)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.background",
+    "source": "local valor = elemento.background",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.background",
+    "source": "elemento.background = Color(0, 0, 0, 0)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.hoverColor",
+    "source": "local valor = elemento.hoverColor",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.hoverColor",
+    "source": "elemento.hoverColor = Color(0, 0, 0, 0)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.pressedColor",
+    "source": "local valor = elemento.pressedColor",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.pressedColor",
+    "source": "elemento.pressedColor = Color(0, 0, 0, 0)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.borderColor",
+    "source": "local valor = elemento.borderColor",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.borderColor",
+    "source": "elemento.borderColor = Color(0, 0, 0, 0)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.text",
+    "source": "local valor = elemento.text",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.text",
+    "source": "elemento.text = \"\"",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.width",
+    "source": "local valor = elemento.width",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.width",
+    "source": "elemento.width = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.height",
+    "source": "local valor = elemento.height",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.height",
+    "source": "elemento.height = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.scale",
+    "source": "local valor = elemento.scale",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.scale",
+    "source": "elemento.scale = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.visible",
+    "source": "local valor = elemento.visible",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.visible",
+    "source": "elemento.visible = true",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.position",
+    "source": "local valor = elemento.position",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.position",
+    "source": "elemento.position = Vector3(0, 0, 0)",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.absolute",
+    "source": "local valor = elemento.absolute",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.absolute",
+    "source": "elemento.absolute = true",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Vector3.x",
+    "source": "local valor = vetor.x",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Vector3.x",
+    "source": "vetor.x = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Vector3.y",
+    "source": "local valor = vetor.y",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Vector3.y",
+    "source": "vetor.y = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Vector3.z",
+    "source": "local valor = vetor.z",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Vector3.z",
+    "source": "vetor.z = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Color.r",
+    "source": "local valor = cor.r",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Color.r",
+    "source": "cor.r = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Color.g",
+    "source": "local valor = cor.g",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Color.g",
+    "source": "cor.g = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Color.b",
+    "source": "local valor = cor.b",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Color.b",
+    "source": "cor.b = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler Color.a",
+    "source": "local valor = cor.a",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir Color.a",
+    "source": "cor.a = 1",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler propriedade do script",
+    "source": "local valor = properties.nome",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir propriedade do script",
+    "source": "properties.nome = 0",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Compatibilidade",
+    "title": "Log antigo",
+    "source": "bubble.log(\"Mensagem\")",
+    "arguments": [
+      "Mensagem"
+    ]
+  },
+  {
+    "category": "Compatibilidade",
+    "title": "Tecla antiga",
+    "source": "bubble.input.is_key_down(\"W\")",
+    "arguments": [
+      "Tecla"
+    ]
+  },
+  {
+    "category": "Compatibilidade",
+    "title": "Mouse antigo",
+    "source": "bubble.input.mouse_delta()",
+    "arguments": []
+  },
+  {
+    "category": "Compatibilidade",
+    "title": "Captura antiga",
+    "source": "bubble.input.set_mouse_captured(true)",
+    "arguments": [
+      "Capturado"
+    ]
+  },
+  {
+    "category": "Compatibilidade",
+    "title": "Posição antiga",
+    "source": "bubble.transform.get_position()",
+    "arguments": [
+      "ID"
+    ]
+  },
+  {
+    "category": "Compatibilidade",
+    "title": "Posição de entidade antiga",
+    "source": "local x, y, z = bubble.entity.get_position(bubble.meuID)",
+    "arguments": [
+      "ID"
+    ]
+  },
+  {
+    "category": "Compatibilidade",
+    "title": "Visibilidade antiga",
+    "source": "bubble.entity.set_visible(bubble.meuID, true)",
+    "arguments": [
+      "ID",
+      "Visível"
+    ]
+  },
+  {
+    "category": "Compatibilidade",
+    "title": "Remover física antiga",
+    "source": "bubble.entity.remove_physics(bubble.meuID)",
+    "arguments": [
+      "ID"
+    ]
+  },
+  {
+    "category": "Compatibilidade",
+    "title": "Rotação antiga",
+    "source": "local x, y, z = bubble.transform.get_rotation()",
+    "arguments": []
+  },
+  {
+    "category": "Compatibilidade",
+    "title": "Definir rotação antiga",
+    "source": "bubble.transform.set_rotation(0, 0, 0)",
+    "arguments": [
+      "X",
+      "Y",
+      "Z"
+    ]
+  },
+  {
+    "category": "Compatibilidade",
+    "title": "Avançar antigo",
+    "source": "bubble.transform.move_forward(1)",
+    "arguments": [
+      "Distância"
+    ]
+  },
+  {
+    "category": "Compatibilidade",
+    "title": "Mover lateral antigo",
+    "source": "bubble.transform.move_right(1)",
+    "arguments": [
+      "Distância"
+    ]
+  },
+  {
+    "category": "Compatibilidade",
+    "title": "ID antigo",
+    "source": "local resultado = bubble.meuID",
+    "arguments": []
+  },
+  {
+    "category": "Compatibilidade",
+    "title": "Tempo antigo",
+    "source": "local resultado = bubble.delta_time",
+    "arguments": []
+  },
+  {
+    "category": "Eventos",
+    "title": "Quando iniciar",
+    "source": "function setup()\nend",
+    "arguments": []
+  },
+  {
+    "category": "Eventos",
+    "title": "A cada quadro",
+    "source": "function update()\nend",
+    "arguments": []
+  }
+]

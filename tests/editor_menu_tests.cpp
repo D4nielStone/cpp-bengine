@@ -18,6 +18,7 @@
 #include <components/transform.hpp>
 #include <chrono>
 #include <cstdlib>
+#include <filesystem>
 #include <functional>
 
 namespace {
@@ -51,6 +52,7 @@ protected:
         std::make_shared<editor::ui::editor_context>(registry);
     bgui::linear& root = bgui::get_layout().add<bgui::linear>();
     bgui::menu_bar& menu = root.add<bgui::menu_bar>(root);
+    bgui::linear& scene_toolbar = root.add<bgui::linear>(bgui::orientation::horizontal);
     bgui::linear& side_bar = root.add<bgui::linear>(bgui::orientation::vertical);
     bgui::dock& dock = root.add<bgui::dock>();
     bgui::dock& model_dock = root.add<bgui::dock>();
@@ -75,6 +77,7 @@ protected:
         bgui::get_context().m_size = {1200, 800};
         bgui::set_global_scale(1.f);
         editor.set_editor_context(context);
+        editor.set_runtime_controls_parent(scene_toolbar);
         root.add<editor::ui::undo_redo_shortcuts_system>(context);
     }
     void TearDown() override { bgui::set_global_scale(1.f); }
@@ -98,6 +101,68 @@ TEST_F(EditorMenuTest, ViewZoomActionsChangeTheGlobalInterfaceScale) {
     click("Zoom In     Ctrl +");
     click("Actual Size (100%)    Ctrl 0");
     EXPECT_FLOAT_EQ(bgui::get_global_scale(), 1.f);
+}
+
+TEST_F(EditorMenuTest, PanelsMenuRunsRegisteredAddAction) {
+    editor.add_panel_action("Auxiliary Panel", [this] {
+        if (!editor.focus_panel("Auxiliary Panel"))
+            dock.add_window("Auxiliary Panel", bgui::dock_area::right);
+        editor.focus_panel("Auxiliary Panel");
+    });
+
+    click("Panels");
+    click("Auxiliary Panel");
+
+    EXPECT_NE(find<bgui::window>(dock, [](const auto& window) {
+        return window.get_title().get_buffer() == "Auxiliary Panel";
+    }), nullptr);
+}
+
+TEST(UIPersistence, ClosedOptionalPanelsRemainHiddenAfterReload) {
+    namespace fs = std::filesystem;
+    const auto directory = fs::temp_directory_path() /
+        ("bengine-panel-state-" +
+            std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    fs::create_directories(directory);
+    struct cleanup {
+        fs::path path;
+        ~cleanup() {
+            std::error_code ignored;
+            fs::remove_all(path, ignored);
+        }
+    } cleanup_directory{directory};
+    const auto layout_path = directory / "layout.cfg";
+
+    {
+        bgui::scoped_interface scope;
+        auto& dock = bgui::get_layout().add<bgui::dock>();
+        dock.add_window("Scene");
+        auto& game = dock.add_window("Game");
+        auto& debug = dock.add_window("Debug");
+        auto& profiler = dock.add_window("Profiler");
+        ASSERT_TRUE(dock.remove_window(&game));
+        ASSERT_TRUE(dock.remove_window(&debug));
+        ASSERT_TRUE(dock.remove_window(&profiler));
+        editor::ui::ui_persistence_system persistence;
+        std::string error;
+        ASSERT_TRUE(persistence.save(layout_path.string(), error)) << error;
+    }
+
+    {
+        bgui::scoped_interface scope;
+        auto& dock = bgui::get_layout().add<bgui::dock>();
+        auto& scene = dock.add_window("Scene");
+        auto& game = dock.add_window("Game");
+        auto& debug = dock.add_window("Debug");
+        auto& profiler = dock.add_window("Profiler");
+        editor::ui::ui_persistence_system persistence;
+        std::string error;
+        ASSERT_TRUE(persistence.load(layout_path.string(), error)) << error;
+        EXPECT_TRUE(scene.is_enabled());
+        EXPECT_FALSE(game.is_enabled());
+        EXPECT_FALSE(debug.is_enabled());
+        EXPECT_FALSE(profiler.is_enabled());
+    }
 }
 
 TEST_F(EditorMenuTest, WorkspaceModeSelectsItsOwnDock) {
@@ -1119,6 +1184,10 @@ TEST_F(EditorMenuTest, PlayDispatchesAfterClickAndAllowsRetryAfterFailure) {
         return item.has_class("runtime-play-button");
     });
     ASSERT_NE(play, nullptr);
+    EXPECT_EQ(play->get_parent(), &scene_toolbar);
+    EXPECT_EQ(find<bgui::button>(menu, [](auto& item) {
+        return item.has_class("runtime-play-button");
+    }), nullptr);
     for (int attempt = 1; attempt <= 2; ++attempt) {
         play->on_pressed();
         play->on_released();
@@ -1131,6 +1200,31 @@ TEST_F(EditorMenuTest, PlayDispatchesAfterClickAndAllowsRetryAfterFailure) {
         EXPECT_EQ(calls, attempt);
         EXPECT_TRUE(play->is_enabled());
     }
+}
+
+TEST_F(EditorMenuTest, PlayStopsWhenRuntimeExitsIndependently) {
+    bool playing = false;
+    int stop_requests = 0;
+    editor.set_play_state_callback([&](bool should_play, std::string&) {
+        playing = should_play;
+        if (!should_play) ++stop_requests;
+        return true;
+    });
+    editor.set_runtime_running_callback([](std::string&) { return false; });
+
+    auto* play = find<bgui::button>(bgui::get_layout(), [](auto& item) {
+        return item.has_class("runtime-play-button");
+    });
+    ASSERT_NE(play, nullptr);
+
+    play->on_pressed();
+    play->on_released();
+    bgui::on_update();
+    ASSERT_TRUE(playing);
+
+    bgui::on_update();
+    EXPECT_FALSE(playing);
+    EXPECT_EQ(stop_requests, 1);
 }
 
 TEST(EditorProjectTransition, KeepsUnsavedChangesAndReopensPickerAfterDeferredFailure) {

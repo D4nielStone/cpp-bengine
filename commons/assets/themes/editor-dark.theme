@@ -76,6 +76,22 @@ layout.padding = 6, 3
 [class.tree-element-label-text]
 visual.text.normal = 0.83, 0.83, 0.83, 1.0
 
+[class.editor-hierarchy-row-even]
+visual.background.normal = 0.075, 0.075, 0.075, 1.0
+visual.background.hover = 0.13, 0.13, 0.13, 1.0
+visual.background.pressed = 0.16, 0.16, 0.16, 1.0
+
+[class.editor-hierarchy-row-odd]
+visual.background.normal = 0.105, 0.105, 0.105, 1.0
+visual.background.hover = 0.15, 0.15, 0.15, 1.0
+visual.background.pressed = 0.18, 0.18, 0.18, 1.0
+
+[class.editor-hierarchy-row-selected]
+visual.background.normal = 0.16, 0.28, 0.42, 1.0
+visual.background.hover = 0.20, 0.34, 0.50, 1.0
+visual.background.pressed = 0.16, 0.28, 0.42, 1.0
+visual.background.focused = 0.16, 0.28, 0.42, 1.0
+
 [class.entities-list]
 visual.background.normal = 0.055, 0.055, 0.055, 1.0
 

@@ -64,7 +64,7 @@ public:
 
     void update() override {
         const auto& log = commons::script_log::instance();
-        if (!m_text || m_revision == log.revision()) return;
+        if (!m_text || !m_status || !widgets_attached() || m_revision == log.revision()) return;
         std::string text;
         for (const auto& line : log.lines()) { text += line; text += '\n'; }
         m_text->set_buffer(text.empty() ? "Nenhum log Lua." : text);
@@ -75,6 +75,26 @@ public:
         m_revision = log.revision();
     }
 private:
+    bool widgets_attached() const {
+        bool text_attached = false;
+        bool status_attached = false;
+        const auto visit = [&](auto&& self, bgui::layout& layout) -> void {
+            for (const auto& [layer, children] : layout.get_elements()) {
+                (void)layer;
+                for (const auto& child : children) {
+                    text_attached |= child.get() == m_text;
+                    status_attached |= child.get() == m_status;
+                    if (text_attached && status_attached)
+                        return;
+                    if (auto* nested = child->as_layout())
+                        self(self, *nested);
+                }
+            }
+        };
+        visit(visit, bgui::get_layout());
+        return text_attached && status_attached;
+    }
+
     bgui::text* m_text{nullptr};
     bgui::text* m_status{nullptr};
     std::size_t m_revision{std::numeric_limits<std::size_t>::max()};

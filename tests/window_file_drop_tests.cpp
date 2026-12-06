@@ -9,6 +9,7 @@
 #include "asset_import.hpp"
 #include "loaders/model.hpp"
 #include "asset_drop_overlay.hpp"
+#include "window_chrome.hpp"
 #include "systems/ui_system.hpp"
 #include <bgui_backend_gl3.hpp>
 #include <bgui_backend_glfw.hpp>
@@ -55,6 +56,16 @@ TEST(WindowFileDropTest, QueuesOwnedUtf8PathsAndCursorCoordinatesUntilRefresh) {
     window.set_file_drop_callback({});
     EXPECT_FALSE(window.file_drag_hovered());
     EXPECT_EQ(glfwSetDropCallback(native, nullptr), nullptr);
+}
+
+TEST(WindowChromeTest, ScreenDragDeltaContinuesBeyondWindowBounds) {
+    bgui::vec2 previous{500.f, 300.f};
+    EXPECT_EQ(
+        editor::ui::detail::screen_drag_delta(previous, {530.f, 340.f}),
+        (bgui::vec2i{30, 40}));
+    EXPECT_EQ(
+        editor::ui::detail::screen_drag_delta(previous, {550.f, 700.f}),
+        (bgui::vec2i{20, 360}));
 }
 
 TEST(WindowFileDropTest, ImportedModelUsesCopiedNestedTextures) {

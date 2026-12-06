@@ -485,6 +485,7 @@ TEST(LuaApi, Vector3OperatorsAndHelpersWorkOnValuesAndTheType) {
         assert((b / 2).x == 2 and not pcall(function() return a / 0 end))
         assert(Vector3.distance(a, b) == 5 and a:distance(b) == 5)
         assert(Vector3.lerp(a, b, 0.5).y == 4 and a:lerp(b, 2).x == 7)
+        assert(a:lerp(b, 0.5).y == 4)
         assert(a:dot(b) == 25 and a:cross(b).z == -2)
         assert(Vector3():normalized():length() == 0)
         assert(math.abs((b - a):normalized():length() - 1) < 0.00001)
@@ -493,6 +494,17 @@ TEST(LuaApi, Vector3OperatorsAndHelpersWorkOnValuesAndTheType) {
     )lua", sol::script_pass_on_error);
     ASSERT_TRUE(result.valid()) << result.get<sol::error>().what();
     EXPECT_EQ(registry->get<commons::transform>(entity.id)->get_position(), (bgui::vec3{5, 8, 6}));
+}
+
+TEST(LuaApi, MathLerpInterpolatesNumbersAndExtrapolates) {
+    sol::state lua;
+    lua.open_libraries(sol::lib::base);
+    commons::api::setClasses(lua);
+    ASSERT_TRUE(lua.safe_script(R"lua(
+        assert(math.lerp(0, 10, 0.25) == 2.5)
+        assert(math.lerp(0, 10, 1) == 10)
+        assert(math.lerp(0, 10, 1.5) == 15)
+    )lua").valid());
 }
 
 TEST(LuaApi, TranslateUsesTheEngineRotationOrder) {

@@ -17,6 +17,8 @@
 #include <array>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace commons { class renderer; class model; }
 
@@ -65,6 +67,7 @@ public:
     void set_play_state_callback(
         std::function<bool(bool, std::string&)> callback
     );
+    void set_runtime_controls_parent(bgui::linear& parent);
     void set_runtime_running_callback(
         std::function<bool(std::string&)> callback
     );
@@ -80,6 +83,9 @@ public:
     void confirm_exit();
     void set_project_manager_callback(std::function<void()> callback) { m_project_manager_callback = std::move(callback); }
     void set_animation_callback(std::function<void()> callback) { m_animation_callback = std::move(callback); }
+    void add_panel_action(std::string title, std::function<void()> action);
+    bool focus_panel(const std::string& title);
+    void ensure_panel_actions();
     void open_project(const std::string& path);
     void set_loaded_project_path(const std::string& path);
     void set_editor_context(std::shared_ptr<editor_context> context);
@@ -121,6 +127,7 @@ private:
     panel_manager m_model_panel_manager;
     panel_manager m_management_panel_manager;
     panel_manager m_scripting_panel_manager;
+    ui_persistence_system& m_ui_persistence;
     scenes_view* m_scenes{};
     entities_view* m_managed_entities{};
     components_view* m_managed_components{};
@@ -156,9 +163,10 @@ private:
     std::unique_ptr<build_process> m_build_process;
     std::function<void()> m_exit_callback;
     std::function<void()> m_project_manager_callback, m_animation_callback;
+    std::vector<std::pair<std::string, std::function<void()>>> m_panel_actions;
 
     void setup_menu(bgui::menu_bar& menu_bar, ui_persistence_system& ui_persistence);
-    void setup_runtime_controls(bgui::menu_bar& menu_bar);
+    void setup_runtime_controls(bgui::linear& parent);
     void setup_sidebar(bgui::linear& side_bar);
     void create_project_modal(
         const std::string& selected_path,

@@ -12,6 +12,9 @@ profiling produces an empty capture. Abnormal termination does not export.
 
 ## Controls and measured data
 
+- The dock separates capture controls, a frametime graph, frame/GPU metric cards,
+  history diagnostics and the filtered CPU timeline/hot spots. The graph includes
+  grid lines and the 33.333 ms reference.
 - Live history: at most 240 frames, with a frametime graph, instantaneous FPS,
   average/minimum/maximum FPS and mean, median, P95/P99 frametimes. Percentiles use
   nearest rank; invalid/nonpositive intervals are excluded from statistics.

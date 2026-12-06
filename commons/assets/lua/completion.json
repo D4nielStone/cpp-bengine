@@ -7,6 +7,7 @@
     "Globals",
     "Shader",
     "Input",
+    "math",
     "SceneManager",
     "Time",
     "Vector3",
@@ -36,6 +37,36 @@
       "GetKey",
       "GetMouseDelta",
       "SetMouseCaptured"
+    ],
+    "math.": [
+      "abs",
+      "acos",
+      "asin",
+      "atan",
+      "ceil",
+      "cos",
+      "deg",
+      "exp",
+      "floor",
+      "fmod",
+      "huge",
+      "lerp",
+      "log",
+      "max",
+      "maxinteger",
+      "min",
+      "mininteger",
+      "modf",
+      "pi",
+      "rad",
+      "random",
+      "randomseed",
+      "sin",
+      "sqrt",
+      "tan",
+      "tointeger",
+      "type",
+      "ult"
     ],
     "SceneManager.": [
       "GetActiveScene",
@@ -390,6 +421,11 @@
       "kind": "function",
       "detail": "(captured)",
       "description": "Captura/oculta o cursor quando verdadeiro; restaura quando falso."
+    },
+    "math.lerp": {
+      "kind": "function",
+      "detail": "(a, b, t)",
+      "description": "Interpola dois números. t = 0 retorna a e t = 1 retorna b; valores fora do intervalo extrapolam."
     },
     "Globals.Set": {
       "kind": "function",

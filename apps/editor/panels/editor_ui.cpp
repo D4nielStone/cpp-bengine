@@ -229,6 +229,7 @@ editor_ui::editor_ui(
       m_model_panel_manager(model_dock),
       m_management_panel_manager(management_dock),
       m_scripting_panel_manager(m_scripting_dock),
+      m_ui_persistence(ui_persistence),
       m_project_persistence(project_persistence),
       m_registry(std::move(registry)),
       m_project_path(std::move(project_path)),
@@ -243,7 +244,6 @@ editor_ui::editor_ui(
     create_project_modal(m_project_path, "");
 
     setup_menu(menu_bar, ui_persistence);
-    setup_runtime_controls(menu_bar);
     setup_sidebar(side_bar);
 }
 
@@ -707,8 +707,8 @@ void editor_ui::open_global_lighting_modal() {
     const auto light = global_directional_light(m_registry);
     const commons::directional_light defaults{
         {-0.2f, -1.f, -0.3f},
-        bgui::vec3{0.15f},
-        bgui::vec3{1.f},
+        bgui::vec3{0.15f, 0.15f, 0.15f},
+        bgui::vec3{1.f, 1.f, 1.f},
         1.f
     };
     const auto& values = light ? *light : defaults;
@@ -1267,6 +1267,12 @@ void editor_ui::set_play_state_callback(
     std::function<bool(bool, std::string&)> callback
 ) {
     m_play_state_callback = std::move(callback);
+}
+
+void editor_ui::set_runtime_controls_parent(bgui::linear& parent) {
+    if (m_runtime_controls.play_button)
+        throw std::logic_error("Runtime controls have already been attached.");
+    setup_runtime_controls(parent);
 }
 
 void editor_ui::set_runtime_running_callback(

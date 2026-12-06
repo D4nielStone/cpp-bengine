@@ -54,7 +54,8 @@ montados dinamicamente pelo script.
   são registrados pelo backend.
 - Os componentes `Text`, `Image` e `Terrain` não estão entre os nomes aceitos
   por `GetComponent`.
-- Os estados Lua abrem `base` e `math`; não presuma outras bibliotecas padrão.
+- Os estados Lua abrem `base` e `math`; `math.lerp(a, b, t)` é a extensão do
+  motor para interpolação numérica. Não presuma outras bibliotecas padrão.
 
 Essas limitações descrevem os bindings atuais e não são promessas sobre versões
 futuras.

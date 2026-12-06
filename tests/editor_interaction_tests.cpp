@@ -1672,6 +1672,42 @@ TEST_F(EditorInteractionTest, BlockEditorFocusProtectsEntitiesFromDeleteAndViewp
     EXPECT_FALSE(editor::ui::viewport_camera_modifier());
 }
 
+TEST_F(EditorInteractionTest, EntityHierarchyRowsFillWidthAndAlternateThemeClasses) {
+    const auto first = registry->create();
+    const auto child = registry->create();
+    const auto second = registry->create();
+    for (const auto entity : {first, child, second})
+        registry->add<commons::transform>(entity);
+    registry->get<commons::transform>(child.id)->parent_id = first.id;
+    context->entity_names[first.id] = "First";
+    context->entity_names[child.id] = "Child";
+    context->entity_names[second.id] = "Second";
+    context->selected_entity = child.id;
+
+    auto& dock = bgui::get_layout().add<bgui::dock>();
+    editor::ui::entities_view panel(context);
+    panel.build(dock);
+    bgui::on_update();
+
+    auto* first_row = find_element<bgui::tree>(dock, [](auto& item) {
+        return item.label().get_buffer() == "First";
+    });
+    auto* child_row = find_element<bgui::tree>(dock, [](auto& item) {
+        return item.label().get_buffer() == "Child";
+    });
+    auto* second_row = find_element<bgui::tree>(dock, [](auto& item) {
+        return item.label().get_buffer() == "Second";
+    });
+    ASSERT_NE(first_row, nullptr);
+    ASSERT_NE(child_row, nullptr);
+    ASSERT_NE(second_row, nullptr);
+    EXPECT_EQ(first_row->header().processed_width(), child_row->header().processed_width());
+    EXPECT_TRUE(first_row->header().has_class("editor-hierarchy-row-even"));
+    EXPECT_TRUE(child_row->header().has_class("editor-hierarchy-row-odd"));
+    EXPECT_TRUE(child_row->header().has_class("editor-hierarchy-row-selected"));
+    EXPECT_TRUE(second_row->header().has_class("editor-hierarchy-row-even"));
+}
+
 TEST_F(EditorInteractionTest, KeypadViewsAndProjectionDoNotRepeatWhileHeld) {
     auto& window = bgui::get_layout().add<bgui::window>("Viewport", true);
     window.style.layout.require_size(500.f, 400.f);

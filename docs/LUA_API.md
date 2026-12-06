@@ -45,6 +45,9 @@ Consulte:
 - [Propriedades configuráveis no Inspector](./lua-api/script-properties.md)
 - [Compatibilidade, recursos e limitações](./lua-api/compatibility.md)
 
+`math.lerp(a, b, t)` interpola números e permite extrapolação; para vetores,
+use `a:lerp(b, t)`. A biblioteca padrão `math` continua disponível.
+
 ## Sombras em tempo real
 
 Luzes direcionais e holofotes expõem propriedades de sombra listadas na

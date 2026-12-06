@@ -27,6 +27,7 @@ namespace editor::ui {
 
 struct scene_view_state {
     bgui::image* image{nullptr};
+    bgui::linear* runtime_controls{nullptr};
     bgui::button* mode_button{nullptr};
     bgui::button* add_button{nullptr};
     bgui::button* colliders_button{nullptr};
@@ -55,6 +56,7 @@ public:
         const float scale = bgui::get_global_scale();
         set_final_rect(rect.x + int(8 * scale), rect.y + int(8 * scale),
             std::min(std::max(0, rect.z - int(16 * scale)), int(340 * scale)), int(34 * scale));
+        bgui::linear::on_update();
     }
 private:
     std::shared_ptr<scene_view_state> m_state;
@@ -129,6 +131,7 @@ public:
 
     ~scene_view_surface() override {
         m_state->image = nullptr;
+        m_state->runtime_controls = nullptr;
         m_state->mode_button = nullptr;
         m_state->add_button = nullptr;
         m_state->colliders_button = nullptr;
@@ -168,8 +171,17 @@ void scene_view::build(bgui::dock& dock) {
         bgui::mode::match_parent,
         bgui::mode::match_parent
     );
+    scene_context.style.layout.padding = {0, 0, 0, 0};
 
     scene_context.style.layout.padding = bgui::vec4i{0};
+
+    auto& runtime_controls =
+        bgui::panel_content(scene_window).add<tools_container, bgui::layer::overlay>(m_state);
+    m_state->runtime_controls = &runtime_controls;
+    runtime_controls.style.visual.background.normal = {.09f, .09f, .09f, .96f};
+    runtime_controls.style.visual.border.normal = {.24f, .24f, .24f, 1.f};
+    runtime_controls.style.visual.border_size = 1.f;
+    runtime_controls.style.visual.border_radius = 3.f;
 
     auto& image = scene_context.add<bgui::image>();
     m_state->image = &image;
@@ -210,62 +222,6 @@ void scene_view::build(bgui::dock& dock) {
         camera_preview,
         m_presenter
     );
-    auto& tools = bgui::panel_content(scene_window).add<tools_container, bgui::layer::overlay>(m_state);
-    auto& add = tools.add<context_action_button>(tr("Add Entity"), .30f, [] {});
-    m_state->add_button = &add;
-    add.style.layout.require_size(90.f, 26.f);
-    add.set_tooltip("Adicionar entidade", "Cria uma entidade na cena e seleciona o novo objeto.");
-    add.set_function([&add] { add.open_context(); });
-    add.context_options = [context = m_context] {
-        if (context->is_playing) return context_actions{};
-        const auto create = [context](const char* name, const auto& configure) {
-            if (context->is_playing) return;
-            auto& registry = *context->registry;
-            auto entity = registry.create();
-            configure(registry, entity);
-            registry.entity_names[entity.id] = context->entity_names[entity.id] = name;
-            context->record_entity_creation(entity.id);
-            context->select_entity(entity.id);
-        };
-        context_actions actions;
-        for (std::size_t index = 0; index < primitive_entities.size(); ++index)
-            actions.emplace_back(primitive_entities[index].name, [context, index] {
-                try {
-                    if (const auto id = create_primitive_entity(context, index)) context->select_entity(*id);
-                } catch (const std::exception& error) {
-                    auto& modal = bgui::get_layout().add<bgui::modal, bgui::layer::overlay>();
-                    modal.add<bgui::text>(error.what(), .30f);
-                }
-            });
-        actions.emplace_back("Câmera", [create] {
-            create("Câmera", [](auto& registry, auto entity) { registry.template add<commons::camera>(entity); });
-        });
-        actions.emplace_back("Luz direcional", [create] {
-            create("Luz direcional", [](auto& registry, auto entity) {
-                registry.template add<commons::directional_light>(entity, bgui::vec3{-.5f, -1.f, -.3f},
-                    bgui::vec3{.15f, .15f, .15f}, bgui::vec3{1.f, 1.f, 1.f}, 1.f);
-            });
-        });
-        actions.emplace_back("Spotlight", [create] {
-            create("Spotlight", [](auto& registry, auto entity) { registry.template add<commons::spot_light>(entity); });
-        });
-        return actions;
-    };
-    auto& mode = tools.add<bgui::button>(tr("View: Normal"), .30f, [] {});
-    mode.style.layout.require_size(150.f, 26.f);
-    mode.set_tooltip("Modo de navegação (O)", "O: alternar navegação livre / órbita. Arrastar esquerdo: selecionar; Shift: ampliar seleção; botão direito: olhar; scroll: aproximar; Ctrl+Shift+arrastar: deslocar.");
-    mode.add<bgui::icon>("eye", 0.28f).receives_input(false);
-    m_state->mode_button = &mode;
-    mode.set_function([presenter = m_presenter] {
-        presenter->toggle_orbital();
-    });
-    auto& colliders = tools.add<bgui::button>("F3", .30f, [context = m_context] {
-        context->show_colliders = !context->show_colliders;
-        context->events.publish(editor_event::viewport);
-    });
-    m_state->colliders_button = &colliders;
-    colliders.style.layout.require_size(70.f, 26.f);
-    colliders.set_tooltip("Colisores (F3)", "Mostra ou oculta os volumes de colisão da cena.");
 }
 
 void scene_view::update() {
@@ -275,6 +231,12 @@ void scene_view::update() {
     if (m_state->mode_button)
         m_state->mode_button->get_label().set_buffer(
             m_presenter->orbital() ? "View: Orbital (O)" : "View: Normal (O)");
+}
+
+bgui::linear& scene_view::runtime_controls() {
+    if (!m_state || !m_state->runtime_controls)
+        throw std::logic_error("scene_view has not been built or is closed");
+    return *m_state->runtime_controls;
 }
 
 bgui::image& scene_view::image() {

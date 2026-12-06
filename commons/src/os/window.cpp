@@ -4,6 +4,8 @@
 #include "loaders/shader.hpp"
 
 #include <filesystem>
+#include <algorithm>
+#include <cmath>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -217,6 +219,66 @@ void window::toggle_maximize() {
         glfwSetWindowPos(m_window, m_restore_x, m_restore_y);
         glfwSetWindowSize(m_window, m_restore_width, m_restore_height);
         m_maximized = false;
+    }
+}
+
+void window::drag_by(
+    const int dx,
+    const int dy,
+    const int cursor_x,
+    const int cursor_y,
+    const bool restore_maximized
+) {
+    if (!m_window) return;
+
+    if (m_maximized) {
+        if (!restore_maximized) return;
+
+        int window_x{}, window_y{}, window_width{}, window_height{};
+        glfwGetWindowPos(m_window, &window_x, &window_y);
+        glfwGetWindowSize(m_window, &window_width, &window_height);
+        const int screen_cursor_x = window_x + cursor_x;
+        const int screen_cursor_y = window_y + cursor_y;
+
+        toggle_maximize();
+
+        const int restored_cursor_x = window_width > 0
+            ? cursor_x * m_restore_width / window_width
+            : cursor_x;
+        glfwSetWindowPos(
+            m_window,
+            screen_cursor_x - restored_cursor_x,
+            screen_cursor_y - cursor_y
+        );
+        return;
+    }
+
+    int window_x{}, window_y{};
+    glfwGetWindowPos(m_window, &window_x, &window_y);
+    window_x += dx;
+    window_y += dy;
+    glfwSetWindowPos(m_window, window_x, window_y);
+
+    int window_width{}, window_height{};
+    glfwGetWindowSize(m_window, &window_width, &window_height);
+    int monitor_count{};
+    GLFWmonitor** monitors = glfwGetMonitors(&monitor_count);
+    constexpr int snap_distance = 12;
+
+    for (int i = 0; monitors && i < monitor_count; ++i) {
+        int monitor_x{}, monitor_y{};
+        glfwGetMonitorPos(monitors[i], &monitor_x, &monitor_y);
+        const auto* mode = glfwGetVideoMode(monitors[i]);
+        if (!mode) continue;
+
+        const bool overlaps_monitor =
+            window_x < monitor_x + mode->width &&
+            window_x + window_width > monitor_x;
+        if (overlaps_monitor &&
+            std::abs(window_y - monitor_y) <= snap_distance) {
+            toggle_maximize();
+            return;
+        }
     }
 }
 

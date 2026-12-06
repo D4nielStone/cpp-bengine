@@ -258,10 +258,10 @@ public:
           m_input_state(std::move(input_state)),
           m_camera_preview(std::move(camera_preview)),
           m_image(&image) {
-        // The gizmo system is a viewport-sized overlay. Keep it as a hit target
-        // so the overlay consumes events while preserving the owning window in
-        // the mouse-target ancestry used by viewport input tools.
-        receives_input(true);
+        // The viewport image remains the hit target so toolbar widgets above it
+        // can receive input while viewport tools retain their window ancestry.
+        receives_input(false);
+        set_input_passthrough(true);
         set_flex(false);
         style.visual.visible = false;
     }

@@ -6,6 +6,7 @@
 #include "viewport_input_state.hpp"
 
 #include <elem/image.hpp>
+#include <lay/linear.hpp>
 
 namespace commons { class camera; class window; }
 
@@ -26,6 +27,7 @@ public:
     void build(bgui::dock& dock) override;
     void update() override;
 
+    bgui::linear& runtime_controls();
     bgui::image& image();
     bool is_open() const noexcept;
     bool needs_camera_render(std::uint32_t entity) const noexcept;

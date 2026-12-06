@@ -114,6 +114,29 @@ TEST(VisualLua, CatalogCommandsHaveSafeEditableFieldsAndOneUndoableInsertion) {
         ASSERT_TRUE(doc.redo()); EXPECT_EQ(doc.blocks()[0].children.size(),1u);
     }
 }
+
+TEST(VisualLua, MathLerpCommandsExposeNumericAndVectorArguments) {
+    const auto& catalog = vl::commands();
+    const auto number = std::find_if(catalog.begin(), catalog.end(),
+        [](const auto& command) { return command.title == "Interpolar número"; });
+    const auto vector = std::find_if(catalog.begin(), catalog.end(),
+        [](const auto& command) { return command.title == "Interpolar vetor"; });
+    ASSERT_NE(number, catalog.end());
+    ASSERT_NE(vector, catalog.end());
+    EXPECT_EQ(number->source, "local resultado = math.lerp(0, 1, 0.5)");
+    EXPECT_EQ(vector->source, "local resultado = a:lerp(b, 0.5)");
+    for (const auto* command : {&*number, &*vector}) {
+        vl::document document;
+        document.load(command->source + "\n");
+        ASSERT_EQ(document.blocks().size(), 1u);
+        const auto fields = vl::slots(document.blocks().front());
+        ASSERT_EQ(fields.size(), 4u);
+        EXPECT_EQ(fields[1].label, "A");
+        EXPECT_EQ(fields[2].label, "B");
+        EXPECT_EQ(fields[3].label, "Fator");
+    }
+}
+
 TEST(VisualLua, MoveExposesTargetAndThreeIndependentCoordinates) {
     const std::string source="  gameObject.transform:Translate(Vector3(1, math.max(2, 3), 4)) -- retain\r\n";
     vl::document doc;doc.load(source);

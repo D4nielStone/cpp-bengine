@@ -184,6 +184,8 @@ Para uma avaliação de critérios mais ampla, veja
 | Um pressionamento seguido de soltura entre quadros desaparecia da interface. | A BGUI despacha as transições do botão esquerdo na ordem recebida e usa a posição de cada evento. `GL3Tests` cobre dois cliques entre quadros e `ComboBoxTests` cobre o fechamento do menu por um clique rápido fora dele. |
 | O teste de entrada ignorava a primeira interação em um layout com apenas `overlay`. A geometria da camada de base aparecia sobre retângulos da camada superior. | A entrada percorre as camadas existentes de trás para frente. O renderizador combina retângulos e primitivas na ordem dos widgets, inclusive quando os comandos vêm do cache. A geometria global dos gizmos continua sobre a interface. Cobertura em `AuditTests` e `GL3Tests`. |
 | A inicialização sem contexto seguia chamando OpenGL, o desenho alterava o estado do chamador e a janela desconectada ainda encaminhava caracteres. | O backend encerra a inicialização se faltar contexto, restaura o estado alterado pelo desenho e devolve à janela GLFW os callbacks anteriores. `GL3Tests` cobre os três cenários. |
+| Os círculos dos traffic lights usavam uma aproximação fixa de 32 segmentos, deixando arestas visivelmente mais facetadas em tamanhos maiores. | O `traffic_light` agora ajusta a resolução do polígono pelo diâmetro escalado, com limites entre 64 e 128 segmentos. `ElementTests.TrafficLightCircleUsesSmoothPolygonResolution` verifica a resolução em escala 1. A aparência final em diferentes drivers, escalas e displays ainda exige revisão visual. |
+| Mudar a escala global ampliava o texto, mas mantinha o atlas FreeType na resolução original. | A BGUI agora solicita variantes de atlas na resolução proporcional à escala e mantém o atlas existente como fallback enquanto a variante é carregada em segundo plano. O desenho normaliza métricas pela resolução do atlas para preservar o tamanho visual esperado. `AuditTests.GlobalScaleLoadsFontAtlasAtMatchingResolution` cobre a atualização para 96 px em escala 1,5. |
 
 Os testes de backend exigem um contexto OpenGL. Quando o GLFW não consegue
 criá-lo, os casos que dependem de janela são pulados. A validação automatizada
@@ -1271,16 +1273,32 @@ nesta alteração.
 ## Moldura própria do editor (2026-12-06)
 
 O editor agora solicita ao backend GLFW uma janela sem decoração nativa e
-desenha uma barra superior BGUI com arraste, minimizar, maximizar/restaurar e
-fechar. A opção de decoração mantém o padrão nativo em outras janelas do
-engine. A tela de projetos usa a mesma barra. O tema escuro recebeu camadas e
-acentos mais próximos do Zed, preservando cantos retos. A interface usa Inter
-Medium para dar mais corpo e definição aos rótulos; campos de edição e trechos
-de código continuam usando Hack Nerd Font. A fonte Inter e sua licença OFL
-estão incluídas nos assets.
+desenha uma barra superior BGUI com menus agrupados junto aos controles da
+janela, arraste, minimizar, maximizar/restaurar e fechar. Os controles Play e
+Pause ficam na faixa superior do painel Scene. A opção de decoração mantém o
+padrão nativo em outras janelas do engine. A tela de projetos usa a mesma
+barra. O tema escuro recebeu camadas e
+acentos mais próximos do Zed, preservando cantos retos. A interface e o código
+usam 3270 Nerd Font para manter contornos consistentes e cobertura parcial dos
+glifos em escalas menores. O atlas padrão passou de 40 px para 64 px, é
+dimensionado pela largura rasterizada real e gera mipmaps lineares. A
+regressão de renderização verifica cobertura antialiasada, mipmap e upload da
+textura de fonte.
 
-O alvo `editor_app` compilou. As telas do editor e do gerenciador de projetos
-foram abertas e capturadas em `revisao/editor-zed.png` e
+O movimento da janela usa o delta do cursor em coordenadas de tela, não em
+coordenadas locais que mudam quando a própria janela acompanha o cursor. O
+teste `WindowChromeTest.ScreenDragDeltaContinuesBeyondWindowBounds` verifica
+que deltas sucessivos continuam válidos além das coordenadas locais da janela.
+
+Na validação inicial da moldura, o alvo `editor_app` compilou. As telas do
+editor e do gerenciador de projetos foram abertas e capturadas em
+`revisao/editor-zed.png` e
 `revisao/gerenciador-zed.png`, confirmando a hierarquia de cores, a nitidez do
 texto e os três controles da barra. Os controles de janela não foram exercitados
-por clique e os testes automatizados não foram executados.
+por clique e os testes automatizados não foram executados naquela etapa.
+
+A regressão de cálculo de arraste foi compilada por
+`cmake --build out --target window_file_drop_tests -j2` e passou em
+`ctest --test-dir out -R 'WindowChromeTest' --output-on-failure`. A integração
+de reposicionamento nativo ainda não foi confirmada: no teste exploratório com
+janela oculta, `glfwSetWindowPos` não alterou a posição reportada.

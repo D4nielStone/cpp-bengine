@@ -1151,13 +1151,31 @@ private:
         const std::filesystem::path& directory,
         const std::size_t depth
     ) {
-        build_folder_node(directory, *m_folder_sidebar);
+        std::size_t row_index{};
+        build_folder_node(directory, *m_folder_sidebar, depth, row_index);
     }
 
-    void build_folder_node(const std::filesystem::path& directory, bgui::linear& parent) {
+    void build_folder_node(
+        const std::filesystem::path& directory,
+        bgui::linear& parent,
+        const std::size_t depth,
+        std::size_t& row_index
+    ) {
         const bool expanded = m_expanded_directories.contains(directory);
         auto& node = parent.add<bgui::tree>(directory_label(directory), .30f, expanded);
         node.set_icon(directory == m_project_root ? "home" : "folder", 0.24f);
+        node.children().style.layout.padding = bgui::vec4i{0};
+        node.children().mark_style_dirty();
+        node.disclosure().style.layout.margin =
+            bgui::vec4i{static_cast<int>(depth) * 14, 0, 0, 0};
+        node.disclosure().mark_style_dirty();
+        node.header().add_class(
+            row_index++ % 2 == 0
+                ? "editor-hierarchy-row-even"
+                : "editor-hierarchy-row-odd"
+        );
+        if (directory == m_current_directory)
+            node.header().add_class("editor-hierarchy-row-selected");
         m_folder_targets.emplace_back(&node.header(), directory);
         node.header().set_function([this, directory]() {
             m_current_directory = directory;
@@ -1170,9 +1188,6 @@ private:
             if (expanded) m_expanded_directories.insert(directory);
             else m_expanded_directories.erase(directory);
         });
-        node.header().style.visual.background.normal = directory == m_current_directory
-            ? bgui::color{0.19f, 0.21f, 0.24f, 1.f} : bgui::color{0.f, 0.f, 0.f, 0.f};
-
         std::error_code error;
         std::vector<std::filesystem::path> directories;
         for (std::filesystem::directory_iterator it(directory, error), end;
@@ -1191,7 +1206,7 @@ private:
         std::sort(directories.begin(), directories.end());
         node.set_leaf(directories.empty());
         for (const auto& child : directories)
-            build_folder_node(child, node.children());
+            build_folder_node(child, node.children(), depth + 1, row_index);
     }
 
     bool m_list_view{false};
