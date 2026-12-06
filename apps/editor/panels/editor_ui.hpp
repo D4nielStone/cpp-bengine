@@ -149,6 +149,8 @@ private:
     build_dialog_capsule m_build_dialog;
     project_dialog_capsule m_project_dialog;
     environment_dialog_capsule m_environment_dialog;
+    bool m_build_running{false};
+    std::filesystem::path m_runtime_template;
     std::filesystem::path m_build_directory;
     std::filesystem::path m_repository_root;
     std::unique_ptr<build_process> m_build_process;

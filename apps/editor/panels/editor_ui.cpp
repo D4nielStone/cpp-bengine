@@ -1284,6 +1284,13 @@ void editor_ui::set_runtime_pause_callback(
 
 void editor_ui::set_editor_context(std::shared_ptr<editor_context> context) {
     m_context = std::move(context);
+    refresh_feature_settings();
+    if (m_context) {
+        const auto requested_mode = m_context->workspace_mode >= 0 && m_context->workspace_mode <= 3
+            ? static_cast<editor_workspace_mode>(m_context->workspace_mode)
+            : editor_workspace_mode::editor;
+        set_workspace_mode(requested_mode);
+    }
 }
 
 void editor_ui::reset_ui() {

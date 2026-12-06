@@ -1,3 +1,6 @@
+#define GLFW_INCLUDE_NONE
+#include <glad.h>
+
 #include "editor_ui.hpp"
 #include "../core/localization.hpp"
 #include "editor_features.hpp"
@@ -72,6 +75,15 @@ void editor_ui::setup_sidebar(bgui::linear& side_bar) {
         };
         m_workspace_navigation.icons[index] = &icon;
         m_workspace_navigation.buttons[index] = &button;
+        const bool selected = index == 0;
+        icon.style.visual.text.normal = selected
+            ? bgui::color{1.f, 1.f, 1.f, 1.f}
+            : bgui::color{0.65f, 0.65f, 0.65f, 1.f};
+        button.style.visual.background.normal = selected
+            ? bgui::color{.22f, .22f, .22f, 1.f}
+            : bgui::color{0.f, 0.f, 0.f, 0.f};
+        button.style.visual.background.hover = bgui::color{.26f, .26f, .26f, 1.f};
+        button.style.visual.border_radius = 8.f;
     };
     add_workspace_button("home", editor_workspace_mode::editor, 0);
     add_workspace_button(
@@ -87,7 +99,5 @@ void editor_ui::setup_sidebar(bgui::linear& side_bar) {
 
     add_workspace_button("code",editor_workspace_mode::visual_scripting,3);
     add_vertical_spacer();
-    refresh_feature_settings();
-    set_workspace_mode(editor_workspace_mode::editor);
 }
 }

@@ -1,3 +1,6 @@
+#define GLFW_INCLUDE_NONE
+#include <glad.h>
+
 #include "editor_ui.hpp"
 #include "files_view.hpp"
 #include "../core/localization.hpp"
@@ -16,6 +19,11 @@
 
 namespace editor::ui {
 namespace {
+void add_flexible_spacer(bgui::menu_bar& menu_bar) {
+    auto& spacer = menu_bar.add<bgui::linear>();
+    spacer.style.layout.require_mode(bgui::mode::stretch, bgui::mode::match_parent);
+}
+
 void report_result(const char* action, bool success, const std::string& error) {
     if (success) std::clog << "[editor] " << action << " completed.\n";
     else std::cerr << "[editor] " << action << " failed: " << error << '\n';

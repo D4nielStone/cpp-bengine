@@ -1,3 +1,6 @@
+#define GLFW_INCLUDE_NONE
+#include <glad.h>
+
 #include "editor_ui.hpp"
 #include "editor_features.hpp"
 #include "../core/localization.hpp"

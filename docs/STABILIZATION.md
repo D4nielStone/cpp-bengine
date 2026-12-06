@@ -1230,3 +1230,14 @@ aparência do editor nativo com GPU.
 No build headless com GCC 13, a regressão passou. Dos 20 testes de
 `InputAreaTest`, 19 passaram e `LoadsOrderedRegexHighlightRulesFromJsonAsset`
 falhou ao ler um lookbehind já presente nas regras Lua.
+
+## Geometria de janelas flutuantes minimizadas (2026-12-05)
+
+Ao salvar o layout com uma janela flutuante minimizada, a configuração usava
+seu retângulo visível, que contém apenas o cabeçalho. Ao reabrir ou recarregar o
+workspace, esse tamanho era aplicado como se fosse a geometria normal e a
+janela permanecia recolhida. `dock::get_configuration()` agora salva o
+retângulo de restauração de janelas minimizadas ou maximizadas, e aplicar uma
+configuração restaura o estado visual da janela antes de aplicar a geometria.
+O alvo `bgui_core` foi compilado; os testes automatizados não foram executados
+nesta alteração.
