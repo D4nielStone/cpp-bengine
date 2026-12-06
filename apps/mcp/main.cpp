@@ -237,29 +237,29 @@ public:
                             ~redirect() { std::cout.rdbuf(previous); }
                         } output;
                         auto data = m_service.call(tool, input, memory);
-                        result = tool_result(std::move(data), memory);
-                        if (tool == "test_status" && result["structuredContent"].HasMember("report")) {
+                        std::string encoded;
+                        if (tool == "capture_live_view") {
+                            const auto& image_data = field(data, "imageData");
+                            if (!image_data.IsString() || image_data.GetStringLength() == 0)
+                                throw std::runtime_error("The editor did not return a camera image.");
+                            encoded = as_text(image_data);
+                            data.RemoveMember("imageData");
+                        } else if (tool == "test_status" && data.HasMember("report")) {
                             const auto size = fs::file_size(m_service.capture());
-                            if (size > 16 * 1024 * 1024) throw std::runtime_error("Capture exceeds 16 MiB.");
+                            if (size == 0 || size > 16 * 1024 * 1024)
+                                throw std::runtime_error("Invalid test capture size.");
                             std::ifstream file(m_service.capture(), std::ios::binary);
                             std::string bytes(static_cast<std::size_t>(size), '\0');
                             if (!file.read(bytes.data(), static_cast<std::streamsize>(size)))
                                 throw std::runtime_error("Could not read complete capture.");
-                            if (!file.bad() && !bytes.empty() && bytes.size() <= 16 * 1024 * 1024) {
-                                constexpr char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-                                std::string encoded;
-                                unsigned value = 0; int bits = -6;
-                                for (unsigned char byte : bytes) {
-                                    value = (value << 8) | byte; bits += 8;
-                                    while (bits >= 0) { encoded += alphabet[(value >> bits) & 63]; bits -= 6; }
-                                }
-                                if (bits > -6) encoded += alphabet[((value << 8) >> (bits + 8)) & 63];
-                                while (encoded.size() % 4) encoded += '=';
-                                Value image(rapidjson::kObjectType);
-                                image.AddMember("type", "image", memory).AddMember("mimeType", "image/png", memory);
-                                image.AddMember("data", owned_text(encoded, memory), memory);
-                                result["content"].PushBack(image, memory);
-                            }
+                            encoded = encode_png_base64(bytes);
+                        }
+                        result = tool_result(std::move(data), memory);
+                        if (!encoded.empty()) {
+                            Value image(rapidjson::kObjectType);
+                            image.AddMember("type", "image", memory).AddMember("mimeType", "image/png", memory);
+                            image.AddMember("data", owned_text(encoded, memory), memory);
+                            result["content"].PushBack(image, memory);
                         }
                     }
                     response.AddMember("result", result, memory);

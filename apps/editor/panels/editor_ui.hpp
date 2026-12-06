@@ -7,6 +7,7 @@
 #include "editor_context.hpp"
 #include "editor_commands.hpp"
 #include "panel_manager.hpp"
+#include "editor_ui_widget_capsules.hpp"
 
 #include <bgui.hpp>
 #include <lay/dock.hpp>
@@ -143,45 +144,20 @@ private:
     std::function<bool(bool, std::string&)> m_runtime_pause_callback;
     std::function<void()> m_undo_callback;
     std::function<void()> m_redo_callback;
-    bgui::button* m_play_button{nullptr};
-    bgui::icon* m_play_icon{nullptr};
-    bgui::button* m_pause_button{nullptr};
-    bgui::icon* m_pause_icon{nullptr};
-    std::array<bgui::icon*, 4> m_workspace_icons{};
-    std::array<bgui::button*, 4> m_workspace_buttons{};
-    bgui::text* m_build_status{nullptr};
-    bgui::progress_bar* m_build_progress{nullptr};
-    bgui::modal* m_build_modal{nullptr};
-    bgui::inputbox* m_build_directory_input{nullptr};
-    bgui::button* m_build_directory_browse_button{nullptr};
-    bgui::modal* m_project_modal{nullptr};
-    bgui::modal* m_new_project_modal{nullptr};
-    bgui::modal* m_exit_modal{nullptr};
-    bgui::modal* m_editor_camera_modal{nullptr};
-    bgui::modal* m_global_lighting_modal{nullptr};
-    bgui::modal* m_global_physics_modal{nullptr};
-    bgui::inputbox* m_project_directory_input{nullptr};
-    bgui::inputbox* m_new_project_name_input{nullptr};
-    bgui::inputbox* m_new_project_location_input{nullptr};
-    std::array<bgui::inputbox*, 3> m_light_direction_inputs{};
-    std::array<bgui::inputbox*, 3> m_light_ambient_inputs{};
-    std::array<bgui::inputbox*, 3> m_light_color_inputs{};
-    bgui::inputbox* m_light_intensity_input{nullptr};
-    std::array<bgui::inputbox*, 3> m_gravity_inputs{};
-    bgui::text* m_project_picker_status{nullptr};
-    bool m_is_playing{false};
-    bool m_is_paused{false};
-    bgui::inputbox* m_runtime_template_input{nullptr};
-    bgui::checkbox* m_single_executable_checkbox{nullptr};
-    bool m_single_executable{false};
-    std::filesystem::path m_runtime_template;
-    bool m_build_running{false};
+    runtime_controls_capsule m_runtime_controls;
+    workspace_navigation_capsule m_workspace_navigation;
+    build_dialog_capsule m_build_dialog;
+    project_dialog_capsule m_project_dialog;
+    environment_dialog_capsule m_environment_dialog;
     std::filesystem::path m_build_directory;
     std::filesystem::path m_repository_root;
     std::unique_ptr<build_process> m_build_process;
     std::function<void()> m_exit_callback;
     std::function<void()> m_project_manager_callback, m_animation_callback;
 
+    void setup_menu(bgui::menu_bar& menu_bar, ui_persistence_system& ui_persistence);
+    void setup_runtime_controls(bgui::menu_bar& menu_bar);
+    void setup_sidebar(bgui::linear& side_bar);
     void create_project_modal(
         const std::string& selected_path,
         const std::string& status

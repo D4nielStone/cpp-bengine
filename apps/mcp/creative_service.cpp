@@ -179,6 +179,12 @@ Value creative_service::call(std::string_view name, const Value& args, Allocator
         payload.AddMember("path", Value(live["manifest"]["scene"], memory), memory);
         live_request("replace_scene", &payload);
     };
+    if (name == "capture_live_view") {
+        Document payload(rapidjson::kObjectType);
+        auto& memory = payload.GetAllocator();
+        payload.AddMember("view", args.HasMember("view") ? Value(args["view"], memory) : Value("game"), memory);
+        return Value(live_request("capture_view", &payload), a);
+    }
     if (name == "save_live_project" || name == "undo_live_edit" || name == "redo_live_edit") {
         auto response = live_request(name == "save_live_project" ? "save" : name == "undo_live_edit" ? "undo" : "redo");
         return Value(response, a);

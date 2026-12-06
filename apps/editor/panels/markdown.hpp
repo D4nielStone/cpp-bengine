@@ -168,6 +168,7 @@ inline std::vector<bgui::element*> render_markdown(bgui::linear& parent, const s
             }
             auto& code = box.add<markdown_text>(
                 std::vector<markdown::span>{{markdown::span_kind::text, block.text.empty() ? " " : block.text, {}}}, .30f, options);
+            code.set_delimiter_highlight_enabled(true);
             code.add_class("api-code");
             code.style.layout.require_mode(bgui::mode::match_parent,bgui::mode::wrap_content);
             code.style.visual.text.normal = bgui::color{.88f,.80f,.64f,1.f};

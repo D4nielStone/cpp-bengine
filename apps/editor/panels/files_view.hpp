@@ -789,7 +789,9 @@ private:
             doc.editor->set_editor_guides_enabled(false);
             doc.editor->set_line_numbers_enabled(true);
             doc.editor->set_scrollable(true);
-            doc.editor->set_highlight_rules(highlight_rules(doc.path));
+            auto rules = highlight_rules(doc.path);
+            doc.editor->set_delimiter_highlight_enabled(static_cast<bool>(rules));
+            doc.editor->set_highlight_rules(std::move(rules));
             m_active_content.push_back(doc.editor);
         }
         m_document_window->set_title(doc.path.filename().string() +
@@ -800,6 +802,16 @@ private:
     highlight_rules(const std::filesystem::path& path) {
         using rule = bgui::syntax_highlight_rule;
         const auto ext = lower_extension(path);
+        static constexpr std::string_view code_extensions[]{
+            ".lua", ".json", ".py", ".sh", ".ps1", ".yaml", ".yml",
+            ".c", ".h", ".cc", ".cpp", ".cxx", ".hh", ".hpp", ".hxx",
+            ".glsl", ".vert", ".frag", ".geom", ".comp", ".js", ".ts",
+            ".cmake", ".toml"
+        };
+        if (std::ranges::find(code_extensions, ext) == std::end(code_extensions) &&
+            path.filename() != "CMakeLists.txt")
+            return {};
+
         std::vector<rule> rules;
         auto add = [&rules](const std::string& pattern, bgui::vec4 color) {
             rules.push_back({pattern, std::regex(pattern), color});

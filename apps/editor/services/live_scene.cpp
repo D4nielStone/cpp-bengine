@@ -171,8 +171,15 @@ std::string dispatch_live_scene(std::string_view request, std::string_view token
         } else {
             if (string(field(message, "project")) != active.string())
                 throw std::runtime_error("The editor switched projects. Read the active project and retry.");
-            if (context.is_playing) throw std::runtime_error("Stop the in-editor play session before editing.");
-            if (action == "replace_scene") {
+            if (action == "capture_view") {
+                const auto view = string(field(message, "view"));
+                if (view != "game" && view != "editor")
+                    throw std::runtime_error("Unknown live preview view.");
+                if (!documents.capture) throw std::runtime_error("The live preview is unavailable.");
+                documents.capture(view, result);
+            } else if (context.is_playing) {
+                throw std::runtime_error("Stop the in-editor play session before editing.");
+            } else if (action == "replace_scene") {
                 check_document(persistence.active_scene());
                 Document manifest, scene;
                 std::string error;

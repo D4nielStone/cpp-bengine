@@ -1,5 +1,7 @@
 """Exercise live MCP scene editing against the graphical editor."""
+import base64
 import json
+import struct
 import os
 from pathlib import Path
 import secrets
@@ -102,9 +104,37 @@ def main():
                 assert call("undo_live_edit")["applied"]
                 assert call("list_entities")["total"] == 0
                 assert call("redo_live_edit")["applied"]
+                def capture(view):
+                    response = send("tools/call", name="capture_live_view", arguments={"view": view})
+                    assert not response.get("isError"), response
+                    info = response["structuredContent"]
+                    assert info["view"] == view and not info["includesHud"] and "imageData" not in info
+                    images = [item for item in response["content"] if item["type"] == "image"]
+                    assert len(images) == 1 and images[0]["mimeType"] == "image/png"
+                    png = base64.b64decode(images[0]["data"], validate=True)
+                    assert png.startswith(b"\x89PNG\r\n\x1a\n")
+                    assert struct.unpack(">II", png[16:24]) == (info["width"], info["height"])
+                    return png
+
+                capture("editor")
+                call("capture_live_view", expect_failure=True, view="game")
+                camera = {"id": 8, "name": "Preview camera", "components": {
+                    "transform": {"position": [0, 2, 4], "rotation": [-20, -90, 0], "scale": [1]*3},
+                    "camera": {"ceu": [20, 80, 180, 255]},
+                }}
+                call("compose_scene", path=scene.name, entities=[camera],
+                     expectedContents=call("read_file", path=scene.name)["contents"])
+                first = capture("game")
+                camera["components"]["camera"]["ceu"] = [190, 45, 15, 255]
+                call("compose_scene", path=scene.name, entities=[camera],
+                     expectedContents=call("read_file", path=scene.name)["contents"])
+                assert capture("game") != first
+                assert scene.read_text() == original
+                assert call("undo_live_edit")["applied"]
+                assert capture("game") == first
                 call("save_live_project")
                 assert json.loads(scene.read_text(encoding="utf-8"))["entities"][0]["id"] == 7
-                print("Verified live port authentication, asset creation, stale edits, undo, redo and save.")
+                print("Verified live editing, game/editor PNGs, unsaved changes, undo, redo and save.")
             finally:
                 if mcp is not None:
                     mcp.terminate()

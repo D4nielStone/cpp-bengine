@@ -60,7 +60,12 @@ public:
         if (!attached() || !m_window->is_enabled()) { pause_preview(); return; }
         if (!m_dock->is_enabled()) {
             pause_preview();
-            if (m_selected && m_recording) m_edits.begin_recording(*m_selected);
+            if (m_context->is_playing) m_recording = false;
+            if (m_selected && m_recording) {
+                if (m_context->selected_entity == m_selected && m_asset.lock() == m_edits.clip(*m_selected))
+                    m_dirty |= m_edits.record_changes(*m_selected, m_time);
+                else m_edits.begin_recording(*m_selected);
+            }
             return;
         }
         commons::synchronize_rig_entities(*m_context->registry);
@@ -68,6 +73,8 @@ public:
         auto selected = m_context->selected_entity;
         if (selected == m_context->editor_camera_entity) selected.reset();
         if (selected != m_selected) {
+            m_expanded_component.reset();
+            m_selected_key.reset();
             if (m_selected && m_recording) m_edits.record_changes(*m_selected, m_time);
             remember_session();
             pause_preview();
@@ -89,7 +96,7 @@ public:
         if (m_context->is_playing) { pause_preview(); m_recording=false; }
         if (m_selected) {
             auto asset = m_edits.clip(*m_selected);
-            if (asset != m_asset.lock()) { pause_preview(); m_asset = asset; m_time = 0; m_recording = false; m_dirty = true; }
+            if (asset != m_asset.lock()) { m_selected_key.reset(); m_expanded_component.reset(); pause_preview(); m_asset = asset; m_time = 0; m_recording = false; m_dirty = true; }
             if (m_recording && m_edits.record_changes(*m_selected, m_time)) m_dirty = true;
         }
         const auto revision = m_context->history_revision + m_context->events.revision(editor_event::scene);
@@ -101,6 +108,13 @@ public:
             m_context->locked_entities.contains(*m_selected) || (m_time_input && m_time_input->is_focused()) || m_edits.player(*m_selected) != m_preview_player.lock())) pause_preview();
         if (m_preview_running) advance_preview();
         if (m_dirty) { m_dirty = false; rebuild(); }
+        if (m_timeline_scroll && m_timeline_scroll->processed_width() > 0) {
+            const int width = std::max(1, int(m_timeline_scroll->processed_width() / bgui::get_global_scale()) - 12);
+            if (width != m_view_width) {
+                m_view_width = width;
+                set_timeline_zoom(m_timeline_zoom);
+            }
+        }
     }
     double time() const { return m_time; }
     void set_import_browser(std::function<std::filesystem::path(std::string&)> browse) { m_browse_import = std::move(browse); }
@@ -124,6 +138,31 @@ private:
         void on_update() override { if (refresh) refresh(); }
         void get_requires(bgui::draw_data*) override {}
     };
+    class magnet_icon final : public bgui::element {
+    public:
+        explicit magnet_icon(bool active) : active(active) {
+            style.layout.require_size(16.f, 16.f);
+            receives_input(false);
+        }
+        void get_requires(bgui::draw_data* data) override {
+            auto& draw = data->m_draw_list;
+            const auto saved = draw.get_color();
+            const float scale = bgui::get_global_scale();
+            const float x = processed_x() + processed_width() * .5f;
+            const float y = processed_y() + processed_height() * .5f;
+            draw.set_color(active ? bgui::color{1,1,1,1} : bgui::color{.65f,.65f,.65f,1});
+            for (float side : {-1.f, 1.f}) {
+                const float pole = x + side * 5 * scale;
+                draw.add_line({pole,y-6*scale}, {pole,y-3*scale}, 3*scale);
+                draw.add_line({pole,y-2*scale}, {pole,y+2*scale}, 3*scale);
+                draw.add_line({pole,y+2*scale}, {x+side*3*scale,y+5*scale}, 3*scale);
+            }
+            draw.add_line({x-3*scale,y+5*scale},{x+3*scale,y+5*scale},3*scale);
+            draw.set_color(saved);
+        }
+    private:
+        bool active;
+    };
     class timeline : public bgui::element {
     public:
         double duration{5}, cursor{};
@@ -134,6 +173,9 @@ private:
         bool scrubbing{};
         std::function<void(std::size_t, double)> move_key;
         std::optional<std::size_t> dragging;
+        std::optional<double> selected_time;
+        commons::component::mask component{};
+        std::function<void(double)> select_key;
         double drag_time{}, drag_x{}, original_time{};
         double original_x{};
         timeline() { type = "animation-timeline"; style.layout.limit_min = bgui::vec2i{0, 0}; receives_input(true); style.layout.require_mode(bgui::mode::match_parent, bgui::mode::pixel); style.layout.require_height(bgui::mode::pixel, 46); }
@@ -151,6 +193,7 @@ private:
                 if (dragging) {
                     drag_x = x; original_x = processed_x(); original_time = drag_time = keys[*dragging].time;
                     if (begin_drag) begin_drag();
+                    if (select_key) select_key(original_time);
                     return;
                 }
             }
@@ -178,7 +221,7 @@ private:
             auto& draw = data->m_draw_list;
             const auto previous_color = draw.get_color();
             const float x = processed_x(), y = processed_y(), width = processed_width(), height = processed_height();
-            draw.set_color({.065f, .065f, .065f, 1});
+            draw.set_color(move_key ? bgui::color{.09f,.09f,.09f,1} : bgui::color{.14f,.14f,.14f,1});
             draw.add_quad({x,y}, {x+width,y}, {x+width,y+height}, {x,y+height});
             draw.set_color({.23f,.23f,.23f,1});
             const double seconds_per_pixel = duration / std::max(1.f, width);
@@ -189,18 +232,38 @@ private:
             const float left = std::max(x, float(data->m_clip_rect.x));
             const float right = std::min(x + width, float(data->m_clip_rect.x + data->m_clip_rect.z));
             for (double tick = std::floor((left - x) * seconds_per_pixel / step) * step;
-                tick <= std::min(duration, (right - x) * seconds_per_pixel) + step; tick += step) {
+                tick <= std::min(duration, (right - x) * seconds_per_pixel) + step * 1.e-8; tick += step) {
                 const float px = x + float(tick / duration * width);
                 draw.add_line({px,y+8}, {px,y+height-4});
             }
-            draw.set_color({.65f,.65f,.65f,1});
+            if (!move_key) {
+                for (int division = 0; division < 4; ++division) {
+                    const float px = x + width * division / 4;
+                    draw.add_line({px,y}, {px,y+height});
+                }
+            }
+            draw.set_color({.67f,.67f,.67f,1});
+            std::optional<float> outline_x;
             for (std::size_t i = 0; i < keys.size(); ++i) {
                 const float px = x + width * float((dragging == i ? drag_time : keys[i].time) / duration);
+                if (selected_time == keys[i].time) outline_x = px;
                 const float middle = y + height / 2;
                 draw.add_quad({px,middle-6}, {px+5,middle}, {px,middle+6}, {px-5,middle});
             }
             const float px = x + width * float(cursor / duration);
-            draw.set_color({.80f,.80f,.80f,1}); draw.add_line({px,y+2},{px,y+height-1},2);
+            draw.set_color({.94f,.94f,.94f,1});
+            if (!move_key) draw.add_triangle({px-5,y}, {px+5,y}, {px,y+7});
+            draw.add_line({px,y+2},{px,y+height-1},2);
+            if (outline_x) {
+                const float sx = *outline_x, sy = y + height * .5f;
+                const float r = 8.f * bgui::get_global_scale();
+                const float stroke = 1.5f * bgui::get_global_scale();
+                draw.set_color({1,1,1,1});
+                draw.add_line({sx,sy-r},{sx+r,sy},stroke);
+                draw.add_line({sx+r,sy},{sx,sy+r},stroke);
+                draw.add_line({sx,sy+r},{sx-r,sy},stroke);
+                draw.add_line({sx-r,sy},{sx,sy-r},stroke);
+            }
             draw.set_color(previous_color);
         }
     };
@@ -238,8 +301,8 @@ private:
         if (m_preview_button) m_preview_button->get_label().set_buffer(tr(m_preview_running ? "Pausar prévia" : "Reproduzir prévia"));
         if (m_record_button) {
             m_record_button->get_label().set_buffer(tr(m_recording ? "Parar gravação" : "● Gravar"));
-            m_record_button->remove_class(m_recording ? "primary" : "danger");
-            m_record_button->add_class(m_recording ? "danger" : "primary");
+            if (m_recording) m_record_button->add_class("danger");
+            else m_record_button->remove_class("danger");
         }
     }
     void seek(double time, bool continuous = false) {
@@ -251,6 +314,17 @@ private:
             m_edits.begin_recording(*m_selected);
         }
         sync_playback_controls();
+    }
+    double snapped_time(double time) const {
+        auto asset = m_asset.lock();
+        if (!m_snap || !asset) return time;
+        const double tick = std::clamp(std::round(time / m_step) * m_step, 0., asset->duration);
+        return asset->duration - time < std::abs(time - tick) ? asset->duration : tick;
+    }
+    void select_key(commons::component::mask mask, double time) {
+        m_selected_key = std::pair{mask, time};
+        for (auto* lane : m_track_plots)
+            lane->selected_time = lane->component == mask ? std::optional{time} : std::nullopt;
     }
     void pause_preview() {
         const bool was_running = m_preview_running;
@@ -304,9 +378,8 @@ private:
     void set_timeline_zoom(double zoom) {
         m_timeline_zoom = std::clamp(zoom, .25, 8.);
         if (!m_timeline_canvas) return;
-        const auto asset = m_asset.lock();
-        const double base = std::clamp((asset ? asset->duration : 5.) * 100., 760., 200000.);
-        m_timeline_canvas->style.layout.require_width(bgui::mode::pixel, float(std::max(480., base * m_timeline_zoom)));
+        const double base = m_view_width;
+        m_timeline_canvas->style.layout.require_width(bgui::mode::pixel, float(std::max(320., base * m_timeline_zoom)));
         m_timeline_canvas->mark_style_dirty();
     }
     void align_controls() {
@@ -332,35 +405,9 @@ private:
         };
         visit(visit, *m_controls);
     }
-    void rebuild() {
-        m_status = nullptr;
-        m_plot = nullptr;
-        m_track_plots.clear();
-        m_time_input = nullptr;
-        m_preview_button = m_record_button = nullptr;
-        m_timeline_canvas = nullptr;
-        for (auto& [layer, elements] : m_controls->get_elements())
-            while (!elements.empty()) m_controls->remove(elements.back().get());
-        auto body = bgui::panel_content(*m_controls);
-        if (!m_selected || m_context->is_playing || m_context->locked_entities.contains(*m_selected)) {
-            m_identity->set_buffer(tr("Animação · selecione uma entidade editável"));
-            body.label(tr("Use a Hierarquia para escolher a entidade. Pare o jogo para editar keyframes."), .25f);
-            return;
-        }
-        const auto id = *m_selected;
-        const auto name = m_context->entity_names.find(id);
-        m_identity->set_buffer("ANIMAÇÃO  /  " + (name == m_context->entity_names.end() ? "Entidade " + std::to_string(id) : name->second));
-        if (const auto renderer = m_context->registry->get<commons::renderer>(id);
-            renderer && renderer->m_modelo && renderer->m_modelo->has_skeleton()) {
-            body.action(tr("Expor ossos na Hierarquia"), [this, id] {
-                expose_rig_entities(m_context, id); m_dirty = true;
-            }, .24f);
-            body.label(tr("Selecione um osso na Hierarquia e ative Gravar para animar sua transformação."), .24f);
-        }
+    void build_file_controls(bgui::panel_content body, uint32_t id,
+        const std::shared_ptr<commons::animation>& player, bool has_clip) {
         auto file = control_row(body);
-        auto player = m_edits.player(id);
-        auto asset = m_edits.clip(id);
-        m_asset = asset;
         auto& path = file.property(tr("Clipe"), player ? player->clip : "", {}, .24f);
         path.style.layout.require_width(bgui::mode::stretch);
         auto* input = &path.get_inputbox();
@@ -389,7 +436,7 @@ private:
         auto create = control_row(body);
         auto* clip_name_input = &create.add<bgui::inputbox>("Animation", tr("Nome do novo clipe"), .30f);
         clip_name_input->style.layout.require_mode(bgui::mode::stretch, bgui::mode::match_parent);
-        create.action(asset ? tr("Duplicar clipe") : tr("Criar clipe"), [this, id, clip_name_input] {
+        create.action(has_clip ? tr("Duplicar clipe") : tr("Criar clipe"), [this, id, clip_name_input] {
             std::string error;
             if (m_edits.create(id, clip_name_input->get_buffer(), error)) { m_recording = false; m_dirty = true; }
             else status(error);
@@ -397,6 +444,66 @@ private:
         if (!player) create.action(tr("Adicionar componente Animation"), [this, id] {
             if (m_edits.add_component(id)) m_dirty = true;
         }, .24f);
+    }
+
+    void adjacent_key(bool forward) {
+        const auto asset = m_asset.lock();
+        if (!asset) return;
+        std::optional<double> nearest;
+        commons::component::mask component{};
+        for (const auto& track : asset->tracks) {
+            for (const auto& key : track.keys) {
+                if (forward ? key.time <= m_time : key.time >= m_time) continue;
+                if (!nearest || (forward ? key.time < *nearest : key.time > *nearest) ||
+                    (key.time == *nearest && m_selected_key && m_selected_key->first == track.target)) {
+                    nearest = key.time;
+                    component = track.target;
+                }
+            }
+        }
+        if (nearest) { select_key(component, *nearest); seek(*nearest); }
+    }
+
+    void rebuild() {
+        m_status = nullptr;
+        m_plot = nullptr;
+        m_track_plots.clear();
+        m_time_input = nullptr;
+        m_preview_button = m_record_button = nullptr;
+        m_timeline_canvas = nullptr;
+        m_timeline_scroll = nullptr;
+        for (auto& [layer, elements] : m_controls->get_elements())
+            while (!elements.empty()) m_controls->remove(elements.back().get());
+        auto body = bgui::panel_content(*m_controls);
+        if (!m_selected || m_context->is_playing || m_context->locked_entities.contains(*m_selected)) {
+            m_identity->set_buffer(tr("Animação · selecione uma entidade editável"));
+            body.label(tr("Use a Hierarquia para escolher a entidade. Pare o jogo para editar keyframes."), .25f);
+            return;
+        }
+        const auto id = *m_selected;
+        const auto name = m_context->entity_names.find(id);
+        m_identity->set_buffer("ANIMAÇÃO  /  " + (name == m_context->entity_names.end() ? "Entidade " + std::to_string(id) : name->second));
+        if (const auto renderer = m_context->registry->get<commons::renderer>(id);
+            renderer && renderer->m_modelo && renderer->m_modelo->has_skeleton()) {
+            body.action(tr("Expor ossos na Hierarquia"), [this, id] {
+                expose_rig_entities(m_context, id); m_dirty = true;
+            }, .24f);
+            body.label(tr("Selecione um osso na Hierarquia e ative Gravar para animar sua transformação."), .24f);
+        }
+        const auto player = m_edits.player(id);
+        const auto asset = m_edits.clip(id);
+        m_asset = asset;
+        if (asset) {
+            auto header = control_row(body);
+            header.action(tr(m_clip_options ? "Fechar opções" : "Opções do clipe"), [this] {
+                m_clip_options = !m_clip_options;
+                m_dirty = true;
+            }, .25f);
+            std::ostringstream summary;
+            summary << (player->clip.empty() ? tr("Clipe") : player->clip) << "  ·  " << asset->duration << " s";
+            header.label(summary.str(), .25f);
+        }
+        if (!asset || m_clip_options) build_file_controls(body, id, player, bool(asset));
         m_status = &body.label("", .25f);
         m_status->add_class("animation-status");
         m_status->style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
@@ -409,21 +516,23 @@ private:
         }
         auto clip = *asset;
         m_time = std::clamp(m_time, 0., clip.duration);
-        auto settings = control_row(body);
-        settings.property(tr("Duração (s)"), std::to_string(clip.duration), [this](const std::string text) {
-            double value; if (!number(text,value) || value <= 0 || value > 86400) { status("Duração inválida."); return; }
-            auto next = current(); next.duration = value; commit(next);
-        }, .24f).style.layout.require_width(bgui::mode::pixel, 200.f);
-        settings.toggle("Loop", clip.loop, [this](bool loop) { auto next = current(); next.loop = loop; commit(next); }, .24f)
-            .style.layout.require_mode(bgui::mode::wrap_content, bgui::mode::match_parent);
-        settings.toggle("Autoplay", player->autoplay, [this, id](bool autoplay) {
-            auto p = m_edits.player(id); if (p && m_edits.settings(id,autoplay,p->speed)) m_dirty=true;
-        }, .24f).style.layout.require_mode(bgui::mode::wrap_content, bgui::mode::match_parent);
-        settings.property(tr("Velocidade"), std::to_string(player->speed), [this, id](const std::string text) {
-            double value; auto p=m_edits.player(id);
-            if (!number(text,value) || !p || !m_edits.settings(id,p->autoplay,value)) status("Velocidade inválida (0 a 100).");
-            else m_dirty=true;
-        }, .24f).style.layout.require_width(bgui::mode::stretch);
+        if (m_clip_options) {
+            auto settings = control_row(body);
+            settings.property(tr("Duração (s)"), std::to_string(clip.duration), [this](const std::string text) {
+                double value; if (!number(text,value) || value <= 0 || value > 86400) { status("Duração inválida."); return; }
+                auto next = current(); next.duration = value; commit(next);
+            }, .24f).style.layout.require_width(bgui::mode::pixel, 200.f);
+            settings.toggle("Loop", clip.loop, [this](bool loop) { auto next = current(); next.loop = loop; commit(next); }, .24f)
+                .style.layout.require_mode(bgui::mode::wrap_content, bgui::mode::match_parent);
+            settings.toggle("Autoplay", player->autoplay, [this, id](bool autoplay) {
+                auto p = m_edits.player(id); if (p && m_edits.settings(id,autoplay,p->speed)) m_dirty=true;
+            }, .24f).style.layout.require_mode(bgui::mode::wrap_content, bgui::mode::match_parent);
+            settings.property(tr("Velocidade"), std::to_string(player->speed), [this, id](const std::string text) {
+                double value; auto p=m_edits.player(id);
+                if (!number(text,value) || !p || !m_edits.settings(id,p->autoplay,value)) status("Velocidade inválida (0 a 100).");
+                else m_dirty=true;
+            }, .24f).style.layout.require_width(bgui::mode::stretch);
+        }
         auto actions = control_row(body);
         auto& record = actions.action(m_recording ? tr("Parar gravação") : tr("● Gravar"), [this, id] {
             pause_preview();
@@ -433,9 +542,9 @@ private:
             refresh_playback_status();
         }, .25f);
         m_record_button = &record;
-        record.add_class(m_recording ? "danger" : "primary");
+        if (m_recording) record.add_class("danger");
         auto& time_field = actions.property(tr("Tempo (s)"), std::to_string(m_time), [this](const std::string text) {
-            double time; if (number(text,time) && time >= 0 && time <= current().duration) seek(time);
+            double time; if (number(text,time) && time >= 0 && time <= current().duration) seek(snapped_time(time));
             else status("Tempo fora da duração.");
         }, .24f);
         time_field.style.layout.require_width(bgui::mode::pixel, 180.f);
@@ -444,17 +553,45 @@ private:
             pause_preview();
             status(m_edits.preview(id,m_time) ? "Prévia aplicada; Ctrl+Z desfaz." : "Nenhuma trilha válida.");
         }, .24f);
+        auto& magnet = actions.action(tr(m_snap ? "Ligado" : "Desligado"), [this] {
+            m_snap = !m_snap;
+            if (m_snap && snapped_time(m_time) != m_time) seek(snapped_time(m_time));
+            m_dirty = true;
+        }, .24f);
+        magnet.add_class("animation-snap");
+        magnet.add<magnet_icon>(m_snap);
+        magnet.set_tooltip(tr("Encaixar agulha"), tr("Posiciona a agulha no múltiplo do passo mais próximo."));
+        std::ostringstream step_text;
+        step_text << m_step;
+        auto& step_input = actions.property(tr("Passo (s)"), step_text.str(), {}, .24f);
+        step_input.style.layout.require_width(bgui::mode::pixel, 145.f);
+        auto& input = step_input.get_inputbox();
+        input.m_enter_func = [this, &input](const std::string& text) {
+            double step;
+            if (!number(text, step) || step < .000001 || step > 86400.) {
+                std::ostringstream previous;
+                previous << m_step;
+                input.set_buffer(previous.str());
+                status(tr("Passo inválido (0.000001 a 86400 s)."));
+                return;
+            }
+            m_step = step;
+            if (m_snap && snapped_time(m_time) != m_time) seek(snapped_time(m_time));
+        };
         auto playback = control_row(body);
         m_preview_button = &playback.action(m_preview_running ? tr("Pausar prévia") : tr("Reproduzir prévia"), [this] {
             if (m_preview_running) pause_preview(); else start_preview();
         }, .24f);
         playback.action(tr("Parar prévia"), [this] { seek(0); }, .24f);
-        playback.label(tr("Prévia na cena · Ctrl+Z desfaz"), .25f);
-        playback.action("−", [this] { set_timeline_zoom(m_timeline_zoom / 1.5); }, .24f)
+        playback.action(tr("Chave anterior"), [this] { adjacent_key(false); }, .24f);
+        playback.action(tr("Próxima chave"), [this] { adjacent_key(true); }, .24f);
+        playback.action("-", [this] { set_timeline_zoom(m_timeline_zoom / 1.5); }, .24f)
             .set_tooltip(tr("Diminuir zoom"), tr("Mostra um intervalo maior da animação na timeline."));
+        playback.action(tr("Ajustar"), [this] { set_timeline_zoom(1.); }, .24f);
         playback.action("+", [this] { set_timeline_zoom(m_timeline_zoom * 1.5); }, .24f)
             .set_tooltip(tr("Aumentar zoom"), tr("Amplia o espaço entre os tempos para editar as chaves com precisão."));
         auto& scroll = body.add<bgui::linear>(bgui::orientation::vertical);
+        m_timeline_scroll = &scroll;
         scroll.add_class("animation-timeline-scroll");
         scroll.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::stretch);
         scroll.style.layout.limit_min = bgui::vec2i{0,160};
@@ -468,91 +605,147 @@ private:
         m_timeline_canvas->style.layout.padding = bgui::vec4i{0};
         set_timeline_zoom(m_timeline_zoom);
         auto timeline_body = bgui::panel_content(*m_timeline_canvas);
+        auto ruler = timeline_body.row();
+        ruler.native().style.layout.limit_min = bgui::vec2i{0, 0};
+        ruler.native().style.layout.require_height(bgui::mode::pixel, 18.f);
+        ruler.native().style.layout.padding = bgui::vec4i{0};
+        for (int division = 0; division < 4; ++division) {
+            std::ostringstream seconds;
+            seconds << clip.duration * division / 4 << " s";
+            auto& label = ruler.label(seconds.str(), .25f);
+            label.style.layout.require_width(bgui::mode::stretch);
+            label.style.layout.align = {bgui::alignment::start, bgui::alignment::center};
+        }
         auto& plot=timeline_body.add<timeline>();
         m_plot = &plot;
         plot.duration=clip.duration; plot.cursor=m_time;
         for (const auto& track : clip.tracks) plot.keys.insert(plot.keys.end(),track.keys.begin(),track.keys.end());
-        plot.seek=[this](double time) { seek(time, true); };
+        plot.seek=[this](double time) { seek(snapped_time(time), true); };
         plot.begin_drag = [this] { pause_preview(); };
         plot.end_scrub = [this] { m_edits.end_preview(); };
-        auto ruler=timeline_body.row(); ruler.native().style.layout.limit_min = bgui::vec2i{0, 0}; ruler.native().style.layout.require_height(bgui::mode::pixel,18.f);
-        ruler.label("0 s",.25f).style.layout.require_width(bgui::mode::stretch);
-        ruler.label(std::to_string(clip.duration)+" s",.25f);
         refresh_playback_status();
         if (clip.tracks.empty()) timeline_body.label(tr("Nenhuma alteração gravada neste clipe."), .25f);
         else timeline_body.label(tr("Arraste os losangos na régua de cada trilha para mover as chaves."), .25f);
-        for (std::size_t index=0; index<clip.tracks.size(); ++index) {
-            const auto& track=clip.tracks[index];
-            const auto names=commons::component::mapa_nomes_componentes.find(track.target);
-            auto heading=control_row(timeline_body); heading.native().style.layout.require_height(bgui::mode::pixel,28.f);
-            heading.label((names==commons::component::mapa_nomes_componentes.end() ? std::to_string(unsigned(track.target)) : names->second) + " / " + track.property,.24f)
-                .style.layout.require_width(bgui::mode::stretch);
-            heading.action(track.stepped ? tr("Constante") : tr("Linear"), [this,index] {
-                auto next=current(); if(index>=next.tracks.size()) return;
-                auto& track=next.tracks[index];
-                bool discrete=false;
-                if (auto target=commons::animation_target(*m_context->registry,*m_selected,track.target))
-                    for (const auto& property:commons::animation_properties(*target)) if(property.path==track.property) discrete=property.stepped;
-                track.stepped=discrete || !track.stepped; commit(next);
-            },.25f);
-            heading.action(tr("Excluir trilha"),[this,index] {
-                auto next=current(); if(index>=next.tracks.size()) return;
-                next.tracks.erase(next.tracks.begin()+index); commit(next);
-            },.25f);
+        std::map<commons::component::mask, std::vector<std::size_t>> components;
+        for (std::size_t i = 0; i < clip.tracks.size(); ++i)
+            components[clip.tracks[i].target].push_back(i);
+        for (const auto& [mask, indices] : components) {
+            const auto names = commons::component::mapa_nomes_componentes.find(mask);
+            auto heading = control_row(timeline_body);
+            auto& title = heading.label(names == commons::component::mapa_nomes_componentes.end()
+                ? std::to_string(unsigned(mask)) : names->second, .26f);
+            title.style.layout.require_width(bgui::mode::stretch);
+            title.style.layout.align = {bgui::alignment::start, bgui::alignment::center};
+            const bool expanded = m_expanded_component == mask;
+            heading.action(tr(expanded ? "Ocultar chaves" : "Editar chaves"), [this, mask, expanded] {
+                if (expanded) m_expanded_component.reset();
+                else m_expanded_component = mask;
+                m_dirty = true;
+            }, .25f);
             auto& track_plot = timeline_body.add<timeline>();
             m_track_plots.push_back(&track_plot);
             track_plot.style.layout.require_height(bgui::mode::pixel, 38);
-            track_plot.duration = clip.duration; track_plot.cursor = m_time; track_plot.keys = track.keys;
-            track_plot.begin_drag = [this] {
-                const bool dirty = m_dirty;
-                pause_preview(); m_recording = false; m_dirty = dirty;
-                sync_playback_controls();
-                refresh_playback_status();
-            };
+            track_plot.component = mask;
+            track_plot.select_key = [this, mask](double time) { select_key(mask, time); };
+            track_plot.duration = clip.duration; track_plot.cursor = m_time;
+            std::set<double> times;
+            for (auto index : indices)
+                for (const auto& key : clip.tracks[index].keys) times.insert(key.time);
+            for (double time : times) track_plot.keys.push_back({time, 0.});
+            if (m_selected_key && m_selected_key->first == mask && times.contains(m_selected_key->second))
+                track_plot.selected_time = m_selected_key->second;
+            track_plot.begin_drag = [this] { pause_preview(); };
             const std::weak_ptr<commons::animation_clip> owner = asset;
-            track_plot.move_key = [this, id, index, owner, player_owner = std::weak_ptr<commons::animation>(player), original = track](std::size_t key, double time) {
+            track_plot.move_key = [this, id, mask, owner, player_owner = std::weak_ptr<commons::animation>(player),
+                times = std::make_shared<const std::vector<double>>(times.begin(), times.end()), revision = m_context->events.revision(editor_event::scene)]
+                (std::size_t index, double time) {
                 auto asset = owner.lock();
-                if (m_context->selected_entity != id || !asset || m_edits.player(id) != player_owner.lock() || m_edits.clip(id) != asset ||
-                    index >= asset->tracks.size() || asset->tracks[index] != original) {
+                if (!asset || index >= times->size() || m_context->selected_entity != id ||
+                    m_edits.player(id) != player_owner.lock() || m_edits.clip(id) != asset ||
+                    revision != m_context->events.revision(editor_event::scene)) {
                     status(tr("A trilha mudou; tente mover a chave novamente.")); return;
                 }
-                if (m_edits.move_key(id, index, key, time)) m_dirty = true;
-                else status(tr("Não foi possível mover: já existe uma chave neste tempo."));
-            };
-            track_plot.seek = [this](double time) { seek(time, true); };
-            track_plot.end_scrub = [this] { m_edits.end_preview(); };
-            for(std::size_t key=0; key<track.keys.size(); ++key) {
-                const auto frame=track.keys[key];
-                auto row=control_row(timeline_body);
-                auto edit=[this,index,key](bool time,const std::string& text) {
-                    auto next=current(); if(index>=next.tracks.size() || key>=next.tracks[index].keys.size()) return;
-                    double value; if(!number(text,value)) { status("Número inválido."); return; }
-                    auto& track=next.tracks[index]; auto frame=track.keys[key];
-                    if(time) {
-                        if(value<0 || value>next.duration) { status("Tempo fora da duração."); return; }
-                        for(std::size_t i=0;i<track.keys.size();++i) if(i!=key && track.keys[i].time==value) {status("Já existe uma chave neste tempo."); return;}
-                        frame.time=value;
-                    } else {
-                        if(auto target=commons::animation_target(*m_context->registry,*m_selected,track.target))
-                            for(const auto& property:commons::animation_properties(*target)) if(property.path==track.property) {
-                                if(value<property.minimum || value>property.maximum) {status("Valor fora dos limites."); return;}
-                                if(property.stepped) value=std::round(value);
-                            }
-                        frame.value=value;
+                const double from = (*times)[index];
+                if (from == time) { select_key(mask, from); seek(from); return; }
+                auto next = *asset;
+                for (auto& track : next.tracks) {
+                    if (track.target != mask) continue;
+                    if (std::ranges::find(track.keys, time, &commons::animation_key::time) != track.keys.end()) {
+                        status(tr("Não foi possível mover: já existe uma chave neste tempo.")); return;
                     }
-                    track.keys.erase(track.keys.begin()+key); track.insert(frame); commit(next);
-                };
-                row.property(tr("Tempo"),std::to_string(frame.time),[edit](const std::string text){edit(true,text);},.24f).style.layout.require_width(bgui::mode::stretch);
-                row.property(tr("Valor"),std::to_string(frame.value),[edit](const std::string text){edit(false,text);},.24f).style.layout.require_width(bgui::mode::stretch);
-                row.action(tr("Ir"),[this,frame]{seek(frame.time);},.24f);
-                row.action(tr("Excluir"),[this,index,key]{
-                    auto next=current(); if(index>=next.tracks.size() || key>=next.tracks[index].keys.size()) return;
-                    auto& track=next.tracks[index]; track.keys.erase(track.keys.begin()+key);
-                    if(track.keys.empty()) next.tracks.erase(next.tracks.begin()+index);
-                    commit(next);
-                },.24f);
+                    auto key = std::ranges::find(track.keys, from, &commons::animation_key::time);
+                    if (key == track.keys.end()) continue;
+                    const auto value = key->value;
+                    track.keys.erase(key);
+                    track.insert({time, value});
+                }
+                if (m_edits.commit(id, next)) {
+                    m_edits.begin_recording(id);
+                    select_key(mask, time);
+                    m_dirty = true;
+                }
+            };
+            track_plot.seek = [this](double time) { seek(snapped_time(time), true); };
+            track_plot.end_scrub = [this] { m_edits.end_preview(); };
+            if (!expanded) continue;
+            for (std::size_t frame = 0; frame < track_plot.keys.size(); ++frame) {
+                const double time = track_plot.keys[frame].time;
+                auto toolbar = control_row(timeline_body);
+                toolbar.property(tr("Tempo (s)"), std::to_string(time), [this, move = track_plot.move_key, frame](const std::string& text) {
+                    double next_time;
+                    auto asset = m_asset.lock();
+                    if (asset && number(text, next_time) && next_time >= 0 && next_time <= asset->duration)
+                        move(frame, next_time);
+                    else status(tr("Tempo fora da duração."));
+                }, .24f).style.layout.require_width(bgui::mode::pixel, 180.f);
+                toolbar.action(tr("Ir"), [this, mask, time] { select_key(mask, time); seek(time); }, .24f);
+                toolbar.action(tr("Excluir chave"), [this, mask, time] {
+                    auto next = current();
+                    for (auto& track : next.tracks)
+                        if (track.target == mask) std::erase_if(track.keys, [time](const auto& key) { return key.time == time; });
+                    std::erase_if(next.tracks, [mask](const auto& track) { return track.target == mask && track.keys.empty(); });
+                    commit(std::move(next));
+                }, .24f);
+                for (auto index : indices) {
+                    const auto& track = clip.tracks[index];
+                    auto key = std::ranges::find(track.keys, time, &commons::animation_key::time);
+                    if (key == track.keys.end()) continue;
+                    auto row = control_row(timeline_body);
+                    row.property(track.property, std::to_string(key->value), [this, mask, path = track.property, time](const std::string& text) {
+                        double value;
+                        if (!number(text, value)) { status(tr("Número inválido.")); return; }
+                        auto next = current();
+                        for (auto& track : next.tracks) {
+                            if (track.target != mask || track.property != path) continue;
+                            auto key = std::ranges::find(track.keys, time, &commons::animation_key::time);
+                            if (key == track.keys.end()) return;
+                            if (auto target = commons::animation_target(*m_context->registry, *m_selected, mask))
+                                for (const auto& property : commons::animation_properties(*target)) if (property.path == path) {
+                                    if (value < property.minimum || value > property.maximum) { status(tr("Valor fora dos limites.")); return; }
+                                    if (property.stepped) value = std::round(value);
+                                }
+                            key->value = value;
+                            commit(std::move(next));
+                            return;
+                        }
+                    }, .24f).style.layout.require_width(bgui::mode::stretch);
+                    row.action(track.stepped ? tr("Constante") : tr("Linear"), [this,index] {
+                        auto next=current(); if(index>=next.tracks.size()) return;
+                        auto& track=next.tracks[index];
+                        bool discrete=false;
+                        if (auto target=commons::animation_target(*m_context->registry,*m_selected,track.target))
+                            for (const auto& property:commons::animation_properties(*target)) if(property.path==track.property) discrete=property.stepped;
+                        track.stepped=discrete || !track.stepped; commit(next);
+                    },.25f);
+                    row.action(tr("Excluir trilha"),[this,index] {
+                        auto next=current(); if(index>=next.tracks.size()) return;
+                        next.tracks.erase(next.tracks.begin()+index); commit(next);
+                    },.25f);
+                }
             }
         }
+        if (std::ranges::none_of(m_track_plots, [](const timeline* lane) { return lane->selected_time.has_value(); }))
+            m_selected_key.reset();
         align_controls();
     }
 
@@ -575,7 +768,12 @@ private:
     std::vector<timeline*> m_track_plots;
     bgui::inputbox* m_time_input{};
     bgui::button* m_preview_button{}, *m_record_button{};
-    bgui::linear* m_timeline_canvas{};
+    bgui::linear* m_timeline_canvas{}, *m_timeline_scroll{};
+    int m_view_width{760};
+    bool m_clip_options{}, m_snap{};
+    double m_step{.1};
+    std::optional<std::pair<commons::component::mask, double>> m_selected_key;
+    std::optional<commons::component::mask> m_expanded_component;
     double m_timeline_zoom{1.};
     bool m_recording{false};
     double m_time{};

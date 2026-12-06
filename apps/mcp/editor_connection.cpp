@@ -185,6 +185,25 @@ struct editor_connection::implementation {
     }
 };
 
+std::string encode_png_base64(std::string_view bytes) {
+    constexpr char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string encoded;
+    encoded.reserve((bytes.size() + 2) / 3 * 4);
+    unsigned value = 0;
+    int bits = -6;
+    for (unsigned char byte : bytes) {
+        value = (value << 8) | byte;
+        bits += 8;
+        while (bits >= 0) {
+            encoded += alphabet[(value >> bits) & 63];
+            bits -= 6;
+        }
+    }
+    if (bits > -6) encoded += alphabet[((value << 8) >> (bits + 8)) & 63];
+    while (encoded.size() % 4) encoded += '=';
+    return encoded;
+}
+
 editor_connection::editor_connection(unsigned port, handler dispatch) {
     initialize();
     m_impl = std::make_unique<implementation>(port, std::move(dispatch));

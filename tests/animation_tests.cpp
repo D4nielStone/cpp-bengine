@@ -27,6 +27,15 @@ struct AnimationTest : testing::Test {
         return result;
     }
 };
+template<class T, class Predicate>
+T* find_animation_widget(bgui::element& root, Predicate predicate) {
+    if (auto* value = dynamic_cast<T*>(&root); value && predicate(*value)) return value;
+    if (auto* layout = root.as_layout())
+        for (auto& [layer, children] : layout->get_elements()) for (auto& child : children)
+            if (auto* found = find_animation_widget<T>(*child, predicate)) return found;
+    return nullptr;
+}
+
 }
 TEST_F(AnimationTest, SamplesBoundariesLinearAndSteppedAndReplacesDuplicateTime) {
     auto track = clip().tracks.front();
@@ -244,7 +253,7 @@ TEST_F(AnimationTest, SharedClipEditsAreVisibleToAllAssignedEntities) {
     EXPECT_TRUE(editor.clip(other.id)->tracks.empty());
 }
 
-TEST_F(AnimationTest, RecordingAutomaticallyCreatesTracksForChangedProperties) {
+TEST_F(AnimationTest, RecordingStoresTheWholeChangedComponentAtEachKeyframe) {
     context->project_root=root;
     std::string error;
     ASSERT_TRUE(editor.create(target.id,"Recorded",error)) << error;
@@ -253,7 +262,7 @@ TEST_F(AnimationTest, RecordingAutomaticallyCreatesTracksForChangedProperties) {
     transform->position.x=3; transform->rotation.y=90;
     ASSERT_TRUE(editor.record_changes(target.id,2));
     auto data=editor.clip(target.id);
-    ASSERT_EQ(data->tracks.size(),2u);
+    ASSERT_EQ(data->tracks.size(),9u);
     for(const auto& track:data->tracks) {
         ASSERT_EQ(track.keys.size(),2u);
         EXPECT_DOUBLE_EQ(track.keys[0].time,0);
@@ -337,11 +346,13 @@ TEST_F(AnimationTest, RecorderCreatesConstantBooleanTracksWithoutChoosingAChanne
     registry->get<commons::renderer>(target.id)->visible=false;
     ASSERT_TRUE(editor.record_changes(target.id,1));
     auto asset=editor.clip(target.id);
-    ASSERT_EQ(asset->tracks.size(),1u);
-    EXPECT_EQ(asset->tracks.front().property,"visible");
-    EXPECT_TRUE(asset->tracks.front().stepped);
-    EXPECT_DOUBLE_EQ(*asset->tracks.front().sample(.5),1);
-    EXPECT_DOUBLE_EQ(*asset->tracks.front().sample(1),0);
+    const auto visible = std::ranges::find(asset->tracks, "visible", &commons::animation_track::property);
+    ASSERT_NE(visible, asset->tracks.end());
+    EXPECT_TRUE(visible->stepped);
+    EXPECT_DOUBLE_EQ(*visible->sample(.5),1);
+    EXPECT_DOUBLE_EQ(*visible->sample(1),0);
+    EXPECT_NE(std::ranges::find(asset->tracks, "cast_shadows", &commons::animation_track::property), asset->tracks.end());
+    EXPECT_TRUE(std::ranges::all_of(asset->tracks, [](const auto& track) { return track.target == commons::renderer::mask; }));
 }
 
 TEST_F(AnimationTest, MissingReferencedClipDoesNotReplaceTheCurrentScene) {
@@ -414,9 +425,16 @@ TEST_F(AnimationTest, PanelRecordsInspectorChangesWithoutAPropertyPicker) {
     registry->get<commons::transform>(target.id)->position.x=9;
     panel.update();
     auto data=editor.clip(target.id);
-    ASSERT_EQ(data->tracks.size(),1u);
+    ASSERT_EQ(data->tracks.size(),9u);
     EXPECT_EQ(data->tracks.front().property,"position.x");
     EXPECT_DOUBLE_EQ(data->tracks.front().keys.front().value,9);
+    dock.set_enable(false);
+    registry->get<commons::transform>(target.id)->position.y = 12;
+    panel.update();
+    dock.set_enable(true);
+    auto y = std::ranges::find(data->tracks, "position.y", &commons::animation_track::property);
+    ASSERT_NE(y, data->tracks.end());
+    EXPECT_DOUBLE_EQ(y->keys.front().value, 12);
     context->is_playing=true; panel.update();
     context->is_playing=false; panel.update();
     registry->get<commons::transform>(target.id)->position.x=10;
@@ -448,6 +466,11 @@ TEST_F(AnimationTest, ClipPathAndActionsRemainSeparatedAtEditorPanelWidths) {
     editor::ui::animation_view panel(context);
     panel.build(dock);
     panel.update();
+    auto* options = find_animation_widget<bgui::button>(dock, [](auto& button) {
+        return button.get_label().get_buffer() == editor::ui::tr("Opções do clipe");
+    });
+    ASSERT_NE(options, nullptr);
+    options->on_released(); bgui::on_update(); panel.update();
     bgui::field* path = nullptr;
     std::vector<bgui::button*> actions;
     std::function<void(bgui::layout&)> find = [&](bgui::layout& parent) {
@@ -626,7 +649,9 @@ TEST_F(AnimationTest, MovingKeysSortsWithoutLosingValuesAndSupportsUndo) {
 }
 
 TEST_F(AnimationTest, TimelineDragCommitsOnceOnRelease) {
-    ASSERT_TRUE(editor.commit(target.id, clip()));
+    auto data = clip();
+    data.tracks.push_back({commons::transform::mask,"position.y",false,{{0,2},{2,8}}});
+    ASSERT_TRUE(editor.commit(target.id, data));
     bgui::scoped_interface scope;
     auto& dock = bgui::get_layout().add<bgui::dock>();
     editor::ui::animation_view panel(context); panel.build(dock); panel.update();
@@ -645,14 +670,22 @@ TEST_F(AnimationTest, TimelineDragCommitsOnceOnRelease) {
     auto& io = bgui::get_context();
     io.m_mouse_position = {0, 20}; track->on_clicked(); track->on_pressed();
     io.m_mouse_position = {200, 20}; track->set_drag({200, 0});
+    bgui::draw_data draw;
+    draw.m_clip_rect = {0, 0, 1000, 40};
+    track->get_requires(&draw);
+    EXPECT_TRUE(std::ranges::any_of(draw.m_draw_list.get_vertices(), [](const auto& vertex) {
+        return vertex.m_color.x == 1.f && std::abs(vertex.m_position.x - 200.f) < 2.f &&
+            vertex.m_position.y < 14.f;
+    })) << "The selected key outline should follow the dragged diamond";
     panel.update();
     EXPECT_EQ(context->undo_stack.size(), history);
     EXPECT_DOUBLE_EQ(editor.clip(target.id)->tracks.front().keys.front().time, 0);
     track->on_released();
     EXPECT_EQ(context->undo_stack.size(), history + 1);
     EXPECT_DOUBLE_EQ(editor.clip(target.id)->tracks.front().keys.front().time, 1);
+    EXPECT_DOUBLE_EQ(editor.clip(target.id)->tracks[1].keys.front().time, 1);
     ASSERT_TRUE(context->undo());
-    EXPECT_EQ(editor.clip(target.id)->tracks, clip().tracks);
+    EXPECT_EQ(editor.clip(target.id)->tracks, data.tracks);
 }
 
 TEST_F(AnimationTest, RuntimeCommandsPauseSeekStopAndRespectAutoplay) {
@@ -812,16 +845,6 @@ TEST_F(AnimationTest, ImportsExternalClipWithoutOverwritingAndRejectsMalformedIn
     EXPECT_EQ(commons::load_animation_clip(root / first)->tracks, clip().tracks);
 }
 
-namespace {
-template<class T, class Predicate>
-T* find_animation_widget(bgui::element& root, Predicate predicate) {
-    if (auto* value = dynamic_cast<T*>(&root); value && predicate(*value)) return value;
-    if (auto* layout = root.as_layout())
-        for (auto& [layer, children] : layout->get_elements()) for (auto& child : children)
-            if (auto* found = find_animation_widget<T>(*child, predicate)) return found;
-    return nullptr;
-}
-}
 TEST_F(AnimationTest, TimelineScrubbingKeepsWidgetsAndGroupsHistoryWithoutRecordingPreview) {
     ASSERT_TRUE(editor.commit(target.id, clip()));
     bgui::scoped_interface scope;
@@ -868,4 +891,78 @@ TEST_F(AnimationTest, TimelineScrollsHorizontallyAndZoomPreservesTheCanvas) {
     ASSERT_NE(zoom, nullptr); zoom->on_released(); bgui::on_update(); panel.update();
     EXPECT_EQ(find_animation_widget<bgui::linear>(dock, [](auto& value) { return value.has_class("animation-timeline-content"); }), canvas);
     EXPECT_GT(canvas->style.layout.size->x, width);
+}
+
+TEST_F(AnimationTest, TransportNavigatesAcrossTracksAndKeyEditorsExpandOnDemand) {
+    auto data = clip();
+    data.tracks.push_back({commons::transform::mask, "position.y", false, {{1,3},{2,6}}});
+    ASSERT_TRUE(editor.commit(target.id, data));
+    bgui::scoped_interface scope;
+    auto& dock = bgui::get_layout().add<bgui::dock>();
+    editor::ui::animation_view panel(context);
+    panel.build(dock);
+    panel.update();
+    auto click = [&](const std::string& label) {
+        auto* button = find_animation_widget<bgui::button>(dock, [&](auto& value) {
+            return value.get_label().get_buffer() == editor::ui::tr(label);
+        });
+        if (!button) return false;
+        button->on_released();
+        bgui::on_update();
+        panel.update();
+        return true;
+    };
+    auto value_field = [&] {
+        return find_animation_widget<bgui::field>(dock, [](auto& field) {
+            return field.get_label().get_buffer() == "position.x";
+        });
+    };
+    EXPECT_EQ(value_field(), nullptr);
+    ASSERT_TRUE(click("Próxima chave")); EXPECT_DOUBLE_EQ(panel.time(), 1.);
+    ASSERT_TRUE(click("Próxima chave")); EXPECT_DOUBLE_EQ(panel.time(), 2.);
+    ASSERT_TRUE(click("Próxima chave")); EXPECT_DOUBLE_EQ(panel.time(), 2.);
+    ASSERT_TRUE(click("Chave anterior")); EXPECT_DOUBLE_EQ(panel.time(), 1.);
+    ASSERT_TRUE(click("Editar chaves")); EXPECT_NE(value_field(), nullptr);
+    ASSERT_TRUE(click("Ocultar chaves")); EXPECT_EQ(value_field(), nullptr);
+    EXPECT_EQ(editor.clip(target.id)->tracks, data.tracks);
+}
+
+TEST_F(AnimationTest, MagnetSnapsScrubbingAndPreservesExactKeyNavigation) {
+    auto data = clip();
+    data.duration = 5.1;
+    data.tracks.front().insert({1.33, 6});
+    ASSERT_TRUE(editor.commit(target.id, data));
+    bgui::scoped_interface scope;
+    auto& dock = bgui::get_layout().add<bgui::dock>();
+    editor::ui::animation_view panel(context);
+    panel.build(dock);
+    panel.update();
+    auto magnet = [&] {
+        return find_animation_widget<bgui::button>(dock, [](auto& b) { return b.has_class("animation-snap"); });
+    };
+    auto scrub = [&](int x) {
+        auto* plot = find_animation_widget<bgui::element>(dock, [](auto& e) { return e.type == "animation-timeline"; });
+        ASSERT_NE(plot, nullptr);
+        plot->set_final_rect(0, 0, 510, 40);
+        bgui::get_context().m_mouse_position = {x, 25};
+        plot->on_clicked(); plot->on_released();
+    };
+    ASSERT_NE(magnet(), nullptr);
+    scrub(73); EXPECT_NEAR(panel.time(), .73, 1.e-10);
+    magnet()->on_released(); bgui::on_update(); panel.update();
+    auto* step = find_animation_widget<bgui::field>(dock, [](auto& f) { return f.get_label().get_buffer() == editor::ui::tr("Passo (s)"); });
+    ASSERT_NE(step, nullptr);
+    step->get_inputbox().m_enter_func("0.5");
+    scrub(73); EXPECT_DOUBLE_EQ(panel.time(), .5);
+    scrub(76); EXPECT_DOUBLE_EQ(panel.time(), 1.);
+    step->get_inputbox().m_enter_func("0");
+    scrub(76); EXPECT_DOUBLE_EQ(panel.time(), 1.);
+    auto* next = find_animation_widget<bgui::button>(dock, [](auto& b) { return b.get_label().get_buffer() == editor::ui::tr("Próxima chave"); });
+    ASSERT_NE(next, nullptr);
+    next->on_released(); bgui::on_update(); panel.update();
+    EXPECT_DOUBLE_EQ(panel.time(), 1.33);
+    scrub(509); EXPECT_DOUBLE_EQ(panel.time(), data.duration);
+    magnet()->on_released(); bgui::on_update(); panel.update();
+    scrub(73); EXPECT_NEAR(panel.time(), .73, 1.e-10);
+    EXPECT_EQ(editor.clip(target.id)->tracks, data.tracks);
 }

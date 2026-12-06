@@ -134,6 +134,9 @@ add_executable(editor_menu_tests
     editor_menu_tests.cpp
     ${CMAKE_SOURCE_DIR}/apps/editor/panels/game_view.cpp
     ${CMAKE_SOURCE_DIR}/apps/editor/panels/editor_ui.cpp
+    ${CMAKE_SOURCE_DIR}/apps/editor/panels/editor_ui_menu.cpp
+    ${CMAKE_SOURCE_DIR}/apps/editor/panels/editor_ui_runtime_controls.cpp
+    ${CMAKE_SOURCE_DIR}/apps/editor/panels/editor_ui_sidebar.cpp
     ${CMAKE_SOURCE_DIR}/apps/editor/systems/ui_persistence_system.cpp
     ${CMAKE_SOURCE_DIR}/apps/editor/systems/project_creation_system.cpp
     ${CMAKE_SOURCE_DIR}/apps/editor/systems/build_process.cpp

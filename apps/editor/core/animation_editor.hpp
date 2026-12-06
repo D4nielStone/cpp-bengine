@@ -3,6 +3,7 @@
 #include "editor_context.hpp"
 #include "systems/animation_system.hpp"
 #include "animation_assets.hpp"
+#include <set>
 
 namespace editor::ui {
 class animation_editor {
@@ -146,31 +147,44 @@ public:
         m_history_size = m_context->undo_stack.size();
     }
     bool record_changes(uint32_t id, double time) {
-        const auto current = observe(id);
+        auto current = observe(id);
         if (!editable(id) || id != m_recorded_entity || m_context->history_revision != m_history_revision) {
             begin_recording(id); return false;
         }
         auto asset = clip(id);
         if (!asset || !std::isfinite(time) || time < 0 || time > asset->duration) { begin_recording(id); return false; }
-        auto next = *asset;
-        bool changed = false;
+        std::set<commons::component::mask> changed_components;
+        std::vector<const observed*> before;
+        before.reserve(current.size());
         for (const auto& now : current) {
-            const auto old = std::find_if(m_baseline.begin(), m_baseline.end(), [&](const auto& before) {
-                return before.target.lock() == now.target.lock() && before.mask == now.mask && before.property.path == now.property.path;
+            const auto old = std::find_if(m_baseline.begin(), m_baseline.end(), [&](const auto& entry) {
+                return entry.mask == now.mask && entry.property.path == now.property.path && entry.target.lock() == now.target.lock();
             });
-            if (old == m_baseline.end() || old->value == now.value) continue;
+            before.push_back(old == m_baseline.end() ? nullptr : &*old);
+            if (old != m_baseline.end() && old->value != now.value) changed_components.insert(now.mask);
+        }
+        if (changed_components.empty()) {
+            m_baseline = std::move(current);
+            m_history_size = m_context->undo_stack.size();
+            return false;
+        }
+        auto next = *asset;
+        for (std::size_t i = 0; i < current.size(); ++i) {
+            const auto& now = current[i];
+            if (!changed_components.contains(now.mask)) continue;
             auto track = std::find_if(next.tracks.begin(), next.tracks.end(), [&](const auto& t) {
                 return t.target == now.mask && t.property == now.property.path;
             });
             if (track == next.tracks.end()) {
                 next.tracks.push_back({now.mask, now.property.path, now.property.stepped, {}});
                 track = std::prev(next.tracks.end());
-                if (time > 0) track->insert({0, old->value});
+                if (time > 0 && before[i]) track->insert({0, before[i]->value});
             }
-            track->insert({time, now.value}); changed = true;
+            track->insert({time, now.value});
         }
         const auto previous_size = m_context->undo_stack.size();
-        if (changed && commit(id, next) && previous_size == m_history_size + 1) {
+        const bool changed = commit(id, next);
+        if (changed && previous_size == m_history_size + 1) {
             auto keys = std::move(m_context->undo_stack.back()); m_context->undo_stack.pop_back();
             auto property = std::move(m_context->undo_stack.back()); m_context->undo_stack.pop_back();
             m_context->undo_stack.push_back({[property, keys] { keys.undo(); property.undo(); },

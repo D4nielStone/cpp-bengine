@@ -2,6 +2,7 @@
 namespace bubble::mcp {
 inline constexpr auto tool_catalog = R"json({
   "tools": [
+    {"name":"capture_live_view","description":"Return the current game or editor camera as an MCP PNG image, including unsaved scene edits. Captures the camera only.","inputSchema":{"type":"object","properties":{"view":{"type":"string","enum":["game","editor"],"default":"game"}},"additionalProperties":false}},
     {"name":"save_live_project","description":"Save the current scene and project from the connected editor.","inputSchema":{"type":"object","additionalProperties":false}},
     {"name":"undo_live_edit","description":"Undo the most recent command in the connected editor.","inputSchema":{"type":"object","additionalProperties":false}},
     {"name":"redo_live_edit","description":"Redo the most recent undone command in the connected editor.","inputSchema":{"type":"object","additionalProperties":false}},

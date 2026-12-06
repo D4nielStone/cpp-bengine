@@ -77,6 +77,19 @@ editor first to include unsaved scene edits. The inspector and the MCP share
 the scene state. Save pending text edits before editing the same file through
 MCP. Clean open documents are refreshed after a successful MCP file write.
 
+Call `capture_live_view` after a successful live edit to render the current scene
+directly from the editor. The result contains a PNG image and the selected camera
+entity and image dimensions. Pass `{"view":"game"}` for the game camera or
+`{"view":"editor"}` for the editor camera. The capture uses a separate 960 × 540
+camera framebuffer, so it also works with the Game panel closed. It shows unsaved
+scene edits and camera effects. The capture contains the camera render only.
+Use `run_test` to inspect a frame from a separate, running game session.
+
+A typical edit loop is `read_file`, `compose_scene` with the returned
+`expectedContents`, then `capture_live_view`. If the result needs adjustment,
+read the current scene again before editing. Use `undo_live_edit` to undo an
+edit or `save_live_project` to persist an accepted result.
+
 ## Tools
 
 | Tool | Purpose |
@@ -90,6 +103,7 @@ MCP. Clean open documents are refreshed after a successful MCP file write.
 | `create_model` | Create a unit `cube` or `plane` in `.bmodel` format. |
 | `write_asset` | Author/replace `.bmodel`, `.banim`, `.lua`, `.vert`, `.frag`, `.scene` or `.world`. |
 | `compose_scene` | Upsert complete entity records and optionally remove IDs in a single validated save. |
+| `capture_live_view` | Return a PNG of the selected camera in the connected editor, including unsaved scene edits. |
 | `set_main_scene` | Change the manifest's startup scene. |
 | `run_test` | Run the configured runtime, capture a specified frame, then exit. |
 | `test_status` | Return running/timeout status, exit code, logs, capture report and MCP PNG image. |

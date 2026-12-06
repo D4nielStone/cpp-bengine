@@ -86,6 +86,9 @@ if(BUILD_EDITOR)
         editor/systems/release_check.cpp
         editor/systems/native_file_dialog.cpp
         editor/panels/editor_ui.cpp
+        editor/panels/editor_ui_menu.cpp
+        editor/panels/editor_ui_runtime_controls.cpp
+        editor/panels/editor_ui_sidebar.cpp
         editor/systems/build_process.cpp
         editor/systems/project_creation_system.cpp
         editor/systems/project_preview.cpp

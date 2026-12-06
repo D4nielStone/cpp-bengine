@@ -10,9 +10,9 @@
 #include <png.h>
 #endif
 
-#include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <stdexcept>
 #include <vector>
 
 namespace editor::ui {
@@ -23,7 +23,8 @@ bool write_png(
     const int width,
     const int height,
     const std::vector<unsigned char>& pixels,
-    std::string& error
+    std::string& error,
+    std::string* encoded = nullptr
 ) {
 #ifdef _WIN32
     using Microsoft::WRL::ComPtr;
@@ -51,8 +52,12 @@ bool write_png(
     ComPtr<IWICStream> stream;
     if (SUCCEEDED(result))
         result = factory->CreateStream(&stream);
+    ComPtr<IStream> memory;
+    if (SUCCEEDED(result) && encoded)
+        result = CreateStreamOnHGlobal(nullptr, TRUE, &memory);
     if (SUCCEEDED(result))
-        result = stream->InitializeFromFilename(path.wstring().c_str(), GENERIC_WRITE);
+        result = encoded ? stream->InitializeFromIStream(memory.Get()) :
+            stream->InitializeFromFilename(path.wstring().c_str(), GENERIC_WRITE);
 
     ComPtr<IWICBitmapEncoder> encoder;
     if (SUCCEEDED(result))
@@ -85,6 +90,20 @@ bool write_png(
         result = frame->Commit();
     if (SUCCEEDED(result))
         result = encoder->Commit();
+    if (SUCCEEDED(result) && encoded) {
+        STATSTG stat{};
+        result = memory->Stat(&stat, STATFLAG_NONAME);
+        if (SUCCEEDED(result) && (stat.cbSize.HighPart != 0 || stat.cbSize.LowPart == 0))
+            result = E_FAIL;
+        if (SUCCEEDED(result))
+            result = memory->Seek({}, STREAM_SEEK_SET, nullptr);
+        if (SUCCEEDED(result)) {
+            encoded->resize(stat.cbSize.LowPart);
+            ULONG count{};
+            result = memory->Read(encoded->data(), stat.cbSize.LowPart, &count);
+            if (count != stat.cbSize.LowPart) result = E_FAIL;
+        }
+    }
     if (FAILED(result)) {
         error = "Windows Imaging Component could not encode the project preview.";
         return false;
@@ -96,6 +115,18 @@ bool write_png(
     image.width = static_cast<png_uint_32>(width);
     image.height = static_cast<png_uint_32>(height);
     image.format = PNG_FORMAT_RGB;
+    if (encoded) {
+        png_alloc_size_t size{};
+        if (png_image_write_to_memory(&image, nullptr, &size, 0, pixels.data(), 0, nullptr)) {
+            encoded->resize(size);
+            if (png_image_write_to_memory(&image, encoded->data(), &size, 0, pixels.data(), 0, nullptr)) {
+                encoded->resize(size);
+                return true;
+            }
+        }
+        error = image.message;
+        return false;
+    }
     if (!png_image_write_to_file(
             &image,
             path.string().c_str(),
@@ -111,6 +142,20 @@ bool write_png(
 #endif
 }
 
+}
+
+camera_preview capture_camera_preview(const commons::camera& camera) {
+    const int width = camera.viewportFBO.x;
+    const int height = camera.viewportFBO.y;
+    if (!camera.flag_fb || camera.framebuffer_texture() == 0 ||
+        width <= 0 || height <= 0 || width > 1024 || height > 1024)
+        throw std::runtime_error("No camera preview frame was rendered.");
+
+    camera_preview preview{width, height, {}};
+    std::string error;
+    if (!write_png({}, width, height, read_camera_frame(camera, width, height), error, &preview.png))
+        throw std::runtime_error(error);
+    return preview;
 }
 
 std::filesystem::path project_preview_path(const std::string& project_path) {

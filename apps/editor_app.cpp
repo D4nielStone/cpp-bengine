@@ -36,6 +36,7 @@
 #include "editor/panels/runtime_tools_view.hpp"
 #include "editor/panels/game_view.hpp"
 #include "editor/systems/game_camera.hpp"
+#include "editor/systems/render_viewport.hpp"
 #include "editor/panels/entities_view.hpp"
 #include "editor/panels/components_view.hpp"
 #include "editor/systems/ui_persistence_system.hpp"
@@ -793,7 +794,29 @@ public:
                             return std::string(R"({"error":"The project manager is open."})");
                         const editor::ui::live_document_hooks documents{
                             [this](const auto& path) { return m_files->has_document_edits(path); },
-                            [this](const auto& path) { m_files->reload_clean_document(path); }
+                            [this](const auto& path) { m_files->reload_clean_document(path); },
+                            [this](std::string_view view, rapidjson::Document& response) {
+                                const auto camera = view == "game" ? editor::ui::game_camera(*m_context) : m_camera;
+                                if (!camera)
+                                    throw std::runtime_error("The scene has no game camera. Request the editor view.");
+                                commons::camera preview_camera;
+                                preview_camera.reg = m_context->registry;
+                                preview_camera.my_object = camera->my_object;
+                                preview_camera.config = camera->config;
+                                preview_camera.skybox_faces = camera->skybox_faces;
+                                preview_camera.skybox_asset_root = camera->skybox_asset_root;
+                                commons::render_system renderer;
+                                editor::ui::render_viewport(renderer, m_context->registry, preview_camera, 960, 540);
+                                const auto preview = editor::ui::capture_camera_preview(preview_camera);
+                                const auto encoded = mcp::encode_png_base64(preview.png);
+                                auto& a = response.GetAllocator();
+                                response.AddMember("view", rapidjson::Value(view.data(), view.size(), a), a);
+                                response.AddMember("width", preview.width, a);
+                                response.AddMember("height", preview.height, a);
+                                response.AddMember("cameraEntity", camera->my_object, a);
+                                response.AddMember("includesHud", false, a);
+                                response.AddMember("imageData", rapidjson::Value(encoded.data(), encoded.size(), a), a);
+                            }
                         };
                         return editor::ui::dispatch_live_scene(request, token, m_project_path,
                             *m_context, *m_project_persistence, documents);

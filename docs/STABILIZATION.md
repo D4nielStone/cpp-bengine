@@ -1213,3 +1213,20 @@ exhausted available RAM and swap.
 ### Inspector combo boxes
 
 A headless regression with 70 font entries reproduced a popup extending to y=1281 in a 240-pixel viewport. BGUI now chooses the side with space, caps the list height and allows scrolling. The seven ComboBoxTest cases passed on Linux, including popup teardown and selection callbacks.
+
+## Destaque de delimitadores (2026-11-29)
+
+O componente de texto da BGUI aplicava cores a colchetes, chaves e parênteses
+mesmo sem o modo de código. O editor passou a habilitar esse destaque para
+extensões de código e formatos estruturados reconhecidos e para blocos de
+código Markdown. As regras de formatação de links e código inline do Markdown
+continuam independentes da coloração de delimitadores.
+
+A regressão `InputAreaTest.DelimiterColorsRequireAnExplicitCodeMode` verifica
+os comandos de desenho antes e depois de habilitar o destaque e após
+desabilitá-lo. A validação da BGUI usa o backend headless e não cobre a
+aparência do editor nativo com GPU.
+
+No build headless com GCC 13, a regressão passou. Dos 20 testes de
+`InputAreaTest`, 19 passaram e `LoadsOrderedRegexHighlightRulesFromJsonAsset`
+falhou ao ler um lookbehind já presente nas regras Lua.
