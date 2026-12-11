@@ -379,10 +379,19 @@ void register_types(sol::state& lua) {
                 e.*field = int(value);
             });
     };
+    auto layer = [](int hud_element::* field) {
+        return sol::property([field](const hud_element& e) { return e.*field; },
+            [field](hud_element& e, double value) {
+                if (!std::isfinite(value) || value < 0 || value > 10000 || value != std::floor(value))
+                    throw std::invalid_argument("Layer must be an integer from 0 to 10000");
+                e.*field = int(value);
+            });
+    };
     lua.new_usertype<hud_element>("HudElement", sol::no_constructor,
         "text", &hud_element::text, "width", &hud_element::width,
         "height", &hud_element::height, "scale", &hud_element::scale,
         "visible", &hud_element::visible, "position", &hud_element::position,
+        "layer", layer(&hud_element::layer),
         "absolute", &hud_element::absolute,
         "relative", &hud_element::relative,
         "id", &hud_element::id, "callback", &hud_element::callback,
@@ -728,6 +737,16 @@ void setUpApi(sol::state& lua, const std::shared_ptr<ecs>& registry, std::uint32
     scenes.set_function("LoadScene", +[](const std::string& path, sol::this_state state) {
         auto control = script_scenes(state);
         return control && control->load && control->load(path);
+    });
+    scenes.set_function("DontDestroyOnLoad", +[](const game_object& object, sol::this_state state) {
+        auto control = script_scenes(state);
+        const auto registry = sol::state_view(state).registry()["bengine.scene_registry"]
+            .get<std::weak_ptr<ecs>>().lock();
+        const auto owner = object.registry.lock();
+        if (!control || !registry || owner != registry || !registry->is_alive(object.id))
+            return false;
+        registry->persistent_entities.insert(object.id);
+        return true;
     });
     scenes.set_function("SetLoadingScreen", +[](const std::string& path, sol::this_state state) {
         auto control = script_scenes(state);

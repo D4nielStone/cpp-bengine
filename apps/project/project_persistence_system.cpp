@@ -26,6 +26,7 @@
 #include <fstream>
 #include <filesystem>
 #include <iterator>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <algorithm>
@@ -546,6 +547,83 @@ bool validate_entities(const rapidjson::Value& entities, std::string& error) {
     return true;
 }
 
+bool remap_scene_ids_for_persistent_entities(
+    rapidjson::Document& scene,
+    const project_persistence_system::entity_state_set& retained,
+    const std::uint32_t editor_camera_id,
+    std::string& error
+) {
+    std::unordered_set<std::uint32_t> used;
+    for (const auto& entity : scene["entities"].GetArray())
+        used.insert(entity["id"].GetUint());
+    for (const auto id : retained)
+        if (id != editor_camera_id)
+            used.insert(id);
+
+    std::unordered_map<std::uint32_t, std::uint32_t> remapped;
+    std::uint32_t candidate = 1;
+    for (const auto& entity : scene["entities"].GetArray()) {
+        const auto id = entity["id"].GetUint();
+        if (id == editor_camera_id || !retained.contains(id))
+            continue;
+        if (candidate == 0) {
+            error = "Could not remap scene entity IDs for persistent objects.";
+            return false;
+        }
+        while (used.contains(candidate)) {
+            if (candidate == std::numeric_limits<std::uint32_t>::max()) {
+                error = "Could not remap scene entity IDs for persistent objects.";
+                return false;
+            }
+            ++candidate;
+        }
+        remapped.emplace(id, candidate);
+        used.insert(candidate);
+        candidate = candidate == std::numeric_limits<std::uint32_t>::max()
+            ? 0
+            : candidate + 1;
+    }
+
+    if (remapped.empty())
+        return true;
+
+    auto& entities = scene["entities"];
+    const auto remap_properties = [&remapped](rapidjson::Value& properties) {
+        if (!properties.IsArray())
+            return;
+        for (auto& property : properties.GetArray()) {
+            if (!property.IsObject() || !property.HasMember("type") ||
+                !property["type"].IsString() ||
+                std::string_view(property["type"].GetString(), property["type"].GetStringLength()) != "entity" ||
+                !property.HasMember("value") || !property["value"].IsUint())
+                continue;
+            const auto found = remapped.find(property["value"].GetUint());
+            if (found != remapped.end())
+                property["value"].SetUint(found->second);
+        }
+    };
+    for (auto& entity : entities.GetArray()) {
+        const auto original_id = entity["id"].GetUint();
+        if (const auto found = remapped.find(original_id); found != remapped.end())
+            entity["id"].SetUint(found->second);
+        if (entity.HasMember("parent") && entity["parent"].IsUint()) {
+            const auto found = remapped.find(entity["parent"].GetUint());
+            if (found != remapped.end())
+                entity["parent"].SetUint(found->second);
+        }
+        auto& components = entity["components"];
+        if (!components.HasMember("code"))
+            continue;
+        auto& code = components["code"];
+        if (code.HasMember("properties"))
+            remap_properties(code["properties"]);
+        if (code.HasMember("script_properties") && code["script_properties"].IsArray())
+            for (auto& properties : code["script_properties"].GetArray())
+                remap_properties(properties);
+    }
+    return true;
+}
+
 bool validate_project(const rapidjson::Document& document, std::string& error) {
     if (!document.IsObject() ||
         !document.HasMember("format") ||
@@ -565,6 +643,16 @@ bool validate_project(const rapidjson::Document& document, std::string& error) {
         (!document["settings"].IsObject() ||
          (document["settings"].HasMember("gravity") &&
           !is_vector3(document["settings"]["gravity"])) ||
+         (document["settings"].HasMember("window_title") &&
+          !document["settings"]["window_title"].IsString()) ||
+         (document["settings"].HasMember("window_icon") &&
+          !document["settings"]["window_icon"].IsString()) ||
+         (document["settings"].HasMember("start_fullscreen") &&
+          !document["settings"]["start_fullscreen"].IsBool()) ||
+         (document["settings"].HasMember("show_default_loading") &&
+          !document["settings"]["show_default_loading"].IsBool()) ||
+         (document["settings"].HasMember("show_made_with_bubble") &&
+          !document["settings"]["show_made_with_bubble"].IsBool()) ||
          (document["settings"].HasMember("editor_camera") &&
           !validate_component("camera", document["settings"]["editor_camera"])) ||
          (document["settings"].HasMember("editor_camera_transform") &&
@@ -1083,6 +1171,15 @@ bool project_persistence_system::serialize_project(
     for (const auto axis : m_global_gravity)
         gravity.PushBack(axis, project_allocator);
     settings.AddMember("gravity", gravity, project_allocator);
+    settings.AddMember("window_title",
+        rapidjson::Value(m_window_title.c_str(), project_allocator),
+        project_allocator);
+    settings.AddMember("window_icon",
+        rapidjson::Value(m_window_icon.c_str(), project_allocator),
+        project_allocator);
+    settings.AddMember("start_fullscreen", m_start_fullscreen, project_allocator);
+    settings.AddMember("show_default_loading", m_show_default_loading, project_allocator);
+    settings.AddMember("show_made_with_bubble", m_show_made_with_bubble, project_allocator);
     rapidjson::Value editor_camera_transform(rapidjson::kObjectType);
     m_registry->get<commons::transform>(m_editor_camera_id)->serialize(
         editor_camera_transform, project_allocator
@@ -1330,6 +1427,27 @@ bool project_persistence_system::load_impl(
         return false;
     }
 
+    entity_state_set retained_entities;
+    std::vector<std::uint32_t> pending_retained;
+    for (const auto id : m_registry->persistent_entities) {
+        if (m_registry->is_alive(id) && retained_entities.insert(id).second)
+            pending_retained.push_back(id);
+    }
+    for (std::size_t next = 0; next < pending_retained.size(); ++next) {
+        const auto transform = m_registry->get<commons::transform>(pending_retained[next]);
+        if (!transform || !transform->parent_id || transform->parent_id == m_editor_camera_id ||
+            !m_registry->is_alive(transform->parent_id))
+            continue;
+        if (retained_entities.insert(transform->parent_id).second)
+            pending_retained.push_back(transform->parent_id);
+    }
+    if (runtime && scene_data == &scene_document) {
+        if (!remap_scene_ids_for_persistent_entities(
+                scene_document, retained_entities, m_editor_camera_id, error) ||
+            !validate_scene(scene_document, error))
+            return false;
+    }
+
     for (const auto& entity : (*scene_data)["entities"].GetArray()) {
         if (entity["id"].GetUint() != m_editor_camera_id)
             continue;
@@ -1545,7 +1663,26 @@ bool project_persistence_system::load_impl(
 
     auto editor_camera_entity = staged_registry->create(m_editor_camera_id);
     staged_registry->add<commons::camera>(editor_camera_entity);
-    auto staged_scene_entity_names = staged_entity_names;
+    for (const auto id : retained_entities) {
+        if (!m_registry->is_alive(id))
+            continue;
+        staged_registry->persistent_entities.insert(id);
+        if (id == m_editor_camera_id)
+            continue;
+        if (staged_registry->is_alive(id)) {
+            error = "Could not preserve a runtime object because its ID is already in use.";
+            return false;
+        }
+        staged_registry->live_entities.insert(id);
+        staged_registry->entities[id] = m_registry->entities.at(id);
+        staged_registry->mascaras[id] = m_registry->mascaras.at(id);
+        if (const auto name = m_registry->entity_names.find(id);
+            name != m_registry->entity_names.end())
+            staged_registry->entity_names[id] = name->second;
+        if (m_hidden_entities && m_hidden_entities->contains(id))
+            staged_hidden_entities.insert(id);
+    }
+    auto staged_scene_entity_names = staged_registry->entity_names;
     const auto staged_asset_root = project_directory.lexically_normal();
     const auto staged_global_gravity = staged_gravity;
     const auto staged_project_path = is_project_document
@@ -1589,6 +1726,7 @@ bool project_persistence_system::load_impl(
     m_registry->mascaras = std::move(staged_registry->mascaras);
     m_registry->live_entities = std::move(staged_registry->live_entities);
     m_registry->entity_names = std::move(staged_registry->entity_names);
+    m_registry->persistent_entities = std::move(staged_registry->persistent_entities);
     if (!live_scene && is_project_document && document.HasMember("settings") &&
         document["settings"].HasMember("editor_camera")) {
         const auto& editor_camera = document["settings"]["editor_camera"];

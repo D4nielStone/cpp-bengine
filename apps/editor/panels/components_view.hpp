@@ -130,7 +130,6 @@ public:
             bgui::mode::wrap_content
         );
         m_toolbar->style.layout.padding = bgui::vec4i{4, 3, 4, 3};
-        m_toolbar->style.visual.shadow = bgui::box_shadow{{0.f, 2.f}, 7.f, 0.f, {0.f, 0.f, 0.f, .32f}, true};
 
         m_refresh_requested = true;
     }
@@ -524,7 +523,21 @@ private:
                     }
                 };
                 string_field("Widget ID",&commons::hud_element::id);
-                if(e->kind=="text" || e->kind=="button") string_field("Title",&commons::hud_element::text);
+                if(e->kind=="text" || e->kind=="button") {
+                    content.add<bgui::text>(tr("Title"),.30f);
+                    auto& title=content.add<bgui::inputbox>(
+                        e->text,"",.30f,nullptr,bgui::input_mode::multiline);
+                    title.set_wrap(true);
+                    title.style.layout.require_mode(bgui::mode::match_parent,bgui::mode::pixel);
+                    title.style.layout.require_height(bgui::mode::pixel,72.f);
+                    configure_property_input(title);
+                    track_property_input(title,[e]{return e->text;});
+                    title.m_enter_func=[this,e](const std::string& next) {
+                        const auto old=e->text;
+                        e->text=next;
+                        m_context->record_action([e,old]{e->text=old;},[e,next]{e->text=next;});
+                    };
+                }
                 if(e->kind=="text" || e->kind=="button") {
                     string_field(tr("Font (.ttf / .otf)"),&commons::hud_element::font);
                     std::vector<std::string> names{tr("Choose system font")};
@@ -552,6 +565,9 @@ private:
                 toggle("Visible",&commons::hud_element::visible);
                 toggle("Free positioning",&commons::hud_element::absolute);
                 toggle("Relative to parent",&commons::hud_element::relative);
+                add_float(content,"Layer",float(e->layer),
+                    [e]{return float(e->layer);},
+                    [e](float n){if(std::isfinite(n)) e->layer=int(std::clamp(std::round(n),0.f,10000.f));});
                 content.add<bgui::text>(tr("Parent"),.30f);
                 std::vector<std::string> parents{tr("Viewport")};
                 const auto index=std::find(h->elements.begin(),h->elements.end(),e)-h->elements.begin();

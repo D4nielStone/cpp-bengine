@@ -99,6 +99,7 @@ bool hud::serialize(rapidjson::Value& out, rapidjson::Document::AllocatorType& a
         for (int i=0;i<4;++i) color.PushBack(e->color[i],a);
         v.AddMember("color",color,a);
         v.AddMember("parent", e->parent, a);
+        v.AddMember("layer", e->layer, a);
         v.AddMember("width", e->width, a); v.AddMember("height", e->height, a);
         v.AddMember("scale", e->scale, a); v.AddMember("visible", e->visible, a);
         v.AddMember("position", write_vector(e->position, a), a);
@@ -169,6 +170,10 @@ bool hud::analyze(const rapidjson::Value& v) {
                 *field = item[key].GetInt();
             }
             if(item.HasMember("alignment")) { if(!item["alignment"].IsInt() || item["alignment"].GetInt()<0 || item["alignment"].GetInt()>2) return false; e->alignment=item["alignment"].GetInt(); }
+            if(item.HasMember("layer")) {
+                if(!item["layer"].IsInt() || item["layer"].GetInt()<0 || item["layer"].GetInt()>10000) return false;
+                e->layer=item["layer"].GetInt();
+            }
             if(item.HasMember("color")) {
                 const auto& c=item["color"]; if(!c.IsArray() || c.Size()!=4) return false;
                 for(int i=0;i<4;++i) { if(!c[i].IsNumber() || !std::isfinite(c[i].GetFloat()) || c[i].GetFloat()<0 || c[i].GetFloat()>1) return false; e->color[i]=c[i].GetFloat(); }

@@ -18,6 +18,7 @@ namespace COMMONS_NS {
      */
      class mesh {
      public:
+        enum class instance_transform_member { position, rotation, scale };
         struct geometry_bounds {
             glm::vec3 center{}, half_extent{};
             float origin_radius{}, positive_height{};
@@ -41,6 +42,8 @@ namespace COMMONS_NS {
         void                        setInstance(std::size_t index, const transform& pose);
         void                        setInstances(const std::vector<transform>&);
         void                        setInstances(std::vector<transform>&& instances) { m_instances = std::move(instances); }
+        bool                        set_instance_transform_component(std::size_t instance,
+                                        instance_transform_member member, std::size_t axis, float value) noexcept;
         void                        set_indices(const std::vector<unsigned int>&);
         void                        setMaterial(const material&);
         void                        setSobreposition(const bool);

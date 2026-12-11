@@ -1,6 +1,7 @@
 #include <chrono>
 #include <cstdint>
 #include <fstream>
+#include <iostream>
 #include <string>
 #include <thread>
 
@@ -10,6 +11,10 @@ int main(int argc, char** argv) {
     std::ifstream project(argv[2]);
     std::string mode;
     std::getline(project, mode);
+    if (mode == "startup-error") {
+        std::cerr << "Runtime initialization failed: required asset is missing.\n";
+        return 1;
+    }
     std::ofstream log(argv[4], std::ios::binary);
     const std::string message = "runtime helper ready";
     const auto size = static_cast<std::uint32_t>(message.size());

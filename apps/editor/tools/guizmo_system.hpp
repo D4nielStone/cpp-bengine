@@ -263,7 +263,7 @@ public:
         receives_input(false);
         set_input_passthrough(true);
         set_flex(false);
-        style.visual.visible = false;
+        add_class("viewport-gizmo-system-hidden");
     }
 
     void on_update() override {

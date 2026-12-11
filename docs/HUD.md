@@ -81,6 +81,11 @@ o novo elemento é criado como seu filho. Clique em um widget para selecioná-lo
 Os controles X/Y movem em cada eixo e W/H redimensionam largura e altura.
 O inspetor permite editar ID (único dentro da HUD), título, posição, dimensões,
 tamanho da fonte, cor, alinhamento, padding, margin, pai, opacidade, fonte, imagem e shader. Confirme textos com Enter.
+O título de texto e botão usa um campo multilinha no inspetor. Títulos e outros
+textos respeitam a largura do widget e quebram dentro da caixa; ajuste a largura
+e a altura para controlar a área disponível. O controle **Layer** aceita somente
+inteiros entre 0 e 10000. A camada `0` representa o viewport; valores maiores
+são desenhados acima em ordem crescente.
 Widgets criados pelo painel usam coordenadas locais do pai em unidades BGUI;
 layouts antigos continuam usando seu fluxo original. Alterações são salvas na cena.
 

@@ -208,15 +208,44 @@ Para uma avaliação de critérios mais ampla, veja
 
 ## Entrada, layouts e backends da BGUI
 
+### Estilos visuais declarativos do editor
+
+- Os estilos visuais de widgets do editor que antes eram atribuídos inline
+  agora usam regras por classe em `commons/assets/themes/editor-visual.cfg`.
+  Estados transitórios usam classes semânticas, mantendo as atualizações de
+  seleção, execução e visibilidade fora de atribuições visuais inline.
+- O conversor de temas da BGUI aceita `visual.shadow` como
+  `offset_x, offset_y, blur, spread, tint_r, tint_g, tint_b, tint_a,
+  above_siblings`. Uma regressão headless verifica todos os campos.
+- A validação de compilação e testes ainda será executada; aparência em contexto
+  OpenGL, drivers, escala e interação continua exigindo revisão manual.
+
 | Falha | Correção e cobertura |
 | --- | --- |
 | Um widget removido em `on_clicked()` causava acesso inválido em `on_pressed()`. | O despacho verifica se a captura foi cancelada antes de chamar o próximo callback. `AuditTests` reproduziu o crash antes da correção. |
 | Contagens negativas ou enormes em arquivos de layout provocavam exceção. | O leitor rejeita contagens negativas e só aloca para registros lidos. Os formatos atual e legado continuam sendo aplicados depois que a leitura termina. `AuditTests` cobre arquivos malformados e `DockTests` cobre a restauração de layouts válidos. |
 | Um pressionamento seguido de soltura entre quadros desaparecia da interface. | A BGUI despacha as transições do botão esquerdo na ordem recebida e usa a posição de cada evento. `GL3Tests` cobre dois cliques entre quadros e `ComboBoxTests` cobre o fechamento do menu por um clique rápido fora dele. |
 | O teste de entrada ignorava a primeira interação em um layout com apenas `overlay`. A geometria da camada de base aparecia sobre retângulos da camada superior. | A entrada percorre as camadas existentes de trás para frente. O renderizador combina retângulos e primitivas na ordem dos widgets, inclusive quando os comandos vêm do cache. A geometria global dos gizmos continua sobre a interface. Cobertura em `AuditTests` e `GL3Tests`. |
+| Filtrar `visual.visible=false` no hit-testing impedia a interação com alvos intencionalmente invisíveis, como alças de resize, divisores do dock e a superfície de edição HUD. | A visibilidade controla apenas o desenho. Hit-testing continua respeitando `set_enable` e `receives_input`, sem filtrar widgets por estilo visual. `AuditTests.InvisibleInteractiveWidgetStillReceivesInput` e `AuditTests.InvisibleLayoutDoesNotBlockVisibleChildInput` cobrem os contratos. |
 | A inicialização sem contexto seguia chamando OpenGL, o desenho alterava o estado do chamador e a janela desconectada ainda encaminhava caracteres. | O backend encerra a inicialização se faltar contexto, restaura o estado alterado pelo desenho e devolve à janela GLFW os callbacks anteriores. `GL3Tests` cobre os três cenários. |
 | Os círculos dos traffic lights usavam uma aproximação fixa de 32 segmentos, deixando arestas visivelmente mais facetadas em tamanhos maiores. | O `traffic_light` agora ajusta a resolução do polígono pelo diâmetro escalado, com limites entre 64 e 128 segmentos. `ElementTests.TrafficLightCircleUsesSmoothPolygonResolution` verifica a resolução em escala 1. A aparência final em diferentes drivers, escalas e displays ainda exige revisão visual. |
-| Mudar a escala global ampliava o texto, mas mantinha o atlas FreeType na resolução original. | A BGUI agora solicita variantes de atlas na resolução proporcional à escala e mantém o atlas existente como fallback enquanto a variante é carregada em segundo plano. O desenho normaliza métricas pela resolução do atlas para preservar o tamanho visual esperado. `AuditTests.GlobalScaleLoadsFontAtlasAtMatchingResolution` cobre a atualização para 96 px em escala 1,5. |
+| Mudar a escala global ampliava o texto, mas mantinha o atlas FreeType na resolução original; a fonte default podia mudar para a fonte detectada pelo sistema nas novas resoluções. | A BGUI agora solicita variantes de atlas na resolução proporcional à escala e mantém o atlas existente como fallback enquanto a variante é carregada em segundo plano. O desenho normaliza métricas pela resolução do atlas para preservar o tamanho visual esperado, e a fonte default escolhida na resolução base é mantida nas variantes. `AuditTests.GlobalScaleLoadsFontAtlasAtMatchingResolution` cobre 96 px em escala 1,5; `AuditTests.ExplicitDefaultFontSelectionSurvivesScaleChange` verifica a permanência da fonte selecionada. |
+
+Validação da correção de interação: `cmake --build out --target all_tests -j2`
+passou, e os dois testes de visibilidade passaram. `ctest --test-dir out -R
+'^AuditTests$' --output-on-failure` passou 17/18; o caso restante,
+`ChangingOneTextDoesNotMeasureCleanSiblings`, falha na medição de texto e não
+envolve o hit-testing. Validação de toque em dispositivo físico não foi feita.
+
+Nesta alteração, `cmake --build out --target all_tests -j2` e
+`ctest --test-dir out -R '^AuditTests$' --output-on-failure` passaram. A execução
+`ctest --test-dir out -I 1,20 --output-on-failure` passou 12 das 20 entradas
+BGUI; as falhas restantes foram em Element, MenuBar, InputArea, ValueControl,
+ContextMenu, Image, Linear e Icon, com diferenças em expectativas de escala e
+um padrão regex lookbehind não suportado. O build `editor_app` não terminou:
+`bundle_game_libraries.cmake:8` reportou `file unknown error` ao preparar o
+template nativo; `commons`, `runtime_app` e `editor_services` compilaram antes
+desse erro.
 
 Os testes de backend exigem um contexto OpenGL. Quando o GLFW não consegue
 criá-lo, os casos que dependem de janela são pulados. A validação automatizada
@@ -316,6 +345,36 @@ entradas CTest da BGUI selecionadas por
 incluindo os quatro novos casos e `DockTests`. Não foram executados os testes
 de contexto OpenGL, a suíte completa da engine, interação manual ou validação
 nativa em Windows nesta alteração.
+
+### Custo de painéis densos
+
+As capturas do Profiler identificaram custo recorrente ao formatar a linha do
+tempo: a profundidade de cada evento era calculada procurando seu pai em toda a
+lista, e até 100 linhas eram atualizadas em cada refresh do painel. O painel
+agora resolve profundidades em uma passagem, limita a linha do tempo visível a
+40 eventos e reutiliza o texto enquanto o frame selecionado e o filtro não
+mudarem. A captura e a exportação mantêm todos os eventos.
+
+A inspeção do navegador de arquivos encontrou a mesma pressão estrutural na
+árvore de pastas: diretórios abaixo de nós recolhidos eram enumerados e
+instanciados recursivamente. Agora somente os diretórios expandidos criam seus
+descendentes; expandir/recolher marca a árvore para atualização, preservando a
+expansão e as ações existentes.
+
+O build
+`cmake --build out --target all_tests editor_asset_workflow_tests editor_menu_tests editor_app -j2`
+passou. Os 40 testes de `DockTest`, os dois testes de hit-testing invisível,
+`EditorAssetWorkflowTest.FileBrowserBuildsFolderTreeOnlyForExpandedDirectories`,
+`HudEditor.RightClickAddsWidgetToGameCamera` e os quatro testes de `ProfilerPanel`
+passaram; `ctest --test-dir out` confirmou 6 testes de editor/profiler. A suíte
+completa `editor_asset_workflow_tests` passou 48/51: falharam três expectativas
+visuais de thumbnail arredondada, dica de drop e fundo de linha selecionada,
+fora da regressão de expansão da árvore.
+
+Não há captura gráfica comparável antes/depois; ganhos em FPS e aparência/
+interação visual ainda precisam ser medidos no editor com uma árvore de projeto
+representativa. O alvo da issue permanece a medição do mesmo workload no mesmo
+hardware, com tempo de UI e frame total antes/depois.
 
 ### Migração dos painéis, keyframes e retomada de projetos
 
@@ -1333,3 +1392,48 @@ A regressão de cálculo de arraste foi compilada por
 `ctest --test-dir out -R 'WindowChromeTest' --output-on-failure`. A integração
 de reposicionamento nativo ainda não foi confirmada: no teste exploratório com
 janela oculta, `glfwSetWindowPos` não alterou a posição reportada.
+# Estabilização de textos da interface
+
+- Encontrado: a largura processada mínima de 15 px era usada como limite de
+  wrapping mesmo quando o texto não tinha largura explícita. Isso quebrava
+  algumas strings quase caractere por caractere. O wrapping agora usa a largura
+  interna disponível do pai nesses casos e preserva a largura do widget quando
+  ela foi definida explicitamente.
+- HUD: elementos `text` passam a envolver explicitamente em caixas fixas e
+  respeitam `e.width`; botões continuam usando o truncamento existente.
+- Evidência BGUI: `AuditTest.DefaultTextWrapUsesAvailableParentWidth` reproduz
+  o limite mínimo em vez da largura do painel. `AuditTest.TextWrapUsesWidgetBoundsAtGlobalScale`
+  cobre escalas 1.25x, 1.5x e 2.0x e largura explicitamente configurada. O alvo
+  `all_tests` foi compilado e os testes focados passaram.
+- Limite restante: não foi executada inspeção visual nativa do editor/jogo nesta
+  alteração; a validação integral do engine continua sujeita às falhas existentes
+  da árvore de trabalho e à ausência de `editor_features.hpp` no alvo
+  `scene_asset_loader_tests`.
+
+## Invalidação visual e reflow por hover
+
+- Reprodução: `set_style_state()` marcava toda a cadeia de layouts como suja;
+  ao calcular o estilo visual do botão, seus filhos também eram invalidados. Um
+  hover, portanto, reexecutava o arrange dos irmãos sem mudança geométrica. O
+  teste `LinearTest.HoveringButtonDoesNotRearrangeParentLayout` cobre o caminho
+  de hit-testing por mouse.
+- Correção: mudanças apenas de estado visual agora invalidam estilo/renderização,
+  não o layout. Diferenças reais no estilo de layout e invalidações genéricas de
+  tema/classe continuam propagando reflow.
+- Validação: compilação/relink isolados do teste via regras CMake geradas e
+  `./out/external/cpp-bgui/tests/all_tests --gtest_filter='LinearTest.HoveringButtonDoesNotRearrangeParentLayout:LinearTest.*:AuditTest.*'`
+  passaram (40 testes). A execução completa do binário passou 187/193; falharam
+  `MenuBarTest.LongTextOnlyEmitsGlyphsIntersectingTheActiveClip`,
+  `InputAreaTest.TextDrawCallsAreClippedToInputBoxRect`,
+  `InputAreaTest.LoadsOrderedRegexHighlightRulesFromJsonAsset`,
+  `InputAreaTest.InvalidRegexRuleIsSkipped`,
+  `GridTest.WrapsAndReflowsInsideScrollableParent` e
+  `IconTest.CentersVisibleGlyphInsideButtonAtDifferentScales`. O teste de
+  clipping de texto e o de Grid passaram numa repetição isolada.
+- Limite de build: a reconstrução CMake e `cmake --build out --target editor_app -j2`
+  pararam em `syntax_highlight.cpp:225`, que já estava modificado no worktree,
+  por conversão inválida para `std::optional`; esse arquivo não foi alterado
+  nesta correção.
+- Limite: não foi feita inspeção manual de todos os modais no editor nem medição
+  de FPS antes/depois; widgets com alteração de geometria direta ainda devem
+  chamar `mark_layout_dirty()` ou `mark_style_dirty()` conforme o caso.

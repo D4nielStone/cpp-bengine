@@ -107,21 +107,17 @@ class hud_editor_surface final : public bgui::linear {
 public:
     hud_editor_surface(std::shared_ptr<game_view_state> s, commons::hud_view& v)
         : bgui::linear(bgui::orientation::horizontal), state(std::move(s)), view(v) {
-        set_flex(false); style.visual.visible=false;
+        set_flex(false);
+        add_class("hud-editor-surface");
         outline=&add<bgui::linear>(bgui::orientation::horizontal);
         outline->set_flex(false);
         outline->receives_input(false);
-        const bgui::color accent{.25f,.65f,1.f,1.f};
-        outline->style.visual.background.normal = bgui::color{0.f,0.f,0.f,0.f};
-        outline->style.visual.border.normal = accent;
-        outline->style.visual.border_size = 2.f;
-        outline->style.visual.border_radius = 0.f;
+        outline->add_class("hud-editor-outline");
         for(auto*& handle : handles) {
             handle=&add<bgui::button>("",.30f,[]{});
             handle->set_flex(false);
             handle->get_label().set_enable(false);
-            handle->style.visual.background.normal = accent;
-            handle->style.visual.border_radius = 0.f;
+            handle->add_class("hud-editor-handle");
         }
     }
     bool clips_children() const override { return true; }
@@ -290,7 +286,7 @@ public:
         : m_state(std::move(state)) {
         receives_input(false);
         set_flex(false);
-        style.visual.visible = false;
+        add_class("game-view-driver-hidden");
     }
 
     void on_update() override {

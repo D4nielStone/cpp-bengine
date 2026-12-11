@@ -2,6 +2,7 @@
 #include "editor/core/editor_features.hpp"
 #include "editor/core/distribution_paths.hpp"
 #include "editor/systems/scene_loading_modal.hpp"
+#include "runtime/game_bootstrap.hpp"
 #include "editor/systems/loading_screen.hpp"
 #include "editor/systems/runtime_scene_preview.hpp"
 #include "editor/systems/release_indicator.hpp"
@@ -503,7 +504,6 @@ public:
             m_window, m_camera, m_context
         );
         m_editor->set_runtime_controls_parent(m_scene->runtime_controls());
-        m_editor->add_panel<editor::ui::game_view>(m_context);
         m_entities = &m_editor->add_panel<editor::ui::entities_view>(
             m_context,
             [](std::uint32_t id) { return "Entity " + std::to_string(id); }
@@ -689,13 +689,12 @@ public:
         bgui::get_layout().add<editor::ui::asset_drop_overlay, bgui::layer::overlay>(
             [this]() { return m_window.file_drag_hovered(); }, m_context
         );
-        m_editor->add_panel<editor::ui::debug_view>();
-        m_animation = &m_editor->add_model_panel<editor::ui::animation_view>(m_context);
+        m_animation = &m_editor->add_panel<editor::ui::animation_view>(m_context);
         m_animation->set_import_browser([this](std::string& error) {
             return editor::browse_native(m_context->project_root, false, error);
         });
         const auto show_animation = [this] {
-            m_editor->set_workspace_mode(editor::ui::editor_workspace_mode::model_editing);
+            m_editor->set_workspace_mode(editor::ui::editor_workspace_mode::editor);
             m_animation->show();
         };
         m_editor->set_animation_callback(show_animation);
@@ -730,9 +729,6 @@ public:
         m_render_system->set_instance_culling_camera([this](std::uint32_t view) {
             return m_context->editor_camera_entity == view ? editor::ui::game_camera(*m_context) : nullptr;
         });
-        m_runtime_tools = &m_editor->add_panel<editor::ui::runtime_tools_view>(
-            m_window, m_context, m_render_system
-        );
         m_editor->add_panel_action("Game", [this] {
             if (!m_editor->focus_panel("Game"))
                 m_editor->add_panel<editor::ui::game_view>(m_context);
@@ -1036,11 +1032,12 @@ int main(int argc, char** argv) {
             project_path = editor::ui::project_file_path(project_path).string();
     }
 
+    const auto executable = game_bootstrap::executable_path(argv[0]);
     bubble::editor_application application(
         window,
         project_path,
-        locate_build_directory(argv[0]),
-        std::filesystem::absolute(argv[0]),
+        locate_build_directory(executable),
+        executable,
         release_check
     );
     std::string error;

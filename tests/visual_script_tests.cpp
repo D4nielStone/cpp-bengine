@@ -304,7 +304,7 @@ TEST(VisualLua, CompactGuardsRemainValidAfterRemovingAndMovingTheirBody) {
 }
 
 TEST(VisualLua, HudAppearanceAndIdLookupExposeEditableArguments) {
-    for(const std::string title:{"Buscar elemento por ID","Adicionar elemento","Definir HudElement.anchorX","Definir HudElement.anchorY","Definir HudElement.font","Definir HudElement.image","Definir HudElement.shader","Definir HudElement.opacity","Definir HudElement.relative","Definir HudElement.color","Definir HudElement.background","Definir HudElement.callback"}) {
+    for(const std::string title:{"Buscar elemento por ID","Adicionar elemento","Definir HudElement.anchorX","Definir HudElement.anchorY","Definir HudElement.font","Definir HudElement.image","Definir HudElement.shader","Definir HudElement.opacity","Definir HudElement.relative","Definir HudElement.color","Definir HudElement.background","Definir HudElement.callback","Definir HudElement.layer"}) {
         const auto& commands=vl::commands();
         const auto it=std::find_if(commands.begin(),commands.end(),[&](const auto& c){return c.title==title;});
         ASSERT_NE(it,commands.end())<<title;

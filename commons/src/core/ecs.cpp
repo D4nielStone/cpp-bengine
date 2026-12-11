@@ -71,6 +71,7 @@ void ecs::remove(const uint32_t& ent)
     mascaras.erase(ent);
     live_entities.erase(ent);
     entity_names.erase(ent);
+    persistent_entities.erase(ent);
 }
 
 std::optional<uint32_t> ecs::find_by_name(const std::string& name) const {

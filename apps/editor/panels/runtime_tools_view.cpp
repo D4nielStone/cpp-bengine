@@ -10,12 +10,15 @@
 #include <iomanip>
 #include <sstream>
 #include <stdexcept>
+#include <unordered_map>
 #if defined(__linux__)
 #include <unistd.h>
 #endif
 
 namespace editor::ui {
 namespace {
+
+constexpr std::size_t max_profiler_timeline_events = 40;
 
 class profiler_graph final : public bgui::element {
 public:
@@ -74,10 +77,6 @@ void style_section(bgui::linear& section) {
     section.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
     section.style.layout.padding = bgui::vec4i{8, 6, 8, 6};
     section.style.layout.margin = bgui::vec4i{0, 0, 0, 6};
-    section.style.visual.background.normal = {.105f, .11f, .13f, 1.f};
-    section.style.visual.border.normal = {.22f, .23f, .26f, 1.f};
-    section.style.visual.border_size = 1.f;
-    section.style.visual.border_radius = 3.f;
 }
 
 void style_button(bgui::button& button) {
@@ -92,10 +91,6 @@ void add_metric_card(bgui::linear& parent, const char* label, bgui::text*& value
     card.style.layout.require_mode(bgui::mode::stretch, bgui::mode::wrap_content);
     card.style.layout.padding = bgui::vec4i{7, 5, 7, 5};
     card.style.layout.margin = bgui::vec4i{2, 0, 2, 0};
-    card.style.visual.background.normal = {.12f, .13f, .15f, 1.f};
-    card.style.visual.border.normal = {.24f, .25f, .28f, 1.f};
-    card.style.visual.border_size = 1.f;
-    card.style.visual.border_radius = 3.f;
     auto& heading = card.add<bgui::text>(label, .25f);
     heading.add_class("profiler-metric-label");
     value = &card.add<bgui::text>("—", .38f);
@@ -394,67 +389,81 @@ void runtime_tools_view::update() {
     out << "\nCPU instrumented root scopes (sum): " << cpu / 1000 << " ms";
     m_stats->set_buffer(out.str());
 
-    std::ostringstream details;
-    details << std::fixed << std::setprecision(3);
-    details << "Thread | Scope | Offset | Total / self ms\n";
-    auto events = frame.events;
-    std::sort(events.begin(), events.end(),
-        [](const auto& a, const auto& b) { return a.start_us < b.start_us; });
-    std::size_t shown = 0;
-    for (const auto& event : events) {
-        const auto thread = std::to_string(event.thread);
-        if (!m_filter.empty() && event.name.find(m_filter) == std::string::npos &&
-            event.category.find(m_filter) == std::string::npos &&
-            event.view.find(m_filter) == std::string::npos &&
-            event.phase.find(m_filter) == std::string::npos &&
-            thread.find(m_filter) == std::string::npos)
-            continue;
-        if (++shown > 100) {
-            details << "More events available in export\n";
-            break;
-        }
-        std::size_t depth = 0;
-        auto parent = event.parent;
-        while (parent && depth < events.size()) {
-            const auto found = std::find_if(events.begin(), events.end(),
-                [parent](const auto& value) { return value.id == parent; });
-            if (found == events.end())
-                break;
-            ++depth;
-            parent = found->parent;
-        }
-        const auto offset = events.empty() ? 0 : event.start_us - events.front().start_us;
-        details << thread << " | " << std::string(depth * 2, ' ')
-            << event.view << "/" << event.phase << " " << event.name << " | +"
-            << offset / 1000 << " | " << event.total_us / 1000 << " / "
-            << event.self_us / 1000 << "\n";
-    }
+    if (m_details_frame_id != frame.id || m_details_filter != m_filter) {
+        std::ostringstream details;
+        details << std::fixed << std::setprecision(3);
+        details << "Thread | Scope | Offset | Total / self ms\n";
+        std::vector<const bubble::profile_event*> events;
+        events.reserve(frame.events.size());
+        for (const auto& event : frame.events)
+            events.push_back(&event);
+        std::sort(events.begin(), events.end(),
+            [](const auto* a, const auto* b) {
+                if (a->start_us != b->start_us)
+                    return a->start_us < b->start_us;
+                return a->id < b->id;
+            });
 
-    struct cost {
-        std::size_t calls{};
-        double self{};
-    };
-    std::map<std::string, cost> totals;
-    for (const auto& event : events) {
-        const auto thread = std::to_string(event.thread);
-        if (!m_filter.empty() && event.name.find(m_filter) == std::string::npos &&
-            event.category.find(m_filter) == std::string::npos &&
-            event.view.find(m_filter) == std::string::npos &&
-            event.phase.find(m_filter) == std::string::npos &&
-            thread.find(m_filter) == std::string::npos)
-            continue;
-        auto& total = totals[event.name];
-        ++total.calls;
-        total.self += event.self_us;
+        std::unordered_map<std::uint64_t, std::size_t> depths;
+        depths.reserve(events.size());
+        for (const auto* event : events) {
+            std::size_t depth = 0;
+            if (const auto parent = depths.find(event->parent); parent != depths.end())
+                depth = parent->second + 1;
+            depths.emplace(event->id, depth);
+        }
+
+        std::size_t shown = 0;
+        for (const auto* event : events) {
+            const auto thread = std::to_string(event->thread);
+            if (!m_filter.empty() && event->name.find(m_filter) == std::string::npos &&
+                event->category.find(m_filter) == std::string::npos &&
+                event->view.find(m_filter) == std::string::npos &&
+                event->phase.find(m_filter) == std::string::npos &&
+                thread.find(m_filter) == std::string::npos)
+                continue;
+            if (shown == max_profiler_timeline_events) {
+                details << "More events available in export\n";
+                break;
+            }
+            ++shown;
+            const auto depth = depths.find(event->id);
+            const auto offset = events.empty() ? 0 : event->start_us - events.front()->start_us;
+            details << thread << " | "
+                << std::string(depth == depths.end() ? 0 : depth->second * 2, ' ')
+                << event->view << "/" << event->phase << " " << event->name << " | +"
+                << offset / 1000 << " | " << event->total_us / 1000 << " / "
+                << event->self_us / 1000 << "\n";
+        }
+
+        struct cost {
+            std::size_t calls{};
+            double self{};
+        };
+        std::map<std::string, cost> totals;
+        for (const auto* event : events) {
+            const auto thread = std::to_string(event->thread);
+            if (!m_filter.empty() && event->name.find(m_filter) == std::string::npos &&
+                event->category.find(m_filter) == std::string::npos &&
+                event->view.find(m_filter) == std::string::npos &&
+                event->phase.find(m_filter) == std::string::npos &&
+                thread.find(m_filter) == std::string::npos)
+                continue;
+            auto& total = totals[event->name];
+            ++total.calls;
+            total.self += event->self_us;
+        }
+        std::vector<std::pair<std::string, cost>> ranked(totals.begin(), totals.end());
+        std::sort(ranked.begin(), ranked.end(),
+            [](const auto& a, const auto& b) { return a.second.self > b.second.self; });
+        details << "\nTop scopes by self time | Calls\n";
+        for (std::size_t index = 0; index < std::min<std::size_t>(10, ranked.size()); ++index)
+            details << ranked[index].first << " | " << ranked[index].second.self / 1000
+                << " ms | " << ranked[index].second.calls << "\n";
+        m_details->set_buffer(details.str());
+        m_details_frame_id = frame.id;
+        m_details_filter = m_filter;
     }
-    std::vector<std::pair<std::string, cost>> ranked(totals.begin(), totals.end());
-    std::sort(ranked.begin(), ranked.end(),
-        [](const auto& a, const auto& b) { return a.second.self > b.second.self; });
-    details << "\nTop scopes by self time | Calls\n";
-    for (std::size_t index = 0; index < std::min<std::size_t>(10, ranked.size()); ++index)
-        details << ranked[index].first << " | " << ranked[index].second.self / 1000
-            << " ms | " << ranked[index].second.calls << "\n";
-    m_details->set_buffer(details.str());
 }
 
 }

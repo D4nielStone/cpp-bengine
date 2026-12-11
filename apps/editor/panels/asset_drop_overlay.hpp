@@ -18,8 +18,7 @@ public:
         set_input_passthrough(true);
         set_flex(false);
         style.layout.require_mode(bgui::mode::match_parent, bgui::mode::match_parent);
-        style.visual.background.normal = bgui::color{.02f, .02f, .02f, .68f};
-        style.visual.visible = false;
+        add_class("asset-drop-overlay-hidden");
         m_title = &add<bgui::text>(tr("Arraste aqui"), .55f);
         m_hint = &add<bgui::text>(tr("Arquivos serão copiados para o projeto"), .30f);
         for (auto* text : {m_title, m_hint}) {
@@ -27,7 +26,7 @@ public:
             text->set_flex(false);
             text->set_wrap(false);
             text->style.layout.align = bgui::vec<2, bgui::alignment>{bgui::alignment::center, bgui::alignment::start};
-            text->style.visual.text.normal = bgui::color{1.f, 1.f, 1.f, 1.f};
+            text->add_class("asset-drop-overlay-text");
         }
     }
     void get_requires(bgui::draw_data* data) override {
@@ -50,8 +49,12 @@ public:
                 "Arquivos serão copiados para o projeto");
         if (m_visible != visible) {
             m_visible = visible;
-            style.visual.visible = visible;
-            mark_style_dirty();
+            remove_class(visible
+                ? "asset-drop-overlay-hidden"
+                : "asset-drop-overlay-visible");
+            add_class(visible
+                ? "asset-drop-overlay-visible"
+                : "asset-drop-overlay-hidden");
         }
         bgui::linear::on_update();
     }

@@ -76,7 +76,7 @@ public:
         identity.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::pixel);
         identity.style.layout.require_height(bgui::mode::pixel, 30.f);
         identity.style.layout.padding = bgui::vec4i{4};
-        identity.style.visual.background.normal = bgui::color{.12f, .12f, .12f, 1.f};
+        identity.add_class("model-editor-identity");
         m_selection_label = &identity.add<bgui::text>(tr("Nenhum objeto selecionado"), .30f);
         m_selection_label->style.layout.require_mode(bgui::mode::stretch, bgui::mode::match_parent);
         m_selection_label->set_wrap(false);
@@ -84,7 +84,7 @@ public:
         m_source_label = &identity.add<bgui::text>(tr("Selecione um objeto na Hierarquia."), .30f);
         m_source_label->style.layout.require_mode(bgui::mode::stretch, bgui::mode::match_parent);
         m_source_label->set_wrap(false);
-        m_source_label->style.visual.text.normal = bgui::color{.6f, .6f, .6f, 1.f};
+        m_source_label->add_class("model-editor-source-label");
         m_source_label->receives_input(false);
 
         auto& body = root.add<bgui::linear>(bgui::orientation::horizontal);
@@ -94,7 +94,7 @@ public:
         m_image->add_class("model-editor-preview");
         m_image->add_class("editor-viewport-surface");
         m_image->style.layout.require_mode(bgui::mode::stretch, bgui::mode::match_parent);
-        m_image->style.visual.background.normal = bgui::color{.055f, .055f, .055f, 1.f};
+        m_image->add_class("model-editor-image");
         m_image->receives_input(false);
         m_pick_overlay = &bgui::panel_content(*m_window).add<pick_overlay, bgui::layer::overlay>(*this, *m_image);
 
@@ -111,6 +111,7 @@ public:
                 m_context->model_view_mode = mode;
             });
             make_icon_button(button, icons[mode]);
+            button.add_class("model-view-mode-button");
             m_view_buttons.push_back(&button);
         }
         auto& actions = bgui::panel_content(*m_window).add<model_toolbar, bgui::layer::overlay>(*m_image, &modes);
@@ -337,9 +338,9 @@ public:
             m_material_dirty = true;
             mark_preview_dirty();
             for(std::size_t i=0;i<m_view_buttons.size();++i) {
-                m_view_buttons[i]->style.visual.background.normal=static_cast<int>(i)==m_view_mode
-                    ? bgui::color{.24f,.24f,.24f,1.f}:bgui::color{.12f,.12f,.12f,1.f};
-                m_view_buttons[i]->mark_style_dirty();
+                m_view_buttons[i]->remove_class("model-view-mode-selected");
+                if (static_cast<int>(i) == m_view_mode)
+                    m_view_buttons[i]->add_class("model-view-mode-selected");
             }
         }
         const auto history = m_context->history_revision;
@@ -472,8 +473,6 @@ private:
         button.style.layout.padding = bgui::vec4i{0};
         button.style.layout.margin = bgui::vec4i{0};
         button.style.layout.align = bgui::vec<2, bgui::alignment>{bgui::alignment::center, bgui::alignment::center};
-        button.style.visual.background.normal = bgui::color{.12f,.12f,.14f,.94f};
-        button.style.visual.background.hover = bgui::color{.28f,.28f,.32f,1.f};
     }
 
     class model_toolbar final : public bgui::linear {
@@ -1449,18 +1448,16 @@ private:
             set_selection_mode(mode);
         });
         make_icon_button(button, icon);
+        button.add_class("model-selection-mode-button");
         m_mode_buttons.push_back(&button);
     }
 
     void refresh_mode_buttons() {
         for (std::size_t index = 0; index < m_mode_buttons.size(); ++index) {
-            auto& background = m_mode_buttons[index]->style.visual.background;
             const bool active = static_cast<std::size_t>(m_mode) == index;
-            background.normal = active
-                ? bgui::color{0.24f, 0.24f, 0.24f, 1.f}
-                : bgui::color{0.f, 0.f, 0.f, 0.f};
-            background.hover = bgui::color{0.17f, 0.17f, 0.17f, 1.f};
-            m_mode_buttons[index]->mark_style_dirty();
+            m_mode_buttons[index]->remove_class("model-selection-mode-selected");
+            if (active)
+                m_mode_buttons[index]->add_class("model-selection-mode-selected");
         }
     }
 
@@ -2199,6 +2196,20 @@ public:
         if (!is_native_model(destination) || !std::filesystem::is_regular_file(destination)) {
             set_status("O arquivo .bmodel existente é necessário para salvar.");
             return;
+        }
+        if (m_context) {
+            const auto absolute_destination = std::filesystem::weakly_canonical(destination);
+            const auto absolute_project = std::filesystem::weakly_canonical(m_context->project_root);
+            const auto relative_destination = absolute_destination.lexically_relative(absolute_project);
+            const auto absolute_engine_assets = std::filesystem::weakly_canonical(
+                std::filesystem::path(COMMONS_MODEL_ASSET_DIR));
+            const auto relative_engine_asset = absolute_destination.lexically_relative(absolute_engine_assets);
+            if (relative_destination.empty() || relative_destination.begin() == relative_destination.end() ||
+                *relative_destination.begin() == ".." ||
+                (!relative_engine_asset.empty() && *relative_engine_asset.begin() != "..")) {
+                set_status(tr("Modelos instalados não podem ser sobrescritos. Salve uma cópia dentro do projeto."));
+                return;
+            }
         }
         try {
             if (m_model_source_contents && project_files::read(destination) != *m_model_source_contents) {

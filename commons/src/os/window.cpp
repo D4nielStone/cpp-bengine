@@ -52,26 +52,28 @@ namespace {
     }
 
     void apply_editor_theme_overrides(bgui::theme& theme) {
-        const auto theme_file = "themes/editor-dark.theme";
-        auto override_path = std::filesystem::path("assets") / theme_file;
-        if (!bgui::resource_files::exists(override_path))
-            override_path = std::filesystem::path(COMMONS_ASSET_DIR) / theme_file;
-        if (!bgui::resource_files::exists(override_path))
-            throw std::runtime_error(
-                "[ui] Could not find editor theme overrides: " +
-                override_path.string()
-            );
-
-        const auto overrides = bgui::load_theme(override_path.string());
-        override_style(theme.base, overrides.base);
-
         const auto apply_styles = [](auto& target, const auto& source) {
             for (const auto& [name, value] : source)
                 override_style(target[name], value);
         };
-        apply_styles(theme.types, overrides.types);
-        apply_styles(theme.classes, overrides.classes);
-        apply_styles(theme.ids, overrides.ids);
+        const auto apply_config = [&](const char* filename) {
+            auto override_path = std::filesystem::path("assets") / "themes" / filename;
+            if (!bgui::resource_files::exists(override_path))
+                override_path = std::filesystem::path(COMMONS_ASSET_DIR) /
+                    "themes" / filename;
+            if (!bgui::resource_files::exists(override_path))
+                throw std::runtime_error(
+                    "[ui] Could not find editor theme configuration: " +
+                    override_path.string()
+                );
+
+            const auto overrides = bgui::load_theme(override_path.string());
+            override_style(theme.base, overrides.base);
+            apply_styles(theme.types, overrides.types);
+            apply_styles(theme.classes, overrides.classes);
+            apply_styles(theme.ids, overrides.ids);
+        };
+        apply_config("editor-visual.cfg");
     }
 
     bgui::theme editor_theme() {

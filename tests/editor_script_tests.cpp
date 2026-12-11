@@ -4,6 +4,7 @@
 #include "components/camera.hpp"
 #include "components/transform.hpp"
 #include "systems/code_system.hpp"
+#include "project_persistence_system.hpp"
 #include "debugging/script_log.hpp"
 #include <chrono>
 #include <cmath>
@@ -118,6 +119,49 @@ TEST_F(EditorScriptTest, FppControllerUsesSelectedCameraYawAndMovesTheSelectedPl
     const auto before = player_pose->get_position();
     run(0.f, 0.f);
     EXPECT_EQ(player_pose->get_position(), before);
+}
+
+TEST_F(EditorScriptTest, InspectorEntityPropertiesReachLuaAfterRuntimeSnapshotLoad) {
+    const auto path = folder / "SelectedEntities.lua";
+    std::ofstream(path) << R"(--@property {"name":"player","type":"entity","default":null}
+--@property {"name":"camera","type":"entity","default":null}
+--@property {"name":"move_speed","type":"number","default":5}
+function setup()
+    assert(GameObject.Find(properties.player).id == properties.player)
+    assert(GameObject.Find(properties.camera).id == properties.camera)
+end
+)";
+    auto editor_camera = context->registry->create();
+    context->registry->add<commons::camera>(editor_camera);
+    auto owner = context->registry->create();
+    auto player = context->registry->create();
+    auto camera = context->registry->create();
+    context->registry->add<commons::camera>(camera);
+    context->registry->add<commons::code>(owner, path.string());
+    const auto selected = context->registry->get<commons::code>(owner.id);
+    std::string error;
+    ASSERT_TRUE(selected->load_properties(error)) << error;
+    ASSERT_TRUE(selected->set_property("player", player.id));
+    ASSERT_TRUE(selected->set_property("camera", camera.id));
+    ASSERT_TRUE(selected->set_property("move_speed", 7.5));
+
+    const auto snapshot = folder / "runtime.scene";
+    editor::ui::project_persistence_system editor_persistence(context->registry, editor_camera.id);
+    ASSERT_TRUE(editor_persistence.save_snapshot(snapshot.string(), error)) << error;
+    auto runtime_registry = std::make_shared<commons::ecs>();
+    auto runtime_editor_camera = runtime_registry->create(editor_camera.id);
+    runtime_registry->add<commons::camera>(runtime_editor_camera);
+    editor::ui::project_persistence_system runtime_persistence(runtime_registry, runtime_editor_camera.id);
+    ASSERT_TRUE(runtime_persistence.load(snapshot.string(), error)) << error;
+    commons::code_system scripts;
+    scripts.setup(runtime_registry);
+
+    const auto runtime_script = runtime_registry->get<commons::code>(owner.id);
+    ASSERT_NE(runtime_script, nullptr);
+    const sol::table properties = runtime_script->estado_lua["properties"];
+    EXPECT_EQ(properties["player"].get<std::uint32_t>(), player.id);
+    EXPECT_EQ(properties["camera"].get<std::uint32_t>(), camera.id);
+    EXPECT_DOUBLE_EQ(properties["move_speed"].get<double>(), 7.5);
 }
 
 TEST_F(EditorScriptTest, AttachIsRelativeUndoableAndDoesNotExecuteUserCode) {

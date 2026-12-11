@@ -480,6 +480,14 @@
   },
   {
     "category": "Scenes",
+    "title": "Preservar objeto entre cenas",
+    "source": "SceneManager.DontDestroyOnLoad(gameObject)",
+    "arguments": [
+      "Objeto"
+    ]
+  },
+  {
+    "category": "Scenes",
     "title": "Recarregar cena",
     "source": "local resultado = SceneManager.ReloadScene()",
     "arguments": []
@@ -1835,6 +1843,20 @@
     "category": "Propriedades",
     "title": "Definir HudElement.text",
     "source": "elemento.text = \"\"",
+    "arguments": [
+      "Valor"
+    ]
+  },
+  {
+    "category": "Propriedades",
+    "title": "Ler HudElement.layer",
+    "source": "local valor = elemento.layer",
+    "arguments": []
+  },
+  {
+    "category": "Propriedades",
+    "title": "Definir HudElement.layer",
+    "source": "elemento.layer = 0",
     "arguments": [
       "Valor"
     ]

@@ -25,6 +25,24 @@ void report_result(const char* action, bool success, const std::string& error) {
     if (success) std::clog << "[editor] " << action << " completed.\n";
     else std::cerr << "[editor] " << action << " failed: " << error << '\n';
 }
+
+bgui::window* find_panel_window(bgui::layout& layout, const std::string& title) {
+    for (auto& [layer, children] : layout.get_elements()) {
+        (void)layer;
+        for (auto& child : children) {
+            if (auto* window = dynamic_cast<bgui::window*>(child.get())) {
+                const auto& current = window->get_title().get_buffer();
+                if (current == title || current == tr(title) ||
+                    (title == "Profiler" && current == tr("Editor Diagnostics")))
+                    return window;
+            }
+            if (auto* nested = child->as_layout())
+                if (auto* window = find_panel_window(*nested, title))
+                    return window;
+        }
+    }
+    return nullptr;
+}
 }
 void editor_ui::setup_menu(bgui::menu_bar& menu_bar, ui_persistence_system& ui_persistence) {
     auto& file_menu_button = menu_bar.add_menu(
@@ -197,23 +215,7 @@ void editor_ui::add_panel_action(std::string title, std::function<void()> action
 }
 
 bool editor_ui::focus_panel(const std::string& title) {
-    bgui::window* match = nullptr;
-    const auto visit = [&](auto&& self, bgui::layout& layout) -> void {
-        for (auto& [layer, children] : layout.get_elements()) {
-            (void)layer;
-            for (auto& child : children) {
-                if (auto* window = dynamic_cast<bgui::window*>(child.get())) {
-                    const auto& current = window->get_title().get_buffer();
-                    if (current == title || current == tr(title) ||
-                        (title == "Profiler" && current == tr("Editor Diagnostics")))
-                        match = window;
-                }
-                if (auto* nested = child->as_layout())
-                    self(self, *nested);
-            }
-        }
-    };
-    visit(visit, m_dock);
+    auto* match = find_panel_window(m_dock, title);
     if (!match)
         return false;
     match->set_enable(true);
@@ -224,8 +226,12 @@ bool editor_ui::focus_panel(const std::string& title) {
 
 void editor_ui::ensure_panel_actions() {
     for (const auto& [title, action] : m_panel_actions) {
-        (void)title;
-        action();
+        if (!find_panel_window(m_dock, title))
+            action();
+        if (auto* window = find_panel_window(m_dock, title)) {
+            window->set_enable(false);
+            m_ui_persistence.set_panel_hidden(title, true);
+        }
     }
 }
 }

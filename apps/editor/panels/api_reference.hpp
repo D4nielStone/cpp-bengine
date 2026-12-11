@@ -193,7 +193,7 @@ inline void install_visual_effect_examples(const std::filesystem::path& project)
         fs::create_directories(destination.parent_path());
         fs::copy_file(source, destination, fs::copy_options::skip_existing);
     };
-    for (const auto* name : {"gaussian_blur.frag","sun_atmosphere.frag", "bloom_grade.frag", "emissive.frag",
+    for (const auto* name : {"gaussian_blur.frag","motion_blur.frag","sun_atmosphere.frag", "bloom_grade.frag", "emissive.frag",
                              "instanced_particles.vert", "pollen_additive.frag", "vegetation_wind.vert", "pbr.frag"})
         copy(assets / "shaders" / name, fs::path("assets/shaders") / name);
     for (const auto* name : {"modular_hud.lua","foliage_field.lua","shared_shader.lua","terrain_columns.lua"})
@@ -296,9 +296,9 @@ inline void open_api_reference(const std::filesystem::path& project = {}) {
         for (auto& [layer, children] : index.get_elements()) for (auto& child : children) {
             if (auto* button = dynamic_cast<bgui::button*>(child.get())) {
                 const bool active = button->id == "api-document-" + std::to_string(selected);
-                button->style.visual.background.normal = active
-                    ? bgui::color{.13f, .27f, .33f, 1.f} : bgui::color{0.f, 0.f, 0.f, 0.f};
-                button->mark_style_dirty();
+                button->remove_class("api-document-selected");
+                if (active)
+                    button->add_class("api-document-selected");
             }
         }
         article.reset_scroll();

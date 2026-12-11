@@ -44,6 +44,16 @@ public:
     void set_entity_names(entity_name_map* entity_names);
     const std::array<float, 3>& global_gravity() const noexcept;
     void set_global_gravity(const std::array<float, 3>& gravity) noexcept;
+    const std::string& window_title() const noexcept { return m_window_title; }
+    void set_window_title(std::string title) { m_window_title = std::move(title); }
+    const std::string& window_icon() const noexcept { return m_window_icon; }
+    void set_window_icon(std::string icon) { m_window_icon = std::move(icon); }
+    bool start_fullscreen() const noexcept { return m_start_fullscreen; }
+    void set_start_fullscreen(bool fullscreen) noexcept { m_start_fullscreen = fullscreen; }
+    bool show_default_loading() const noexcept { return m_show_default_loading; }
+    void set_show_default_loading(bool show) noexcept { m_show_default_loading = show; }
+    bool show_made_with_bubble() const noexcept { return m_show_made_with_bubble; }
+    void set_show_made_with_bubble(bool show) noexcept { m_show_made_with_bubble = show; }
 
     using material_save_hook = std::function<std::filesystem::path(const commons::material&, const std::filesystem::path&)>;
     void set_material_save_hook(material_save_hook hook) { m_material_save_hook = std::move(hook); }
@@ -103,6 +113,11 @@ private:
     mutable std::filesystem::path m_project_path;
     mutable std::filesystem::path m_scene_path;
     mutable std::array<float, 3> m_global_gravity{0.f, -9.8f, 0.f};
+    std::string m_window_title{"Bubble Engine - Runtime"};
+    std::string m_window_icon;
+    bool m_start_fullscreen{false};
+    bool m_show_default_loading{true};
+    bool m_show_made_with_bubble{true};
 };
 
 }

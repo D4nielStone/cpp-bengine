@@ -38,14 +38,12 @@ public:
         auto body = facade.content();
         body.native().set_scrollable(false);
         body.native().style.layout.padding = bgui::vec4i{2, 2, 2, 2};
-        body.native().style.visual.visible = true;
-        body.native().style.visual.background.normal = bgui::color{.065f, .065f, .065f, 1.f};
+        body.native().add_class("cutscene-panel-body");
         m_controls = &body.add<bgui::linear>(bgui::orientation::vertical);
         m_controls->style.layout.require_mode(bgui::mode::match_parent, bgui::mode::stretch);
         m_controls->set_scrollable(true);
         m_controls->style.layout.limit_min = bgui::vec2i{0, 0};
-        m_controls->style.visual.visible = true;
-        m_controls->style.visual.background.normal = bgui::color{.065f, .065f, .065f, 1.f};
+        m_controls->add_class("cutscene-controls");
         auto& driver = body.add<refresh_driver, bgui::layer::overlay>();
         driver.refresh = [this] { update(); };
         driver.set_flex(false);
@@ -575,8 +573,7 @@ private:
         cell.style.layout.require_height(bgui::mode::match_parent);
         cell.style.layout.limit_min = bgui::vec2i{0};
         cell.style.layout.padding = bgui::vec4i{5, 0, 3, 0};
-        cell.style.visual.visible = true;
-        cell.style.visual.background.normal = bgui::color{.15f, .15f, .155f, 1.f};
+        cell.add_class("cutscene-track-header");
         if (toggle) {
             auto& button = cell.add<bgui::button>(name, .23f, std::move(toggle));
             button.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::match_parent);
@@ -837,12 +834,11 @@ private:
         auto band = row(body);
         band.native().style.layout.require_height(bgui::mode::pixel, 17.f);
         band.native().style.layout.align = {bgui::alignment::center, bgui::alignment::center};
-        band.native().style.visual.visible = true;
-        band.native().style.visual.background.normal = bgui::color{.48f, .63f, .035f, 1.f};
+        band.native().add_class("cutscene-timeline-band");
         auto& title = band.label(tr("Timeline"), .23f);
         title.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::match_parent);
         title.style.layout.align = {bgui::alignment::center, bgui::alignment::center};
-        title.style.visual.text.normal = bgui::color{.055f, .065f, .035f, 1.f};
+        title.add_class("cutscene-timeline-band-title");
 
         auto file_controls = [&] {
             auto file_row = row(body);
@@ -900,8 +896,6 @@ private:
         m_timeline_scroll->style.layout.require_height(bgui::mode::pixel, 170.f);
         m_timeline_scroll->style.layout.limit_min = bgui::vec2i{0, 80};
         m_timeline_scroll->style.layout.padding = bgui::vec4i{0, 0, 10, 10};
-        m_timeline_scroll->style.visual.visible = true;
-        m_timeline_scroll->style.visual.background.normal = bgui::color{.035f, .035f, .04f, 1.f};
         m_timeline_scroll->set_scrollable(true);
         m_timeline_canvas = &m_timeline_scroll->add<bgui::linear>(bgui::orientation::vertical);
         m_timeline_canvas->add_class("cutscene-timeline-canvas");

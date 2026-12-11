@@ -27,15 +27,12 @@ public:
         body.native().set_scrollable(false);
         body.native().style.layout.padding = bgui::vec4i{8, 5, 8, 5};
         body.native().add_class("animation-panel");
-        body.native().style.visual.visible = true;
-        body.native().style.visual.background.normal = bgui::color{.065f,.065f,.065f,1.f};
         m_identity = &body.label(tr("Selecione uma entidade na Hierarquia"), .25f);
         m_controls = &body.add<bgui::linear>(bgui::orientation::vertical);
         m_controls->style.layout.require_mode(bgui::mode::match_parent, bgui::mode::stretch);
         m_controls->set_scrollable(true);
         m_controls->style.layout.limit_min = bgui::vec2i{0,0};
-        m_controls->style.visual.visible = true;
-        m_controls->style.visual.background.normal = bgui::color{.065f,.065f,.065f,1.f};
+        m_controls->add_class("animation-controls");
         auto& driver = body.add<refresh_driver, bgui::layer::overlay>();
         driver.refresh = [this] { update(); };
         driver.set_flex(false);
@@ -596,8 +593,6 @@ private:
         scroll.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::stretch);
         scroll.style.layout.limit_min = bgui::vec2i{0,160};
         scroll.style.layout.padding = bgui::vec4i{0,0,10,10};
-        scroll.style.visual.visible = true;
-        scroll.style.visual.background.normal = bgui::color{.045f,.045f,.045f,1.f};
         scroll.set_scrollable(true);
         m_timeline_canvas = &scroll.add<bgui::linear>(bgui::orientation::vertical);
         m_timeline_canvas->add_class("animation-timeline-content");

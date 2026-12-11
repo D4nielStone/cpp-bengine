@@ -7,6 +7,7 @@
 #include "project_persistence_system.hpp"
 #include "components/camera.hpp"
 #include "components/transform.hpp"
+#include "components/hud.hpp"
 #include "components/sound_player.hpp"
 #include <gtest/gtest.h>
 #include <os/asset_manager.hpp>
@@ -220,6 +221,34 @@ TEST_F(AnimationTest, HudChannelsFollowStableIdsWhenElementsAreReordered) {
     EXPECT_FLOAT_EQ(second->width,unchanged_width);
 }
 
+TEST_F(AnimationTest, PanelRecordsHudElementChangesWithoutAPropertyPicker) {
+    bgui::scoped_interface scope;
+    context->project_root=root;
+    registry->add<commons::hud>(target);
+    auto hud=registry->get<commons::hud>(target.id);
+    auto element=hud->add("text","Interface");
+    element->id="title";
+    std::string error;
+    ASSERT_TRUE(editor.create(target.id,"Interface",error)) << error;
+    auto& dock=bgui::get_layout().add<bgui::dock>();
+    editor::ui::animation_view panel(context);
+    panel.build(dock);
+    panel.update();
+    auto* record=find_animation_widget<bgui::button>(dock,[&](auto& button) {
+        return button.get_label().get_buffer()==editor::ui::tr("● Gravar");
+    });
+    ASSERT_NE(record,nullptr);
+    record->on_released();
+    bgui::on_update();
+    element->position.x=42;
+    panel.update();
+    auto data=editor.clip(target.id);
+    ASSERT_NE(data,nullptr);
+    auto track=std::ranges::find(data->tracks,"elements[title].position.x",&commons::animation_track::property);
+    ASSERT_NE(track,data->tracks.end());
+    EXPECT_DOUBLE_EQ(track->keys.front().value,42);
+}
+
 TEST_F(AnimationTest, CreatesExternalClipAndSceneContainsOnlyPlayerReference) {
     context->project_root=root;
     std::string error;
@@ -353,6 +382,32 @@ TEST_F(AnimationTest, RecorderCreatesConstantBooleanTracksWithoutChoosingAChanne
     EXPECT_DOUBLE_EQ(*visible->sample(1),0);
     EXPECT_NE(std::ranges::find(asset->tracks, "cast_shadows", &commons::animation_track::property), asset->tracks.end());
     EXPECT_TRUE(std::ranges::all_of(asset->tracks, [](const auto& track) { return track.target == commons::renderer::mask; }));
+}
+
+TEST_F(AnimationTest, RecorderCapturesMeshInstanceTransformChanges) {
+    context->project_root = root;
+    auto geometry = new commons::model();
+    geometry->meshes.emplace_back();
+    std::vector<commons::transform> instances(1);
+    instances.front().set_position({1, 2, 3});
+    geometry->meshes.front().setInstances(std::move(instances));
+    registry->add<commons::renderer>(target, geometry);
+
+    std::string error;
+    ASSERT_TRUE(editor.create(target.id, "Instances", error)) << error;
+    editor.begin_recording(target.id);
+    auto renderer = registry->get<commons::renderer>(target.id);
+    const std::string path = "mesh[0].instance[0].position.x";
+    ASSERT_DOUBLE_EQ(*renderer->read_animation_property(path), 1);
+    ASSERT_TRUE(renderer->write_animation_property(path, 8));
+    ASSERT_TRUE(editor.record_changes(target.id, 1));
+
+    const auto asset = editor.clip(target.id);
+    const auto track = std::ranges::find(asset->tracks, path, &commons::animation_track::property);
+    ASSERT_NE(track, asset->tracks.end());
+    ASSERT_EQ(track->keys.size(), 2u);
+    EXPECT_DOUBLE_EQ(track->keys.front().value, 1);
+    EXPECT_DOUBLE_EQ(track->keys.back().value, 8);
 }
 
 TEST_F(AnimationTest, MissingReferencedClipDoesNotReplaceTheCurrentScene) {

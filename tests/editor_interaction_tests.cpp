@@ -191,9 +191,10 @@ TEST_F(EditorInteractionTest, ExpandedHierarchyOnlyInvalidatesRowsWhenTheirState
         panel.update();
         EXPECT_EQ(header.has_class("editor-entity-row-selected"), selected);
         EXPECT_EQ(eye->get_buffer(), hidden ? "\xef\x81\xb0" : "\xef\x81\xae");
-        EXPECT_EQ(key->style.visual.text.normal, locked
-            ? (bgui::color{0.92f, 0.72f, 0.32f, 1.f})
-            : (bgui::color{0.42f, 0.42f, 0.42f, 1.f}));
+        EXPECT_EQ(eye->has_class("entity-hidden-icon"), hidden);
+        EXPECT_EQ(eye->has_class("entity-visible-icon"), !hidden);
+        EXPECT_EQ(key->has_class("entity-locked-icon"), locked);
+        EXPECT_EQ(key->has_class("entity-unlocked-icon"), !locked);
 
         for (auto* widget : widgets) {
             widget->clear_style_dirty();
@@ -205,6 +206,48 @@ TEST_F(EditorInteractionTest, ExpandedHierarchyOnlyInvalidatesRowsWhenTheirState
             EXPECT_FALSE(widget->is_layout_dirty());
         }
     }
+}
+
+TEST_F(EditorInteractionTest, HierarchySupportsControlShiftRangeSelection) {
+    const auto first = registry->create();
+    const auto second = registry->create();
+    const auto third = registry->create();
+    context->entity_names[first.id] = "First";
+    context->entity_names[second.id] = "Second";
+    context->entity_names[third.id] = "Third";
+    auto& dock = bgui::get_layout().add<bgui::dock>();
+    editor::ui::entities_view panel(context);
+    panel.build(dock);
+    bgui::on_update();
+
+    auto* first_row = find_element<bgui::tree>(dock, [](auto& item) {
+        return item.label().get_buffer() == "First";
+    });
+    auto* third_row = find_element<bgui::tree>(dock, [](auto& item) {
+        return item.label().get_buffer() == "Third";
+    });
+    ASSERT_NE(first_row, nullptr);
+    ASSERT_NE(third_row, nullptr);
+    first_row->header().on_pressed();
+    first_row->header().on_released();
+
+    auto& input = bgui::get_context().m_input_map;
+    input[bgui::input_key::left_control] = bgui::input_action::press;
+    input[bgui::input_key::left_shift] = bgui::input_action::press;
+    third_row->header().on_pressed();
+    third_row->header().on_released();
+    EXPECT_EQ(context->selected_entities,
+        (std::unordered_set<std::uint32_t>{first.id, second.id, third.id}));
+    EXPECT_TRUE(first_row->header().has_class("editor-hierarchy-row-selected"));
+
+    input[bgui::input_key::left_control] = bgui::input_action::release;
+    input[bgui::input_key::left_shift] = bgui::input_action::release;
+    context->select_entity(std::nullopt);
+    input[bgui::input_key::left_control] = bgui::input_action::press;
+    input[bgui::input_key::a] = bgui::input_action::press;
+    panel.update();
+    EXPECT_EQ(context->selected_entities,
+        (std::unordered_set<std::uint32_t>{first.id, second.id, third.id}));
 }
 
 TEST_F(EditorInteractionTest, EntityDeletionHistoryDoesNotKeepItsContextAlive) {

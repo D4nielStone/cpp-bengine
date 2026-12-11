@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -92,6 +93,8 @@ private:
     bgui::tree* m_scene_tree{nullptr};
     bgui::button* m_delete_button{nullptr};
     bool m_delete_was_down{false};
+    bool m_select_all_was_down{false};
+    std::optional<entity_id> m_selection_anchor;
     std::unordered_map<entity_id, bool> m_expanded_entities;
 
     std::vector<row> m_rows;
@@ -137,7 +140,7 @@ private:
     }
 
     static void configure_icon_button(bgui::button& button, const int size) {
-        const bgui::color transparent{0.f, 0.f, 0.f, 0.f};
+        button.add_class("entity-icon-button");
         button.style.layout.require_mode(bgui::mode::pixel, bgui::mode::pixel);
         button.style.layout.require_width(bgui::mode::pixel, size);
         button.style.layout.require_height(bgui::mode::pixel, size);
@@ -146,20 +149,7 @@ private:
             bgui::alignment::center
         };
         button.style.layout.padding = bgui::vec4i{0};
-        button.style.visual.background.normal = transparent;
-        button.style.visual.background.hover =
-            bgui::color{0.18f, 0.18f, 0.18f, 1.f};
-        button.style.visual.background.pressed =
-            bgui::color{0.24f, 0.24f, 0.24f, 1.f};
-        button.style.visual.background.focused = transparent;
-        button.style.visual.border.normal = transparent;
-        button.style.visual.border.hover = transparent;
-        button.style.visual.border.pressed = transparent;
-        button.style.visual.border.focused = transparent;
-        button.style.visual.border_size = 0.f;
-        button.style.visual.border_radius = 5.f;
         button.get_label().set_enable(false);
-        button.mark_style_dirty();
     }
 
     static bgui::icon& add_button_icon(
@@ -181,8 +171,6 @@ private:
     }
 
     void update_row_styles() {
-        const bgui::color transparent{0.f, 0.f, 0.f, 0.f};
-
         for (auto& item : m_rows) {
             if (!item.selection || !item.node->is_enabled())
                 continue;
@@ -205,25 +193,24 @@ private:
                 item.selection->remove_class(selected_class_legacy);
                 item.selection->remove_class(hierarchy_selected_class);
             }
-            item.selection->style.visual.border_radius = 0.f;
-            item.selection->style.visual.border_size = 0.f;
-            item.selection->mark_style_dirty();
 
             if (item.visibility) {
                 item.visibility->set_buffer(
                     state.hidden ? "\xef\x81\xb0" : "\xef\x81\xae"
                 );
-                item.visibility->style.visual.text.normal = state.hidden
-                    ? bgui::color{0.42f, 0.42f, 0.42f, 1.f}
-                    : bgui::color{0.72f, 0.72f, 0.72f, 1.f};
-                item.visibility->mark_style_dirty();
+                item.visibility->remove_class("entity-visible-icon");
+                item.visibility->remove_class("entity-hidden-icon");
+                item.visibility->add_class(state.hidden
+                    ? "entity-hidden-icon"
+                    : "entity-visible-icon");
             }
 
             if (item.lock) {
-                item.lock->style.visual.text.normal = state.locked
-                    ? bgui::color{0.92f, 0.72f, 0.32f, 1.f}
-                    : bgui::color{0.42f, 0.42f, 0.42f, 1.f};
-                item.lock->mark_style_dirty();
+                item.lock->remove_class("entity-locked-icon");
+                item.lock->remove_class("entity-unlocked-icon");
+                item.lock->add_class(state.locked
+                    ? "entity-locked-icon"
+                    : "entity-unlocked-icon");
             }
         }
     }
@@ -232,14 +219,96 @@ private:
         if (m_presenter.api().is_locked(id))
             return;
 
-        m_presenter.api().select_hierarchy(id, bgui::get_pressed(bgui::input_key::left_control) ||
-            bgui::get_pressed(bgui::input_key::right_control));
+        const bool control = bgui::get_pressed(bgui::input_key::left_control) ||
+            bgui::get_pressed(bgui::input_key::right_control);
+        const bool shift = bgui::get_pressed(bgui::input_key::left_shift) ||
+            bgui::get_pressed(bgui::input_key::right_shift);
+        if (shift) {
+            select_range(id, control);
+            return;
+        }
+
+        m_selection_anchor = id;
+        m_presenter.api().select_hierarchy(id, control);
+        update_row_styles();
+    }
+
+    std::vector<entity_id> visible_hierarchy_order() {
+        if (m_pool) {
+            if (m_structure_dirty)
+                flatten();
+            std::vector<entity_id> result;
+            result.reserve(m_visible.size());
+            for (const auto& item : m_visible)
+                result.push_back(m_last_entries[item.index].id);
+            return result;
+        }
+
+        const auto hierarchy = entities_presenter::build_hierarchy(
+            m_last_entries,
+            entities_presenter::normalized_filter(m_last_filter)
+        );
+        std::unordered_map<entity_id, bool> expanded_entities;
+        for (const auto& item : m_rows)
+            if (item.node)
+                expanded_entities[item.id] = item.node->is_expanded();
+
+        std::vector<entity_id> result;
+        result.reserve(hierarchy.entries_by_id.size());
+        std::vector<entity_id> pending;
+        for (auto it = hierarchy.roots.rbegin(); it != hierarchy.roots.rend(); ++it)
+            pending.push_back(*it);
+        while (!pending.empty()) {
+            const auto id = pending.back();
+            pending.pop_back();
+            result.push_back(id);
+            const auto children = hierarchy.children_by_parent.find(id);
+            if (children == hierarchy.children_by_parent.end())
+                continue;
+            const auto expanded = expanded_entities.find(id);
+            const bool is_expanded = m_filtered
+                ? !m_folded_matches.contains(id)
+                : expanded == expanded_entities.end() || expanded->second;
+            if (is_expanded)
+                for (auto it = children->second.rbegin(); it != children->second.rend(); ++it)
+                    pending.push_back(*it);
+        }
+        return result;
+    }
+
+    void select_range(const entity_id id, const bool additive) {
+        const auto order = visible_hierarchy_order();
+        const auto target = std::find(order.begin(), order.end(), id);
+        if (target == order.end())
+            return;
+
+        auto anchor = m_selection_anchor;
+        auto start = anchor ? std::find(order.begin(), order.end(), *anchor) : order.end();
+        if (start == order.end()) {
+            const auto selected = m_presenter.api().selected_entity();
+            start = selected ? std::find(order.begin(), order.end(), *selected) : order.end();
+        }
+        if (start == order.end())
+            start = target;
+        m_selection_anchor = *start;
+
+        if (!additive)
+            m_presenter.api().select_entity(std::nullopt);
+        const auto first = std::min(start, target);
+        const auto last = std::max(start, target);
+        for (auto it = first; it != std::next(last); ++it) {
+            const auto entity = *it;
+            if (!m_presenter.api().is_locked(entity) &&
+                !m_presenter.api().is_selected(entity))
+                m_presenter.api().select_entity(entity, true);
+        }
         update_row_styles();
     }
 
     row& create_row(bgui::linear& parent) {
         auto& node = parent.add<bgui::tree>("", .30f, false);
         auto& header = node.header();
+        header.add_class("entity-row-selection");
         node.label().set_wrap(false);
         auto& eye = header.add<bgui::button>("", .30f, nullptr);
         auto& lock = header.add<bgui::button>("", .30f, nullptr);
@@ -247,6 +316,8 @@ private:
         configure_icon_button(lock, 20);
         auto& eye_icon = add_button_icon(eye, "eye", .24f);
         auto& lock_icon = add_button_icon(lock, "key", .24f);
+        eye_icon.add_class("entity-visible-icon");
+        lock_icon.add_class("entity-unlocked-icon");
         auto& result = m_rows.emplace_back();
         result.node = &node;
         result.target = result.selection = &header;
@@ -463,8 +534,7 @@ public:
             bgui::mode::wrap_content
         );
         m_toolbar->style.layout.padding = bgui::vec4i{4, 3, 4, 3};
-        m_toolbar->style.visual.shadow = bgui::box_shadow{{0.f, 2.f}, 7.f, 0.f, {0.f, 0.f, 0.f, .32f}, true};
-        m_toolbar->style.visual.visible = false;
+        m_toolbar->add_class("entities-toolbar-visual-hidden");
 
         auto& add_entity = m_toolbar->add<context_action_button>(
             "",
@@ -571,6 +641,23 @@ public:
             m_properties_revision = properties_revision;
             m_snapshot_due = now + std::chrono::milliseconds(250);
         }
+
+        const bool control_down = bgui::get_pressed(bgui::input_key::left_control) ||
+            bgui::get_pressed(bgui::input_key::right_control);
+        const bool select_all_down = control_down && bgui::get_pressed(bgui::input_key::a);
+        const auto* keyboard_focus = bgui::get_keyboard_focus();
+        const bool editing_text = dynamic_cast<const bgui::inputbox*>(keyboard_focus) != nullptr ||
+            visual_script_has_keyboard_focus();
+        if (select_all_down && !m_select_all_was_down && !editing_text &&
+            !viewport_input_blocked_by_modal() && !m_presenter.api().is_playing()) {
+            m_presenter.api().select_entity(std::nullopt);
+            for (const auto& item : m_last_entries)
+                if (!m_presenter.api().is_locked(item.id))
+                    m_presenter.api().select_entity(item.id, true);
+            m_selection_anchor = m_presenter.api().selected_entity();
+        }
+        m_select_all_was_down = select_all_down;
+
         update_pool();
         update_row_styles();
     }
@@ -635,7 +722,7 @@ private:
                 m_pool->style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
                 m_after = &parent.add<bgui::element>();
                 for (auto* spacer : {m_before, m_after}) {
-                    spacer->style.visual.visible = false;
+                    spacer->add_class("entities-spacer-visual-hidden");
                     spacer->receives_input(false);
                 }
                 m_empty = &parent.add<bgui::text>("No entities found", .30f);

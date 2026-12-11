@@ -27,3 +27,15 @@ Cada passo UV corresponde a um pixel da imagem de entrada. O centro contribui qu
 ![A mesma cena com o shader em raio zero e raio três](../screenshots/gaussian-estufa.png)
 
 Para destacar apenas áreas claras, use **bloom_grade.frag** em **Passes adicionais em ordem** e ajuste bloomStrength. Para o flare solar, use **sun_atmosphere.frag** como passe principal, direcione a luz para a cena e enquadre o sol. O [tutorial ilustrado da estufa](../lua-api/visual-effects.md) mostra a mesma câmera antes e depois dos raios volumétricos e explica a ordem de composição.
+
+## Motion blur da câmera
+
+Copie `assets/shaders/motion_blur.frag` em **Copiar exemplos de efeitos** e
+atribua-o como shader principal em **Camera Post-processing**. O passe reprojeta
+a profundidade opaca pela matriz da câmera do frame anterior e desfoca ao longo
+do deslocamento aparente causado pelo movimento da câmera. Ajuste
+`motionBlurStrength` (padrão `1.0`) e `maxMotionPixels` (padrão `24.0`) nos
+uniforms da câmera para controlar a intensidade e limitar o comprimento do
+rastro. O fundo sem profundidade permanece nítido. Este exemplo trata movimento
+da câmera; objetos que se movem com a câmera parada não têm vetores individuais
+de movimento no pipeline atual.

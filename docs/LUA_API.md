@@ -4,7 +4,7 @@ Esta página é o ponto de entrada legado e compatível para a referência Lua.
 Consulte o [índice da documentação Lua](./lua-api/README.md) para a API
 completa, organizada por tópico.
 
-`SceneManager.SetLoadingScreen(caminho)` define a imagem de transição em Play e no jogo exportado. Passe `""` para desativar. [Exemplo de troca de cena](./lua-api/scenes-and-navigation.md)
+`SceneManager.SetLoadingScreen(caminho)` define a imagem de transição em Play e no jogo exportado. Passe `""` para desativar. `SceneManager.DontDestroyOnLoad(objeto)` mantém um objeto entre trocas de cena. [Exemplo de troca de cena](./lua-api/scenes-and-navigation.md)
 
 ## Céu padrão
 
@@ -101,6 +101,8 @@ no Inspector e salva na cena, separada da atenuação linear por `radius`. Consu
 
 `HudElement.alignment` aplica Start/Center/End também ao texto renderizado,
 com os mesmos valores 0/1/2 já disponíveis. Veja [HUD](HUD.md).
+`HudElement.layer` aceita um inteiro de 0 a 10000; 0 representa o viewport e
+camadas maiores são desenhadas acima.
 
 ### GPU foliage
 

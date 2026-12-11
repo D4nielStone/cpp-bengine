@@ -41,17 +41,8 @@ void editor_ui::setup_sidebar(bgui::linear& side_bar) {
             bgui::alignment::center
         };
         button.style.layout.margin = bgui::vec4i{0, 2, 0, 2};
-        button.style.visual.background.normal =
-            bgui::color{0.f, 0.f, 0.f, 0.f};
-        button.style.visual.background.hover =
-            bgui::color{0.f, 0.f, 0.f, 0.f};
-        button.style.visual.background.pressed =
-            bgui::color{0.f, 0.f, 0.f, 0.f};
-        // BGUI needs an opaque border color to clip rounded corners, even at zero width.
-        button.style.visual.border.normal =
-            bgui::color{0.f, 0.f, 0.f, 1.f};
-        button.style.visual.border_size = 0.f;
-        button.id="workspace-mode-"+std::to_string(index);
+        button.add_class("workspace-mode-button");
+        button.id = "workspace-mode-" + std::to_string(index);
         button.get_label().set_enable(false);
         auto& icon = button.add<bgui::icon>(icon_name, 0.3f);
         icon.receives_input(false);
@@ -67,14 +58,11 @@ void editor_ui::setup_sidebar(bgui::linear& side_bar) {
         m_workspace_navigation.icons[index] = &icon;
         m_workspace_navigation.buttons[index] = &button;
         const bool selected = index == 0;
-        icon.style.visual.text.normal = selected
-            ? bgui::color{0.78f, 0.79f, 1.f, 1.f}
-            : bgui::color{0.65f, 0.65f, 0.65f, 1.f};
-        button.style.visual.background.normal = selected
-            ? bgui::color{.18f, .18f, .22f, 1.f}
-            : bgui::color{0.f, 0.f, 0.f, 0.f};
-        button.style.visual.background.hover = bgui::color{.20f, .20f, .24f, 1.f};
-        button.style.visual.border_radius = 2.f;
+        icon.add_class(selected
+            ? "workspace-mode-icon-selected"
+            : "workspace-mode-icon");
+        if (selected)
+            button.add_class("workspace-mode-button-selected");
     };
     add_workspace_button("home", editor_workspace_mode::editor, 0);
     add_workspace_button(

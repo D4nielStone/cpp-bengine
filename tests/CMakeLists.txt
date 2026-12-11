@@ -269,7 +269,10 @@ add_executable(runtime_process_helper runtime_process_helper.cpp)
 add_executable(runtime_process_tests runtime_process_tests.cpp
     ${CMAKE_SOURCE_DIR}/apps/editor/systems/runtime_process.cpp
     ${CMAKE_SOURCE_DIR}/apps/editor/systems/project_creation_system.cpp)
-target_include_directories(runtime_process_tests PRIVATE ${CMAKE_SOURCE_DIR}/apps/editor/systems)
+target_include_directories(runtime_process_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/apps/editor/core
+    ${CMAKE_SOURCE_DIR}/apps/editor/panels
+    ${CMAKE_SOURCE_DIR}/apps/editor/systems)
 target_link_libraries(runtime_process_tests PRIVATE GTest::gtest_main project_persistence)
 target_compile_definitions(runtime_process_tests PRIVATE
     RUNTIME_PROCESS_HELPER="$<TARGET_FILE:runtime_process_helper>")

@@ -15,6 +15,7 @@
 #include "util/material.hpp"
 
 namespace COMMONS_NS {
+    class render_system;
     enum class ambient_occlusion_mode { off = 0, ssao = 1, hbao = 2, gtao = 3 };
 
     struct camera_post_processing {
@@ -91,6 +92,9 @@ namespace COMMONS_NS {
         void request_framebuffer_size(const bgui::vec2i& size);
     private:
         bgui::vec2i m_requested_framebuffer_size{0, 0};
+        glm::mat4 m_previous_view_projection{1.f};
+        bool m_has_previous_view_projection{};
+        friend class render_system;
     public:
 		glm::mat4 getViewMatrix();
 		void viewport(const bgui::vec2i& viewp);

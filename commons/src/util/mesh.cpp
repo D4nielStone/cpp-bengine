@@ -98,6 +98,16 @@ void mesh::setInstances(const std::vector<transform>& i) {
     m_instances=std::move(copied);
 }
 
+bool mesh::set_instance_transform_component(std::size_t instance, instance_transform_member member,
+    std::size_t axis, float value) noexcept {
+    if (instance >= m_instances.size() || axis >= 3 || !std::isfinite(value)) return false;
+    auto& pose = m_instances[instance];
+    auto& vector = member == instance_transform_member::position ? pose.position :
+        member == instance_transform_member::rotation ? pose.rotation : pose.scale;
+    vector[axis] = value;
+    return true;
+}
+
 void mesh::set_indices(const std::vector<unsigned int>& i) {
     m_indices = i;
 }

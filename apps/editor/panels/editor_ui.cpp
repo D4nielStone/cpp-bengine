@@ -91,26 +91,17 @@ constexpr const char* icon_play = "\xef\x81\x8b";
 constexpr const char* icon_stop = "\xef\x81\x8d";
 constexpr const char* icon_pause = "\xef\x81\x8c";
 
-const bgui::color play_normal   {0.220f, 0.220f, 0.220f, 1.f};
-const bgui::color play_hover    {0.310f, 0.310f, 0.310f, 1.f};
-const bgui::color play_pressed  {0.160f, 0.160f, 0.160f, 1.f};
-const bgui::color playing_normal{0.300f, 0.300f, 0.300f, 1.f};
-const bgui::color playing_hover {0.360f, 0.360f, 0.360f, 1.f};
-const bgui::color playing_press {0.240f, 0.240f, 0.240f, 1.f};
-const bgui::color icon_color    {0.85f,  0.85f,  0.85f, 1.f};
-const bgui::color icon_color_on {1.f,    1.f,    1.f,   1.f};
-
 void apply_play_visual(
     bgui::button& button,
     bgui::icon& icon,
     const bool playing
 ) {
-    auto& bg = button.style.visual.background;
-    bg.normal  = playing ? playing_normal : play_normal;
-    bg.hover   = playing ? playing_hover  : play_hover;
-    bg.pressed = playing ? playing_press  : play_pressed;
-
-    icon.style.visual.background.normal = playing ? icon_color_on : icon_color;
+    button.remove_class("runtime-control-playing");
+    if (playing)
+        button.add_class("runtime-control-playing");
+    icon.remove_class("runtime-control-icon-active");
+    if (playing)
+        icon.add_class("runtime-control-icon-active");
     icon.set_buffer(playing ? icon_stop : icon_play);
 }
 
@@ -119,12 +110,12 @@ void apply_pause_visual(
     bgui::icon& icon,
     const bool paused
 ) {
-    auto& bg = button.style.visual.background;
-    bg.normal  = paused ? playing_normal : play_normal;
-    bg.hover   = paused ? playing_hover  : play_hover;
-    bg.pressed = paused ? playing_press  : play_pressed;
-
-    icon.style.visual.background.normal = paused ? icon_color_on : icon_color;
+    button.remove_class("runtime-control-playing");
+    if (paused)
+        button.add_class("runtime-control-playing");
+    icon.remove_class("runtime-control-icon-active");
+    if (paused)
+        icon.add_class("runtime-control-icon-active");
     icon.set_buffer(icon_pause);
 }
 
@@ -289,14 +280,16 @@ void editor_ui::set_workspace_mode(editor_workspace_mode mode) {
     };
     for (std::size_t index = 0; index < modes.size(); ++index) {
         const bool selected = selected_mode == modes[index];
-        m_workspace_navigation.icons[index]->style.visual.text.normal = selected
-            ? bgui::color{0.78f, 0.79f, 1.f, 1.f} : icon_color;
-        m_workspace_navigation.icons[index]->mark_style_dirty();
-        m_workspace_navigation.buttons[index]->style.visual.background.normal = selected
-            ? bgui::color{.18f, .18f, .22f, 1.f} : bgui::color{0.f, 0.f, 0.f, 0.f};
-        m_workspace_navigation.buttons[index]->style.visual.background.hover = bgui::color{.20f, .20f, .24f, 1.f};
-        m_workspace_navigation.buttons[index]->style.visual.border_radius = 2.f;
-        m_workspace_navigation.buttons[index]->mark_style_dirty();
+        auto* icon = m_workspace_navigation.icons[index];
+        auto* button = m_workspace_navigation.buttons[index];
+        icon->remove_class("workspace-mode-icon");
+        icon->remove_class("workspace-mode-icon-selected");
+        icon->add_class(selected
+            ? "workspace-mode-icon-selected"
+            : "workspace-mode-icon");
+        button->remove_class("workspace-mode-button-selected");
+        if (selected)
+            button->add_class("workspace-mode-button-selected");
     }
 }
 

@@ -32,6 +32,7 @@
 #include <chrono>
 #include <fstream>
 #include <filesystem>
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <iterator>
@@ -1574,6 +1575,56 @@ TEST_F(EditorRenderTest, CameraFragmentPostProcessingWritesPixelsAndSurvivesResi
         EXPECT_EQ(glGetError(), static_cast<GLenum>(GL_NO_ERROR));
     }
     std::filesystem::remove(fragment);
+}
+
+TEST_F(EditorRenderTest, PostProcessingReceivesPreviousFrameViewProjection) {
+    const auto fragment = std::filesystem::temp_directory_path() / ("bengine-prev-view-" +
+        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".frag");
+    std::ofstream(fragment) << R"(#version 330 core
+uniform mat4 previousViewProjection;
+out vec4 color;
+void main() {
+    color = vec4(clamp(previousViewProjection[3][2] * 0.1 + 0.5, 0.0, 1.0), 0.0, 0.0, 1.0);
+})";
+    auto registry = std::make_shared<commons::ecs>();
+    auto entity = registry->create();
+    registry->add<commons::camera>(entity);
+    auto camera = registry->get<commons::camera>(entity.id);
+    camera->config.post_processing.fragment_shader = fragment.string();
+    camera->request_framebuffer_size({32, 32});
+    commons::render_system renderer;
+    const auto render_and_read = [&] {
+        renderer.update(registry);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, camera->fbo);
+        std::array<unsigned char, 4> pixel{};
+        glReadPixels(16, 16, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel.data());
+        return pixel[0];
+    };
+    const auto first_pixel = render_and_read();
+    registry->get<commons::transform>(entity.id)->set_position({0.25f, 0.f, 0.f});
+    const auto second_pixel = render_and_read();
+    EXPECT_EQ(second_pixel, first_pixel);
+    registry->get<commons::transform>(entity.id)->set_position({0.75f, 0.f, 0.f});
+    const auto third_pixel = render_and_read();
+    EXPECT_NE(third_pixel, second_pixel);
+    const auto fourth_pixel = render_and_read();
+    EXPECT_NE(fourth_pixel, third_pixel);
+    EXPECT_NE(third_pixel, first_pixel);
+    EXPECT_EQ(glGetError(), GL_NO_ERROR);
+    std::filesystem::remove(fragment);
+}
+
+TEST_F(EditorRenderTest, CameraMotionBlurShaderRendersWithoutDepthMotion) {
+    auto registry = std::make_shared<commons::ecs>();
+    auto entity = registry->create();
+    registry->add<commons::camera>(entity);
+    auto camera = registry->get<commons::camera>(entity.id);
+    camera->config.post_processing.fragment_shader =
+        (std::filesystem::path(BENGINE_SOURCE_DIR) / "commons/assets/shaders/motion_blur.frag").string();
+    camera->request_framebuffer_size({32, 32});
+    commons::render_system renderer;
+    renderer.update(registry);
+    EXPECT_EQ(glGetError(), static_cast<GLenum>(GL_NO_ERROR));
 }
 
 TEST_F(EditorRenderTest, CameraPostLayersShareOpaqueDepthAcrossResize) {

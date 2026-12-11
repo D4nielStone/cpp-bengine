@@ -70,7 +70,7 @@ public:
           m_presenter(std::move(presenter)) {
         receives_input(false);
         set_flex(false);
-        style.visual.visible = false;
+        m_frame->add_class("camera-preview-overlay-hidden");
     }
 
     void on_update() override {
@@ -78,6 +78,7 @@ public:
         const auto viewport = m_presenter->preview_area(ui_scale);
         if (!viewport) {
             m_frame->set_enable(false);
+            set_frame_visible(false);
             return;
         }
 
@@ -91,6 +92,7 @@ public:
             available_height / (150.f * ui_scale)});
         if (scale <= 0.f) {
             m_frame->set_enable(false);
+            set_frame_visible(false);
             return;
         }
         const int preview_width = std::max(1, static_cast<int>(240 * ui_scale * scale));
@@ -98,6 +100,7 @@ public:
         const auto preview = m_presenter->preview_frame(preview_width, preview_height);
         if (!preview) {
             m_frame->set_enable(false);
+            set_frame_visible(false);
             return;
         }
 
@@ -113,13 +116,28 @@ public:
         m_frame->set_final_rect(preview_x, viewport->y + margin + top_offset, frame_width, frame_height);
         m_image->set_size(preview_width / ui_scale, preview_height / ui_scale);
         m_frame->set_enable(true);
+        set_frame_visible(true);
     }
 
 private:
+    void set_frame_visible(const bool visible) {
+        if (m_frame_visible == visible)
+            return;
+
+        m_frame_visible = visible;
+        m_frame->remove_class(visible
+            ? "camera-preview-overlay-hidden"
+            : "camera-preview-overlay-visible");
+        m_frame->add_class(visible
+            ? "camera-preview-overlay-visible"
+            : "camera-preview-overlay-hidden");
+    }
+
     bgui::linear* m_frame;
     bgui::text* m_title;
     bgui::image* m_image;
     std::shared_ptr<scene_presenter> m_presenter;
+    bool m_frame_visible{};
 };
 
 class scene_view_surface final : public bgui::linear {
@@ -178,10 +196,7 @@ void scene_view::build(bgui::dock& dock) {
     auto& runtime_controls =
         bgui::panel_content(scene_window).add<tools_container, bgui::layer::overlay>(m_state);
     m_state->runtime_controls = &runtime_controls;
-    runtime_controls.style.visual.background.normal = {.09f, .09f, .09f, .96f};
-    runtime_controls.style.visual.border.normal = {.24f, .24f, .24f, 1.f};
-    runtime_controls.style.visual.border_size = 1.f;
-    runtime_controls.style.visual.border_radius = 3.f;
+    runtime_controls.add_class("scene-runtime-controls");
 
     auto& image = scene_context.add<bgui::image>();
     m_state->image = &image;

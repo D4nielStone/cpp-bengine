@@ -1,12 +1,14 @@
 #include <gtest/gtest.h>
 #include "runtime_process.hpp"
 #include "runtime_scene_preview.hpp"
+#include "scene_loading_modal.hpp"
 #include "project_persistence_system.hpp"
 #include "project_creation_system.hpp"
 #include "components/camera.hpp"
 #include "os/window.hpp"
 #include "debugging/script_log.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
@@ -42,6 +44,7 @@ protected:
         EXPECT_FALSE(fs::exists(project));
         EXPECT_FALSE(fs::exists(scene));
         EXPECT_FALSE(fs::exists(project.string() + ".lua-log"));
+        EXPECT_FALSE(fs::exists(project.string() + ".runtime-output.log"));
     }
 };
 }
@@ -115,6 +118,24 @@ TEST_F(RuntimeProcessTest, NaturalExitCollectsLogsAndCleansSnapshot) {
     expect_clean();
 }
 
+TEST_F(RuntimeProcessTest, RuntimeStartupFailureIsCollectedForDebugConsole) {
+    snapshot("startup-error");
+    editor::ui::runtime_process process;
+    std::string error;
+    ASSERT_TRUE(process.start(RUNTIME_PROCESS_HELPER, project, error)) << error;
+    ASSERT_TRUE(wait_for([&] { return !process.running(error); }));
+    EXPECT_EQ(process.exit_code(), 1);
+    const auto& lines = commons::script_log::instance().lines();
+    EXPECT_NE(std::find_if(lines.begin(), lines.end(), [](const auto& line) {
+        return line.find("[runtime] Runtime initialization failed: required asset is missing.") !=
+            std::string::npos;
+    }), lines.end());
+    EXPECT_NE(std::find_if(lines.begin(), lines.end(), [](const auto& line) {
+        return line.find("[runtime] Process exited with code 1.") != std::string::npos;
+    }), lines.end());
+    expect_clean();
+}
+
 TEST_F(RuntimeProcessTest, DestructionStopsChildAndCleansSnapshot) {
     {
         editor::ui::runtime_process process;
@@ -132,6 +153,17 @@ TEST_F(RuntimeProcessTest, FppTemplateStartsAndRestartsThroughEditorProcess) {
     std::string error;
     ASSERT_TRUE(editor::ui::create_project_files(template_directory, error,
         editor::ui::project_template::fpp)) << error;
+    const auto controller_path = template_directory / "scripts" / "fpp_controller.lua";
+    {
+        std::ifstream input(controller_path);
+        std::string source{std::istreambuf_iterator<char>(input), {}};
+        ASSERT_FALSE(source.empty());
+        const auto setup_point = source.find("    enabled = true");
+        ASSERT_NE(setup_point, std::string::npos);
+        source.insert(setup_point + std::string("    enabled = true").size(),
+            "\n    Debug.Log(\"FPP controller setup completed.\")");
+        std::ofstream(controller_path) << source;
+    }
     const auto template_project = template_directory / "project.bengine";
     const auto original = fs::file_size(template_project);
     commons::window window("Editor runtime snapshot test", 100, 100);
@@ -142,20 +174,32 @@ TEST_F(RuntimeProcessTest, FppTemplateStartsAndRestartsThroughEditorProcess) {
     persistence.set_migration_writes_enabled(false);
     editor::ui::runtime_process process;
     ASSERT_TRUE(persistence.load(template_project.string(), error)) << error;
+    const auto runtime_snapshot = process.snapshot_path(error);
+    ASSERT_FALSE(runtime_snapshot.empty()) << error;
     for (int run = 0; run < 2; ++run) {
-        ASSERT_TRUE(persistence.save(project.string(), error)) << error;
+        ASSERT_TRUE(editor::ui::save_project_with_modal(
+            persistence, runtime_snapshot.string(), error)) << error;
         commons::script_log::instance().clear();
-        ASSERT_TRUE(process.start(BENGINE_RUNTIME_EXECUTABLE, project, error)) << error;
-        ASSERT_TRUE(wait_for([&] {
+        ASSERT_TRUE(process.start(BENGINE_RUNTIME_EXECUTABLE, runtime_snapshot, error)) << error;
+        const bool reached_ready_or_exit = wait_for([&] {
             if (!process.running(error)) return true;
             for (const auto& line : commons::script_log::instance().lines())
-                if (line.find("FPP player body ready.") != std::string::npos) return true;
+                if (line.find("FPP controller setup completed.") != std::string::npos) return true;
             return false;
-        }));
-        ASSERT_TRUE(process.running(error)) << "Runtime exited before loading the FPP template: " << error;
+        });
+        std::string startup_log;
+        for (const auto& line : commons::script_log::instance().lines())
+            startup_log += line + '\n';
+        ASSERT_TRUE(reached_ready_or_exit) << "Runtime did not report startup or exit: "
+            << error << '\n' << startup_log;
+        std::string runtime_log;
+        for (const auto& line : commons::script_log::instance().lines())
+            runtime_log += line + '\n';
+        ASSERT_TRUE(process.running(error)) << "Runtime exited before loading the FPP template: "
+            << error << '\n' << runtime_log;
         bool ready = false;
         for (const auto& line : commons::script_log::instance().lines()) {
-            ready |= line.find("FPP player body ready.") != std::string::npos;
+            ready |= line.find("FPP controller setup completed.") != std::string::npos;
             EXPECT_EQ(line.find("Initialization failed:"), std::string::npos) << line;
             EXPECT_EQ(line.find("Update failed:"), std::string::npos) << line;
         }
@@ -169,7 +213,7 @@ TEST_F(RuntimeProcessTest, FppTemplateStartsAndRestartsThroughEditorProcess) {
             EXPECT_EQ(line.find("Initialization failed:"), std::string::npos) << line;
             EXPECT_EQ(line.find("Update failed:"), std::string::npos) << line;
         }
-        const auto preview_path = fs::path(project.string() + ".preview");
+        const auto preview_path = fs::path(runtime_snapshot.string() + ".preview");
         ASSERT_TRUE(fs::exists(preview_path));
         const auto preview = editor::ui::project_files::read(preview_path);
         ASSERT_TRUE(editor::ui::apply_runtime_preview(preview, registry, editor_camera.id));
@@ -177,7 +221,7 @@ TEST_F(RuntimeProcessTest, FppTemplateStartsAndRestartsThroughEditorProcess) {
         ASSERT_TRUE(process.set_paused(false, error)) << error;
         ASSERT_TRUE(process.stop(error)) << error;
         EXPECT_FALSE(fs::exists(preview_path));
-        expect_clean();
+        EXPECT_FALSE(fs::exists(runtime_snapshot));
     }
     EXPECT_TRUE(fs::exists(template_project));
     EXPECT_TRUE(fs::exists(template_directory / "project.scene"));

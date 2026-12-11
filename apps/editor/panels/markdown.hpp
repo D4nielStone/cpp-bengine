@@ -48,9 +48,7 @@ public:
         add_class("markdown-image");
         style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
         style.layout.margin = bgui::vec4i{0,8,0,8};
-        m_image.style.visual.border_radius = 8.f;
-        m_image.style.visual.border_size = 0.f;
-        m_image.style.visual.border.normal = bgui::color{1.f,1.f,1.f,1.f};
+        m_image.add_class("markdown-image-content");
     }
     void on_update() override {
         const auto size = m_image.get_texture().m_size;
@@ -160,8 +158,6 @@ inline std::vector<bgui::element*> render_markdown(bgui::linear& parent, const s
             box.style.layout.require_mode(bgui::mode::match_parent,bgui::mode::wrap_content);
             box.style.layout.padding = bgui::vec4i{10};
             box.style.layout.margin = bgui::vec4i{0,6,0,6};
-            box.style.visual.background.normal = bgui::color{.09f,.09f,.10f,1.f};
-            box.style.visual.border_radius = 6.f; box.style.visual.border_size = 0.f;
             if (!block.language.empty()) {
                 auto& language = box.add<bgui::text>(block.language, .25f);
                 language.style.layout.require_mode(bgui::mode::match_parent,bgui::mode::wrap_content);
@@ -171,7 +167,7 @@ inline std::vector<bgui::element*> render_markdown(bgui::linear& parent, const s
             code.set_delimiter_highlight_enabled(true);
             code.add_class("api-code");
             code.style.layout.require_mode(bgui::mode::match_parent,bgui::mode::wrap_content);
-            code.style.visual.text.normal = bgui::color{.88f,.80f,.64f,1.f};
+            code.add_class("markdown-code-text");
             code.set_wrap(true);
         } else if (block.type == markdown::kind::table) {
             auto& table = parent.add<bgui::linear>(bgui::orientation::vertical);
@@ -181,15 +177,14 @@ inline std::vector<bgui::element*> render_markdown(bgui::linear& parent, const s
             for (std::size_t r = 0; r < block.rows.size(); ++r) {
                 auto& row = table.add<bgui::linear>(bgui::orientation::horizontal);
                 row.style.layout.require_mode(bgui::mode::match_parent,bgui::mode::wrap_content);
-                row.style.visual.background.normal = r == 0 ? bgui::color{.23f,.25f,.28f,1.f}
-                    : bgui::color{r%2 ? .13f : .16f,r%2 ? .13f : .16f,r%2 ? .14f : .17f,1.f};
+                row.add_class(r == 0 ? "markdown-table-header" :
+                    (r % 2 ? "markdown-table-row-odd" : "markdown-table-row-even"));
                 for (std::size_t c = 0; c < block.rows[r].size(); ++c) {
                     auto& cell = row.add<bgui::linear>(bgui::orientation::vertical);
                     cell.style.layout.require_mode(bgui::mode::stretch,bgui::mode::wrap_content);
                     cell.style.layout.limit_min = bgui::vec2i{0,0};
                     cell.style.layout.padding = bgui::vec4i{8};
-                    cell.style.visual.border_size = 1.f;
-                    cell.style.visual.border.normal = bgui::color{.30f,.30f,.32f,1.f};
+                    cell.add_class("markdown-table-cell");
                     auto& label = add_text(cell, block.rows[r][c]);
                     if (block.alignment[c] >= 0) {
                         label.style.layout.require_width(bgui::mode::wrap_content);
@@ -209,7 +204,6 @@ inline std::vector<bgui::element*> render_markdown(bgui::linear& parent, const s
                     quote.add_class("markdown-quote");
                     quote.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
                     quote.style.layout.padding = bgui::vec4i{12,6,12,6};
-                    quote.style.visual.background.normal = bgui::color{.16f,.18f,.21f,1.f};
                     elements.push_back(&quote);
                     container = &quote;
                 }
@@ -217,7 +211,7 @@ inline std::vector<bgui::element*> render_markdown(bgui::linear& parent, const s
                     block.level ? .30f + (6-block.level)*.035f : .30f, options);
                 if (block.level) {
                     paragraph.style.layout.margin = bgui::vec4i{0,10,0,6};
-                    paragraph.style.visual.text.normal = bgui::color{.84f,.84f,.84f,1.f};
+                    paragraph.add_class("markdown-heading");
                 }
                 if (container == &parent) elements.push_back(&paragraph);
                 text.clear();

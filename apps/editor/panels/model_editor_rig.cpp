@@ -71,9 +71,8 @@ void model_editor_view::build_rig_controls() {
     auto& section = m_rig_controls->add<bgui::tree>(tr("Rig e pose"), .30f, m_rig_section_expanded);
     section.add_class("model-rig-section");
     auto& content = section.children();
+    content.add_class("model-rig-content");
     content.style.layout.padding = {6,3,6,3};
-    content.style.visual.visible = true;
-    content.style.visual.background.normal = bgui::color{.065f,.065f,.065f,1.f};
     const bool native = is_native_model(m_source_path);
     const auto& joints = native ? m_model.rig.joints : source->m_modelo->rig_joints();
     if (native) {

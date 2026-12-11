@@ -117,6 +117,7 @@ end
 | `sceneColor`, `uv`, `viewportSize` | Cor do passe anterior, coordenada normalizada e resolução atual. |
 | `sceneDepth`, `hasSceneDepth` | Profundidade opaca compartilhada entre os passes. Consulte a flag antes de amostrar. Profundidade `1.0` representa o fundo. |
 | `inverseViewProjection`, `viewProjection` | Reconstrução de mundo e projeção para a tela. |
+| `previousViewProjection` | Matriz view-projection da câmera no frame renderizado anterior; no primeiro frame, recebe a matriz atual. |
 | `sunDirection`, `sunColor`, `sunIntensity` | Direção de percurso, cor e intensidade da luz direcional ativa. |
 | `directionalShadowMap`, `directionalLightSpace`, `hasDirectionalShadow` | Mapa, transformação e disponibilidade da sombra direcional. |
 

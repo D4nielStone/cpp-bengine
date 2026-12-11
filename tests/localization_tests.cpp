@@ -272,4 +272,5 @@ TEST_F(LocalizationTest, PublicCatalogContainsTutorialsAndInstallsTheirAssets) {
     std::ofstream(blur)<<"custom";
     install_visual_effect_examples(root);
     EXPECT_EQ(project_files::read(blur),"custom");
+    EXPECT_TRUE(std::filesystem::exists(root/"assets/shaders/motion_blur.frag"));
 }

@@ -21,6 +21,7 @@ struct hud_element {
     int alignment{0}, anchor_x{0}, anchor_y{0};
     bgui::vec4 color{1.f,1.f,1.f,1.f};
     int parent{-1};
+    int layer{0};
     float width{160}, height{40}, scale{0.35f};
     bool visible{true};
     bgui::vec3 position{0.f};

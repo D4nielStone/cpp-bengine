@@ -146,6 +146,8 @@ void hud_view::on_update() {
         }
         if(text) {
             text->style.layout.align=bgui::vec<2,bgui::alignment>{align,align};
+            text->set_wrap(true);
+            text->set_wrap_width(e.width>0 ? std::optional<float>(bounded(e.width)) : std::nullopt);
             text->set_buffer(e.text);
             text->style.visual.text.normal=faded(e.color,alpha);
             text->style.visual.font=e.font.empty() ? "default" : resolve(e.font);
@@ -169,6 +171,15 @@ void hud_view::on_update() {
         visual->mark_style_dirty();
         b.widget->mark_style_dirty();
     }
+    auto& root_elements = get_elements()[bgui::layer::base];
+    std::stable_sort(root_elements.begin(), root_elements.end(),
+        [](const std::unique_ptr<bgui::element>& left,
+           const std::unique_ptr<bgui::element>& right) {
+            const auto* left_node = dynamic_cast<const hud_node*>(left.get());
+            const auto* right_node = dynamic_cast<const hud_node*>(right.get());
+            if (!left_node || !right_node) return false;
+            return left_node->data->layer < right_node->data->layer;
+        });
     bgui::linear::on_update();
     arrange();
 }

@@ -1,6 +1,7 @@
 #include "components/renderer.hpp"
 
 #include <cmath>
+#include <charconv>
 #include <string_view>
 #include <utility>
 #include <limits>
@@ -9,6 +10,7 @@
 namespace commons {
 namespace {
 struct joint_channel { std::string id; int member{}, axis{}; };
+struct instance_channel { std::size_t mesh{}, instance{}; int member{}, axis{}; };
 std::optional<joint_channel> parse_channel(const std::string& path) {
     if (!path.starts_with("rig[")) return {};
     const auto close = path.find(']', 4);
@@ -23,7 +25,34 @@ std::optional<joint_channel> parse_channel(const std::string& path) {
     if (axis < 0) return {};
     return joint_channel{path.substr(4, close - 4), member, axis};
 }
-bgui::vec3& member(rig_transform& value, int index) {
+std::optional<instance_channel> parse_instance_channel(const std::string& path) {
+    if (!path.starts_with("mesh[")) return {};
+    std::size_t at = 5;
+    const auto index = [&](std::size_t& value) {
+        const auto begin = at;
+        while (at < path.size() && path[at] >= '0' && path[at] <= '9') ++at;
+        if (at == begin || at >= path.size() || path[at] != ']') return false;
+        const auto [end, error] = std::from_chars(path.data() + begin, path.data() + at, value);
+        if (error != std::errc{} || end != path.data() + at) return false;
+        ++at;
+        return true;
+    };
+    std::size_t mesh_index{}, instance_index{};
+    if (!index(mesh_index) || path.compare(at, 10, ".instance[") != 0) return {};
+    at += 10;
+    if (!index(instance_index)) return {};
+    const std::string_view property(path.data() + at, path.size() - at);
+    int transform_member = -1;
+    if (property.starts_with(".position.")) transform_member = 0;
+    else if (property.starts_with(".rotation.")) transform_member = 1;
+    else if (property.starts_with(".scale.")) transform_member = 2;
+    if (transform_member < 0 || property.size() != (transform_member == 2 ? 8u : 11u)) return {};
+    const int axis = property.back() == 'x' ? 0 : property.back() == 'y' ? 1 : property.back() == 'z' ? 2 : -1;
+    if (axis < 0) return {};
+    return instance_channel{mesh_index, instance_index, transform_member, axis};
+}
+template<class Value>
+auto& member(Value& value, int index) {
     return index == 0 ? value.position : index == 1 ? value.rotation : value.scale;
 }
 }
@@ -44,7 +73,9 @@ bool renderer::analyze(const rapidjson::Value& value) {
 std::vector<animation_property> renderer::animation_properties() const {
     std::vector<animation_property> result;
     if (!m_modelo) return result;
-    result.reserve(m_modelo->rig_joints().size() * 9);
+    std::size_t instance_count = 0;
+    for (const auto& geometry : m_modelo->meshes) instance_count += geometry.instances().size();
+    result.reserve((m_modelo->rig_joints().size() + instance_count) * 9);
     for (const auto& joint : m_modelo->rig_joints()) {
         const auto prefix = "rig[" + joint.id + "].";
         for (const char* axis : {"x", "y", "z"}) {
@@ -53,21 +84,46 @@ std::vector<animation_property> renderer::animation_properties() const {
             result.push_back({prefix + "scale." + axis, .0001, 10000, false});
         }
     }
+    for (std::size_t mesh_index = 0; mesh_index < m_modelo->meshes.size(); ++mesh_index) {
+        const auto& geometry = m_modelo->meshes[mesh_index];
+        for (std::size_t instance_index = 0; instance_index < geometry.instances().size(); ++instance_index) {
+            const auto prefix = "mesh[" + std::to_string(mesh_index) + "].instance[" +
+                std::to_string(instance_index) + "].";
+            for (const char* axis : {"x", "y", "z"}) {
+                result.push_back({prefix + "position." + axis});
+                result.push_back({prefix + "rotation." + axis});
+                result.push_back({prefix + "scale." + axis});
+            }
+        }
+    }
     return result;
 }
 std::optional<double> renderer::read_animation_property(const std::string& path) const {
-    const auto channel = parse_channel(path);
-    if (!m_modelo || !channel) return {};
-    auto pose = m_modelo->joint_pose(channel->id);
-    return pose ? std::optional<double>{member(*pose, channel->member)[channel->axis]} : std::nullopt;
+    if (!m_modelo) return {};
+    if (const auto channel = parse_channel(path)) {
+        auto pose = m_modelo->joint_pose(channel->id);
+        return pose ? std::optional<double>{member(*pose, channel->member)[channel->axis]} : std::nullopt;
+    }
+    const auto channel = parse_instance_channel(path);
+    if (!channel || channel->mesh >= m_modelo->meshes.size()) return {};
+    const auto& instances = m_modelo->meshes[channel->mesh].instances();
+    if (channel->instance >= instances.size()) return {};
+    return member(instances[channel->instance], channel->member)[channel->axis];
 }
 bool renderer::write_animation_property(const std::string& path, double value) {
-    const auto channel = parse_channel(path);
-    if (!m_modelo || !channel || !std::isfinite(value) || std::abs(value) > std::numeric_limits<float>::max()) return false;
-    auto pose = m_modelo->joint_pose(channel->id);
-    if (!pose) return false;
-    member(*pose, channel->member)[channel->axis] = float(value);
-    return m_modelo->set_joint_pose(channel->id, *pose);
+    if (!m_modelo || !std::isfinite(value) || std::abs(value) > std::numeric_limits<float>::max()) return false;
+    if (const auto channel = parse_channel(path)) {
+        auto pose = m_modelo->joint_pose(channel->id);
+        if (!pose) return false;
+        member(*pose, channel->member)[channel->axis] = float(value);
+        return m_modelo->set_joint_pose(channel->id, *pose);
+    }
+    const auto channel = parse_instance_channel(path);
+    if (!channel || channel->mesh >= m_modelo->meshes.size()) return false;
+    const auto member = channel->member == 0 ? mesh::instance_transform_member::position :
+        channel->member == 1 ? mesh::instance_transform_member::rotation : mesh::instance_transform_member::scale;
+    return m_modelo->meshes[channel->mesh].set_instance_transform_component(
+        channel->instance, member, static_cast<std::size_t>(channel->axis), static_cast<float>(value));
 }
 bool renderer::analyze_rig_pose(const rapidjson::Value& value) {
     if (!analyze_instances(value)) return false;

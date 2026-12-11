@@ -135,6 +135,87 @@ TEST_F(EditorAssetWorkflowTest, FilesViewActionsAreAvailableFromItsContextMenu) 
     }), nullptr);
 }
 
+TEST_F(EditorAssetWorkflowTest, FileBrowserBuildsFolderTreeOnlyForExpandedDirectories) {
+    std::filesystem::create_directories(folder / "Assets" / "Models" / "Nested");
+    auto& dock = bgui::get_layout().add<bgui::dock>();
+    editor::ui::files_view files(folder);
+    files.build(dock);
+
+    auto find_folder = [&](const std::string& name) {
+        return find<bgui::tree>(dock, [&](auto& node) {
+            return node.label().get_buffer() == name;
+        });
+    };
+
+    auto* assets = find_folder("Assets");
+    ASSERT_NE(assets, nullptr);
+    EXPECT_EQ(find_folder("Models"), nullptr);
+
+    assets->disclosure().on_released();
+    bgui::on_update();
+    files.update();
+    auto* models = find_folder("Models");
+    ASSERT_NE(models, nullptr);
+    EXPECT_EQ(find_folder("Nested"), nullptr);
+
+    models->disclosure().on_released();
+    bgui::on_update();
+    files.update();
+    EXPECT_NE(find_folder("Nested"), nullptr);
+
+    assets = find_folder("Assets");
+    ASSERT_NE(assets, nullptr);
+    assets->disclosure().on_released();
+    bgui::on_update();
+    files.update();
+    EXPECT_EQ(find_folder("Models"), nullptr);
+}
+
+TEST_F(EditorAssetWorkflowTest, NewPostProcessingShaderIncludesEngineUniforms) {
+    auto& dock = bgui::get_layout().add<bgui::dock>();
+    editor::ui::files_view files(folder);
+    files.build(dock);
+
+    auto* actions = find<editor::ui::context_action_surface>(dock, [](auto&) { return true; });
+    ASSERT_NE(actions, nullptr);
+    actions->open_context();
+    bgui::on_update();
+    bgui::on_update();
+    auto* create = find<bgui::button>(bgui::get_layout(), [](auto& value) {
+        return value.get_label().get_buffer() == "Novo shader GLSL...";
+    });
+    ASSERT_NE(create, nullptr);
+    create->on_released();
+    bgui::on_update();
+    bgui::on_update();
+
+    auto* name = find<bgui::inputbox>(bgui::get_layout(), [](auto& value) {
+        return value.get_buffer() == "effect.frag";
+    });
+    ASSERT_NE(name, nullptr);
+    name->set_buffer("post.frag");
+    auto* preset = find<bgui::combo_box>(bgui::get_layout(), [](auto&) { return true; });
+    ASSERT_NE(preset, nullptr);
+    preset->set_selected_index(1);
+    auto* confirm = find<bgui::button>(bgui::get_layout(), [](auto& value) {
+        return value.has_class("modal-confirm");
+    });
+    ASSERT_NE(confirm, nullptr);
+    confirm->on_released();
+    bgui::on_update();
+
+    std::ifstream shader(folder / "post.frag");
+    const std::string source{std::istreambuf_iterator<char>(shader), {}};
+    ASSERT_FALSE(source.empty());
+    for (const auto* uniform : {
+             "sceneColor", "sceneDepth", "hasSceneDepth", "directionalShadowMap",
+             "hasDirectionalShadow", "inverseViewProjection", "viewProjection",
+             "previousViewProjection", "directionalLightSpace", "sunDirection", "sunColor", "sunIntensity",
+             "viewportSize", "engineTime"}) {
+        EXPECT_NE(source.find(uniform), std::string::npos) << uniform;
+    }
+}
+
 TEST_F(EditorAssetWorkflowTest, ModelBrowserFiltersFilesAndReportsSelection) {
     std::ofstream(folder / "cube.obj") << "model";
     std::ofstream(folder / "edited.bmodel") << "native model";
@@ -907,10 +988,13 @@ TEST_F(EditorAssetWorkflowTest, ProjectRemovalSeparatesRecentListFromDiskAndProt
 TEST_F(EditorAssetWorkflowTest, PrimitivesHaveValidGeometryAndCreationSupportsUndoAndPlayGuard) {
     auto registry = std::make_shared<commons::ecs>();
     auto context = std::make_shared<editor::ui::editor_context>(registry);
+    context->project_root = folder;
     ASSERT_EQ(editor::ui::primitive_entities.size(), 5u);
     EXPECT_STREQ(editor::ui::primitive_entities.back().name, "Cápsula");
     for (size_t i = 0; i < editor::ui::primitive_entities.size(); ++i) {
         const auto path = std::filesystem::path(COMMONS_MODEL_ASSET_DIR) / editor::ui::primitive_entities[i].asset;
+        std::ifstream source(path, std::ios::binary);
+        const std::string original{std::istreambuf_iterator<char>(source), {}};
         EXPECT_EQ(path.extension(), ".bmodel");
         const auto id = editor::ui::create_primitive_entity(context, i,
             [](const auto& asset) { return commons::model::prepare(asset.string()); });
@@ -920,11 +1004,33 @@ TEST_F(EditorAssetWorkflowTest, PrimitivesHaveValidGeometryAndCreationSupportsUn
         const auto renderer = registry->get<commons::renderer>(*id);
         ASSERT_NE(renderer, nullptr);
         EXPECT_FALSE(renderer->m_modelo->meshes.front().getVertices().empty());
+        const auto instance_path = std::filesystem::path(renderer->m_modelo->get_source_path());
+        EXPECT_NE(instance_path.lexically_normal(), path.lexically_normal());
+        EXPECT_EQ(instance_path.parent_path(), (folder / "assets" / "models").lexically_normal());
+        EXPECT_TRUE(std::filesystem::is_regular_file(instance_path));
+        const auto source_materials = path.parent_path() / (path.stem().string() + ".materials");
+        if (std::filesystem::is_directory(source_materials))
+            EXPECT_TRUE(std::filesystem::is_directory(
+                instance_path.parent_path() / (instance_path.stem().string() + ".materials")));
+        std::ifstream after(path, std::ios::binary);
+        const std::string unchanged{std::istreambuf_iterator<char>(after), {}};
+        EXPECT_EQ(unchanged, original);
         EXPECT_FALSE(renderer->m_modelo->meshes.front().getIndices().empty());
-        EXPECT_TRUE(std::filesystem::equivalent(renderer->m_modelo->get_source_path(), path));
         ASSERT_TRUE(context->undo()); EXPECT_FALSE(registry->is_alive(*id));
         ASSERT_TRUE(context->redo()); EXPECT_TRUE(registry->is_alive(*id));
     }
+    const auto first = editor::ui::create_primitive_entity(context, 0,
+        [](const auto& asset) { return commons::model::prepare(asset.string()); });
+    const auto second = editor::ui::create_primitive_entity(context, 0,
+        [](const auto& asset) { return commons::model::prepare(asset.string()); });
+    ASSERT_TRUE(first);
+    ASSERT_TRUE(second);
+    EXPECT_NE(*first, *second);
+    const auto first_path = std::filesystem::path(
+        registry->get<commons::renderer>(*first)->m_modelo->get_source_path());
+    const auto second_path = std::filesystem::path(
+        registry->get<commons::renderer>(*second)->m_modelo->get_source_path());
+    EXPECT_NE(first_path, second_path);
     const auto count = registry->entities.size();
     context->is_playing = true;
     EXPECT_FALSE(editor::ui::create_primitive_entity(context, 0));
@@ -1071,14 +1177,29 @@ TEST_F(EditorAssetWorkflowTest, FolderHierarchyRowsFillWidthAndAlternateThemeCla
     });
     ASSERT_NE(project, nullptr);
     ASSERT_NE(assets, nullptr);
-    ASSERT_NE(nested, nullptr);
-    assets->set_expanded(true);
-    bgui::on_update();
-
-    EXPECT_EQ(project->header().processed_width(), assets->header().processed_width());
-    EXPECT_EQ(assets->header().processed_width(), nested->header().processed_width());
+    EXPECT_EQ(nested, nullptr);
     EXPECT_TRUE(project->header().has_class("editor-hierarchy-row-even"));
     EXPECT_TRUE(assets->header().has_class("editor-hierarchy-row-odd"));
+
+    assets->disclosure().on_released();
+    bgui::on_update();
+    files.update();
+    bgui::on_update();
+
+    project = find<bgui::tree>(dock, [](auto& item) {
+        return item.label().get_buffer() == "Projeto";
+    });
+    assets = find<bgui::tree>(dock, [](auto& item) {
+        return item.label().get_buffer() == "assets";
+    });
+    nested = find<bgui::tree>(dock, [](auto& item) {
+        return item.label().get_buffer() == "nested";
+    });
+    ASSERT_NE(project, nullptr);
+    ASSERT_NE(assets, nullptr);
+    ASSERT_NE(nested, nullptr);
+    EXPECT_EQ(project->header().processed_width(), assets->header().processed_width());
+    EXPECT_EQ(assets->header().processed_width(), nested->header().processed_width());
     EXPECT_TRUE(nested->header().has_class("editor-hierarchy-row-even"));
     EXPECT_TRUE(project->header().has_class("editor-hierarchy-row-selected"));
 }

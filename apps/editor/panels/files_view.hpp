@@ -396,6 +396,7 @@ public:
             bgui::orientation::vertical
         );
         m_file_area = &file_surface;
+        m_file_area->add_class("file-area");
         file_surface.receives_input(true);
 
         if (m_filter == files_view_filter::all_files)
@@ -405,8 +406,6 @@ public:
             bgui::mode::match_parent
         );
         m_file_area->style.layout.padding = bgui::vec4i{8, 6, 8, 6};
-        m_file_area->style.visual.background.normal =
-            bgui::color{0.12f, 0.125f, 0.14f, 1.f};
         m_file_area->set_scrollable(true);
 
         m_refresh_requested = true;
@@ -692,6 +691,7 @@ private:
         );
         status_row.style.layout.padding = bgui::vec4i{6, 2, 6, 2};
         m_document_status = &status_row.add<bgui::text>("", .30f);
+        m_document_status->add_class("document-status-success");
         m_document_status->style.layout.require_mode(
             bgui::mode::stretch,
             bgui::mode::wrap_content
@@ -763,8 +763,7 @@ private:
                     bgui::asset_manager::get_instance().load_texture(
                         std::filesystem::absolute(doc.path).string()));
                 image.set_size_mode(bgui::mode::match_parent, bgui::mode::match_parent);
-                image.style.visual.border_radius = 6.f;
-                image.style.visual.border_size = 0.f;
+                image.add_class("file-document-image");
                 image.style.layout.align = bgui::vec<2, bgui::alignment>{bgui::alignment::center, bgui::alignment::center};
                 m_active_content.push_back(&image);
             } catch (const std::exception& error) {
@@ -1017,9 +1016,12 @@ private:
             return;
         m_document_status->get_parent()->set_enable(!message.empty());
         m_document_status->set_buffer(message);
-        m_document_status->style.visual.text.normal = is_error
-            ? bgui::color{0.95f, 0.45f, 0.40f, 1.f}
-            : bgui::color{0.55f, 0.82f, 0.60f, 1.f};
+        m_document_status->remove_class(is_error
+            ? "document-status-success"
+            : "document-status-error");
+        m_document_status->add_class(is_error
+            ? "document-status-error"
+            : "document-status-success");
     }
 
     static void remove_file(const std::filesystem::path& path) {
@@ -1187,9 +1189,11 @@ private:
             node->set_expanded(expanded);
             if (expanded) m_expanded_directories.insert(directory);
             else m_expanded_directories.erase(directory);
+            m_refresh_requested = true;
         });
         std::error_code error;
         std::vector<std::filesystem::path> directories;
+        bool has_directories = false;
         for (std::filesystem::directory_iterator it(directory, error), end;
              !error && it != end; it.increment(error)) {
             const auto filename = it->path().filename().string();
@@ -1199,14 +1203,20 @@ private:
             if (it->is_symlink(type_error) || type_error)
                 continue;
             type_error.clear();
-            if (it->is_directory(type_error) && !type_error)
+            if (it->is_directory(type_error) && !type_error) {
+                has_directories = true;
+                if (!expanded)
+                    break;
                 directories.push_back(it->path());
+            }
         }
 
-        std::sort(directories.begin(), directories.end());
-        node.set_leaf(directories.empty());
-        for (const auto& child : directories)
-            build_folder_node(child, node.children(), depth + 1, row_index);
+        node.set_leaf(!has_directories);
+        if (expanded) {
+            std::sort(directories.begin(), directories.end());
+            for (const auto& child : directories)
+                build_folder_node(child, node.children(), depth + 1, row_index);
+        }
     }
 
     bool m_list_view{false};
@@ -1262,7 +1272,7 @@ private:
             ? static_cast<bgui::layout&>(m_file_area->add<bgui::linear>(bgui::orientation::vertical))
             : static_cast<bgui::layout&>(m_file_area->add<bgui::grid>(bgui::vec2i{180, 40}, bgui::vec2i{6, 6}));
         entries.add_class("file-grid");
-        entries.style.visual.visible = false;
+        entries.add_class("file-grid-surface-hidden");
         entries.receives_input(false);
         entries.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
 
@@ -1305,7 +1315,7 @@ private:
         if (!m_list_view && std::any_of(files.begin(), files.end(), has_thumbnail)) {
             images = &m_file_area->add<bgui::grid>(bgui::vec2i{112, 104}, bgui::vec2i{6, 6});
             images->add_class("file-image-grid");
-            images->style.visual.visible = false;
+            images->add_class("file-grid-surface-hidden");
             images->receives_input(false);
             images->style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
         }
@@ -1328,6 +1338,8 @@ private:
                 }
             );
             item.asset_path = file;
+            item.add_class("file-item");
+            item.add_class(selected ? "file-item-selected" : "file-item-unselected");
             item.set_tooltip(file.filename().string(), file.lexically_relative(m_project_root).generic_string());
             item.context_options = [this, file]() {
                 context_actions actions{
@@ -1374,13 +1386,6 @@ private:
             );
             if (m_list_view) item.style.layout.require_height(bgui::mode::pixel, 28.f);
             item.style.layout.padding = bgui::vec4i{5, 3, 5, 3};
-            item.style.visual.background.normal = selected
-                ? bgui::color{0.16f, 0.28f, 0.42f, 1.f}
-                : bgui::color{0.16f, 0.16f, 0.16f, 1.f};
-            item.style.visual.background.hover = selected
-                ? bgui::color{0.20f, 0.34f, 0.50f, 1.f}
-                : bgui::color{0.22f, 0.22f, 0.22f, 1.f};
-            item.style.visual.border_radius = 3.f;
         }
     }
 
@@ -1423,11 +1428,10 @@ private:
         const float longest = std::max(texture.m_size[0], texture.m_size[1]);
         auto& preview = item.add<bgui::image>(texture);
         preview.add_class(widget_class);
+        preview.add_class("file-thumbnail-preview");
         preview.set_size(std::max(1.f, 76.f * texture.m_size[0] / longest),
                      std::max(1.f, 76.f * texture.m_size[1] / longest));
         preview.style.layout.align = {bgui::alignment::center, bgui::alignment::center};
-        preview.style.visual.border_radius = 6.f;
-        preview.style.visual.border_size = 0.f;
         return true;
     }
 
@@ -1500,7 +1504,29 @@ private:
                     ? "in vec2 TexCoord;\nout vec4 FragColor;\nuniform sampler2D tex;\nuniform float hudTime;\nvoid main() { float coverage = texture(tex, TexCoord).r; float pulse = 0.65 + 0.35 * sin(hudTime * 3.0); FragColor = vec4(text_color.rgb * pulse, text_color.a * coverage); }\n"
                     : preset.get_selected_index() == 0
                     ? "#version 330 core\nout vec4 FragColor;\nvoid main() { FragColor = vec4(0.8, 0.4, 0.2, 1.0); }\n"
-                    : "#version 330 core\nin vec2 uv;\nout vec4 FragColor;\nuniform sampler2D sceneColor;\nuniform vec2 viewportSize;\nvoid main() { FragColor = texture(sceneColor, uv); }\n";
+                    : R"(#version 330 core
+in vec2 uv;
+out vec4 FragColor;
+
+uniform sampler2D sceneColor;
+uniform sampler2D sceneDepth;
+uniform bool hasSceneDepth;
+uniform sampler2D directionalShadowMap;
+uniform bool hasDirectionalShadow;
+uniform mat4 inverseViewProjection;
+uniform mat4 viewProjection;
+uniform mat4 previousViewProjection;
+uniform mat4 directionalLightSpace;
+uniform vec3 sunDirection;
+uniform vec3 sunColor;
+uniform float sunIntensity;
+uniform vec2 viewportSize;
+uniform float engineTime;
+
+void main() {
+    FragColor = texture(sceneColor, uv);
+}
+)";
                 project_files::stage({path, source}); project_files::replace(path);
                 open_document(path); request_refresh();
             } catch (const std::exception& error) { m_asset_status = error.what(); }

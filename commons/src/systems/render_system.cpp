@@ -244,8 +244,11 @@ void render_system::apply_camera_shader(const camera& view, const glm::mat4& wor
         program.setInt("directionalShadowMap", 15);
         program.setBool("hasSceneDepth", has_depth);
         program.setBool("hasDirectionalShadow", shadows);
-        program.setMat4("inverseViewProjection", glm::value_ptr(glm::inverse(view.projMatriz * world_to_view)));
-        program.setMat4("viewProjection", glm::value_ptr(view.projMatriz * world_to_view));
+        const auto current_view_projection = view.projMatriz * world_to_view;
+        program.setMat4("inverseViewProjection", glm::value_ptr(glm::inverse(current_view_projection)));
+        program.setMat4("viewProjection", glm::value_ptr(current_view_projection));
+        program.setMat4("previousViewProjection", glm::value_ptr(view.m_has_previous_view_projection
+            ? view.m_previous_view_projection : current_view_projection));
         program.setMat4("directionalLightSpace", glm::value_ptr(light_space));
         program.setVec3("sunDirection", light.direction);
         program.setVec3("sunColor", light.color);
@@ -981,6 +984,8 @@ void render_system::render(const std::shared_ptr<ecs>& reg, camera* explicit_vie
             glBindTexture(GL_TEXTURE_2D, shadow_binding);
             glActiveTexture(active_texture);
         }
+        camera_component->m_previous_view_projection = projection * view;
+        camera_component->m_has_previous_view_projection = true;
     };
     if (explicit_view) draw_camera(explicit_view);
     else reg->cada<camera>([&](const std::uint32_t entity) {

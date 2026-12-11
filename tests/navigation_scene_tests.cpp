@@ -10,6 +10,8 @@
 #include <fstream>
 #include <os/resource_files.hpp>
 #include <chrono>
+#include <rapidjson/stringbuffer.h>
+#include <rapidjson/writer.h>
 
 TEST(Pathfinder, DetoursAroundColliderAndProducesDebugLines) {
     auto registry=std::make_shared<commons::ecs>();
@@ -60,6 +62,7 @@ TEST(Pathfinder, LuaRoutingAndDetachedReferences) {
         assert(#p:GetPath()==0)
         assert(not SceneManager.SetLoadingScreen("loading.png"))
         assert(not SceneManager.LoadScene("assets/next.scene"))
+        assert(not SceneManager.DontDestroyOnLoad(gameObject))
         assert(not SceneManager.IsLoading())
     )",sol::script_pass_on_error);
     ASSERT_TRUE(result.valid()) << result.get<sol::error>().what();
@@ -72,12 +75,14 @@ TEST(Pathfinder, LuaRoutingAndDetachedReferences) {
     result=lua.safe_script(R"(
         assert(SceneManager.GetActiveScene()=="assets/main.scene")
         assert(SceneManager.SetLoadingScreen("loading.png"))
+        assert(SceneManager.DontDestroyOnLoad(gameObject))
         assert(SceneManager.ReloadScene())
         assert(SceneManager.LoadScene("assets/next.scene"))
     )",sol::script_pass_on_error);
     ASSERT_TRUE(result.valid()) << result.get<sol::error>().what();
     EXPECT_EQ(requested,"assets/next.scene");
     EXPECT_EQ(image, "loading.png");
+    EXPECT_TRUE(registry->persistent_entities.contains(enemy.id));
     EXPECT_TRUE(lua.safe_script("assert(SceneManager.SetLoadingScreen(\"\"))", sol::script_pass_on_error).valid());
     EXPECT_TRUE(image.empty());
 }
@@ -89,6 +94,7 @@ TEST(SceneManagement, RuntimeSwitchPreservesManifestAndRejectsInvalidScene) {
     auto registry=std::make_shared<commons::ecs>();
     auto camera=registry->create(17); registry->add<commons::camera>(camera);
     auto enemy=registry->create(23); registry->add<commons::pathfinder>(enemy);
+    registry->entity_names[23] = "Persistent";
     auto planner=registry->get<commons::pathfinder>(23); ASSERT_TRUE(planner->configure(1,.4f,16));
     editor::ui::project_persistence_system project(registry,17);
     const auto manifest=(directory/"project.bengine").string(); std::string error;
@@ -96,12 +102,34 @@ TEST(SceneManagement, RuntimeSwitchPreservesManifestAndRejectsInvalidScene) {
     auto original=bgui::resource_files::text(manifest);
     auto next=directory/"next.scene";
     std::filesystem::copy_file(project.active_scene(),next);
+    rapidjson::Document destination;
+    const auto source_scene = bgui::resource_files::text(next);
+    destination.Parse(source_scene.data(), source_scene.size());
+    ASSERT_FALSE(destination.HasParseError());
+    bool destination_object_found = false;
+    for (auto& item : destination["entities"].GetArray()) {
+        if (item["id"].GetUint() != 23) continue;
+        item["name"].SetString("Destination", destination.GetAllocator());
+        item["components"]["pathfinder"]["cell_size"].SetFloat(2.f);
+        destination_object_found = true;
+    }
+    ASSERT_TRUE(destination_object_found);
+    rapidjson::StringBuffer destination_buffer;
+    rapidjson::Writer<rapidjson::StringBuffer> destination_writer(destination_buffer);
+    destination.Accept(destination_writer);
+    { std::ofstream file(next); file << destination_buffer.GetString(); }
     ASSERT_TRUE(project.load(manifest,error)) << error;
+    registry->persistent_entities.insert(23);
     project.set_migration_writes_enabled(false);
     ASSERT_TRUE(project.load_runtime_scene(manifest,next,error)) << error;
     EXPECT_EQ(bgui::resource_files::text(manifest),original);
     planner=registry->get<commons::pathfinder>(23); ASSERT_TRUE(planner);
     EXPECT_FLOAT_EQ(planner->cell_size,1); EXPECT_FLOAT_EQ(planner->agent_radius,.4f); EXPECT_EQ(planner->search_radius,16);
+    const auto destination_id = registry->find_by_name("Destination");
+    ASSERT_TRUE(destination_id.has_value());
+    EXPECT_NE(*destination_id,23u);
+    EXPECT_FLOAT_EQ(registry->get<commons::pathfinder>(*destination_id)->cell_size,2.f);
+    EXPECT_EQ(registry->find_by_name("Persistent"),23u);
     auto pose=registry->get<commons::transform>(23);
     { std::ofstream file(directory/"bad.scene"); file << R"({"format":"bubble-engine-scene","version":1,"entities":[{"id":23,"components":{"pathfinder":{"cell_size":0}}}]})"; }
     EXPECT_FALSE(project.load_runtime_scene(manifest,directory/"bad.scene",error));

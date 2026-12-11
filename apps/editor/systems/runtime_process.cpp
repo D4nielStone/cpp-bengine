@@ -168,33 +168,64 @@ bool runtime_process::start(const std::filesystem::path& executable,
     m_exit_code = -1;
     m_project_file = project;
     m_log_file = (options.test_spec.empty() ? project.string() : options.test_spec.string()) + ".lua-log";
+    m_output_file = (options.test_spec.empty() ? project.string() : options.test_spec.string()) +
+        (options.test_spec.empty() ? ".runtime-output.log" : ".log");
     m_log_offset = 0;
+    m_output_offset = 0;
+    m_output_pending.clear();
     m_is_paused = false;
 
 #ifdef _WIN32
     std::wstring command = L"\"" + executable.wstring() +
         L"\" --project \"" + project.wstring() + L"\" --script-log \"" + m_log_file.wstring() + L"\"";
     if (!options.test_spec.empty()) command += L" --test-spec \"" + options.test_spec.wstring() + L"\"";
+    SECURITY_ATTRIBUTES security{};
+    security.nLength = sizeof(security);
+    security.bInheritHandle = TRUE;
+    const HANDLE output = CreateFileW(m_output_file.c_str(), GENERIC_WRITE,
+        FILE_SHARE_READ | FILE_SHARE_WRITE, &security, CREATE_ALWAYS,
+        FILE_ATTRIBUTE_NORMAL, nullptr);
+    const HANDLE input = CreateFileW(L"NUL", GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE, &security, OPEN_EXISTING,
+        FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (output == INVALID_HANDLE_VALUE || input == INVALID_HANDLE_VALUE) {
+        const DWORD failure = GetLastError();
+        if (output != INVALID_HANDLE_VALUE) CloseHandle(output);
+        if (input != INVALID_HANDLE_VALUE) CloseHandle(input);
+        error = "Could not capture runtime output (Windows error " +
+            std::to_string(failure) + ").";
+        cleanup_project_file();
+        return false;
+    }
     STARTUPINFOW startup_info{};
     startup_info.cb = sizeof(startup_info);
+    startup_info.dwFlags = STARTF_USESTDHANDLES;
+    startup_info.hStdInput = input;
+    startup_info.hStdOutput = output;
+    startup_info.hStdError = output;
     PROCESS_INFORMATION process_info{};
     if (!CreateProcessW(
             executable.c_str(),
             command.data(),
             nullptr,
             nullptr,
-            FALSE,
+            TRUE,
             0,
             nullptr,
             nullptr,
             &startup_info,
             &process_info
         )) {
+        const DWORD failure = GetLastError();
+        CloseHandle(output);
+        CloseHandle(input);
         error = "Could not start runtime process (Windows error " +
-            std::to_string(GetLastError()) + ").";
+            std::to_string(failure) + ").";
         cleanup_project_file();
         return false;
     }
+    CloseHandle(output);
+    CloseHandle(input);
     CloseHandle(process_info.hThread);
     m_process_handle = process_info.hProcess;
 #else
@@ -226,14 +257,14 @@ bool runtime_process::start(const std::filesystem::path& executable,
 
     if (child == 0) {
         close(exec_status[0]);
+        const int output = open(m_output_file.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+        if (output < 0 || dup2(output, STDOUT_FILENO) < 0 || dup2(output, STDERR_FILENO) < 0) {
+            const int failure = errno;
+            if (write(exec_status[1], &failure, sizeof(failure)) != sizeof(failure)) _exit(127);
+            _exit(127);
+        }
+        close(output);
         if (!options.test_spec.empty()) {
-            const int output = open((options.test_spec.string() + ".log").c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
-            if (output < 0 || dup2(output, STDOUT_FILENO) < 0 || dup2(output, STDERR_FILENO) < 0) {
-                const int failure = errno;
-                if (write(exec_status[1], &failure, sizeof(failure)) != sizeof(failure)) _exit(127);
-                _exit(127);
-            }
-            close(output);
             execl(executable.c_str(), executable.c_str(), "--project", project.c_str(),
                 "--script-log", m_log_file.c_str(), "--test-spec", options.test_spec.c_str(),
                 static_cast<char*>(nullptr));
@@ -280,6 +311,7 @@ bool runtime_process::start(const std::filesystem::path& executable,
 
 bool runtime_process::running(std::string& error) {
     collect_script_logs();
+    collect_runtime_output();
     error.clear();
 #ifdef _WIN32
     if (!m_process_handle)
@@ -327,6 +359,10 @@ bool runtime_process::running(std::string& error) {
     m_process_id = -1;
 #endif
     m_is_paused = false;
+    collect_runtime_output(true);
+    if (m_exit_code != 0)
+        commons::script_log::instance().append(
+            "[runtime] Process exited with code " + std::to_string(m_exit_code) + ".");
     cleanup_project_file();
     return false;
 }
@@ -416,16 +452,48 @@ void runtime_process::collect_script_logs() {
     commons::read_script_log(m_log_file, m_log_offset);
 }
 
+void runtime_process::collect_runtime_output(const bool flush) {
+    if (!m_output_file.empty()) {
+        std::ifstream input(m_output_file, std::ios::binary);
+        if (input) {
+            input.seekg(static_cast<std::streamoff>(m_output_offset));
+            std::string added{std::istreambuf_iterator<char>(input), {}};
+            m_output_offset += added.size();
+            m_output_pending += added;
+        }
+    }
+
+    std::size_t end = 0;
+    while ((end = m_output_pending.find('\n')) != std::string::npos) {
+        auto line = m_output_pending.substr(0, end);
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        commons::script_log::instance().append("[runtime] " + line);
+        m_output_pending.erase(0, end + 1);
+    }
+    if (flush && !m_output_pending.empty()) {
+        commons::script_log::instance().append("[runtime] " + m_output_pending);
+        m_output_pending.clear();
+    }
+}
+
 void runtime_process::cleanup_project_file() {
     collect_script_logs();
+    collect_runtime_output(true);
     if (m_preserve_project) {
         m_project_file.clear();
         m_log_file.clear();
+        std::error_code ignored;
+        if (!m_output_file.empty()) std::filesystem::remove(m_output_file, ignored);
+        m_output_file.clear();
         return;
     }
     std::error_code log_error;
     if (!m_log_file.empty()) std::filesystem::remove(m_log_file, log_error);
     m_log_file.clear();
+    log_error.clear();
+    if (!m_output_file.empty()) std::filesystem::remove(m_output_file, log_error);
+    m_output_file.clear();
     if (m_project_file.empty())
         return;
 

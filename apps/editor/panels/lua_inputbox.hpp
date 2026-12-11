@@ -38,7 +38,6 @@ public:
         m_popup->set_flex(false);
         m_popup->set_scrollable(true);
         m_popup->style.layout.require_mode(bgui::mode::pixel, bgui::mode::pixel);
-        m_popup->style.visual.background.normal = bgui::color{0.10f, 0.11f, 0.14f, 1.f};
         m_popup->set_enable(false);
     }
 
@@ -115,14 +114,15 @@ public:
                 const auto symbol = found == m_symbols.end() ? lua_symbol{} : found->second;
                 if (!symbol.kind.empty()) {
                     label.set_buffer(symbol.kind);
-                    label.style.visual.text.normal = symbol.kind == "local"
-                        ? bgui::color{1.f, .42f, .42f, 1.f} : bgui::color{.5f, .74f, 1.f, 1.f};
+                    label.add_class(symbol.kind == "local"
+                        ? "lua-completion-local-kind"
+                        : "lua-completion-global-kind");
                     auto& name = option.add<bgui::text>(m_suggestions[i], .30f);
                     name.receives_input(false);
                 }
                 if (!symbol.detail.empty()) {
                     auto& detail = option.add<bgui::text>(symbol.detail, .28f);
-                    detail.style.visual.text.normal = bgui::color{.68f, .79f, .68f, 1.f};
+                    detail.add_class("lua-completion-detail");
                     detail.set_wrap(false);
                     detail.receives_input(false);
                 }
@@ -137,9 +137,11 @@ public:
         }
         std::size_t i = 0;
         for (auto& child : m_popup->get_elements()[bgui::layer::base]) {
-            child->style.visual.background.normal = i++ == m_selected
-                ? bgui::color{0.20f, 0.30f, 0.46f, 1.f} : bgui::color{0.10f, 0.11f, 0.14f, 1.f};
-            child->mark_style_dirty();
+            child->remove_class("lua-completion-option-selected");
+            child->remove_class("lua-completion-option");
+            child->add_class(i++ == m_selected
+                ? "lua-completion-option-selected"
+                : "lua-completion-option");
         }
         m_popup->set_enable(true);
         mark_layout_dirty();

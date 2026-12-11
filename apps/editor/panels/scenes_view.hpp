@@ -101,7 +101,7 @@ public:
                 configure_row(actions);
                 if (path == m_active) {
                     actions.add<bgui::text>(tr("Cena ativa"), .27f).add_class("scene-active-badge");
-                    row.style.visual.background.normal = bgui::color{.18f, .18f, .18f, 1.f};
+                    row.add_class("scene-file-row-active");
                 }
                 if (path != m_active)
                     row.add<bgui::button>(m_manifest ? "Abrir e tornar inicial" : tr("Abrir"), .27f, [this, path] { m_open(path); });

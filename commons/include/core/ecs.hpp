@@ -29,6 +29,7 @@ namespace COMMONS_NS {
         // Value snapshots shared by independent Lua states; never retain Lua references.
         std::unordered_map<std::string, std::string> script_globals;
 
+        std::unordered_set<uint32_t> persistent_entities;
         std::unordered_set<uint32_t> live_entities;
 	    /// Armazena mask da entity associada
 	    std::unordered_map<uint32_t, component::mask> mascaras;

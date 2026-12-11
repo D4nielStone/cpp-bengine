@@ -25,7 +25,9 @@ private:
     bgui::text* m_draws_value{};
     std::vector<bubble::profile_frame> m_capture, m_baseline;
     std::string m_filter, m_status;
+    std::string m_details_filter;
     std::size_t m_selected{};
+    std::uint64_t m_details_frame_id{};
     bool m_paused{};
     std::chrono::steady_clock::time_point m_refresh{};
 };

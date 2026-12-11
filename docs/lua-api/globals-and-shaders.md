@@ -119,8 +119,10 @@ Markdown disponível dentro do editor.
 ## Contrato do fragment de pós-processamento
 
 O fragment é GLSL 330 core e recebe `in vec2 uv`, `uniform sampler2D sceneColor`
-e `uniform vec2 viewportSize`. O motor fornece a imagem da cena e seu tamanho;
-esses nomes são reservados. Veja o [fragment de exemplo](examples/exposure.frag)
+e `uniform vec2 viewportSize`. O motor fornece a imagem da cena, seu tamanho e
+`uniform mat4 previousViewProjection`, a matriz view-projection da câmera do
+frame anterior (igual à matriz atual no primeiro frame). Esses nomes são
+reservados. Veja o [fragment de exemplo](examples/exposure.frag)
 e o [script controlador](examples/shared_shader.lua).
 
 ```glsl

@@ -9,6 +9,7 @@ editor, que abre o runtime). Use ponto nas chamadas:
 |---|---|
 | `SceneManager.SetLoadingScreen("assets/loading.png")` | Seleciona a imagem das próximas trocas de cena. Retorna sucesso ou falha. |
 | `SceneManager.LoadScene("assets/levels/arena.scene")` | `true` se a solicitação foi enfileirada |
+| `SceneManager.DontDestroyOnLoad(gameObject)` | Preserva o objeto em trocas de cena; retorna `true` quando aceito |
 | `SceneManager.ReloadScene()` | Enfileira a cena ativa novamente |
 | `SceneManager.GetActiveScene()` | Caminho da cena relativo à pasta do `.bengine` |
 | `SceneManager.IsLoading()` | Há uma solicitação pendente/em processamento |
@@ -26,12 +27,18 @@ Erros de leitura/validação são enviados ao log e preservam a cena anterior.
 A troca substitui as entidades da cena e reinicia seus scripts, física e câmera.
 Referências guardadas para objetos/componentes da cena anterior devem ser
 abandonadas; procure os objetos novamente no `setup()` da nova cena. Não há
-entidades persistentes entre cenas nem carregamento aditivo. A troca em runtime
+carregamento aditivo. Para manter um objeto, chame
+`SceneManager.DontDestroyOnLoad(objeto)` antes da troca. O objeto e seus
+ancestrais na hierarquia permanecem no runtime nas próximas trocas, incluindo
+`ReloadScene`; se um ID colidir com uma entidade da cena de destino, o ID dessa
+entidade carregada é remapeado. A opção não é salva na cena e vale até o objeto
+ser destruído ou o runtime terminar. A troca em runtime
 não salva o estado do jogo e não altera a cena inicial no manifesto. Os mesmos
 caminhos funcionam nos recursos empacotados no executável.
 
 ```lua
 function setup()
+    SceneManager.DontDestroyOnLoad(gameObject)
     if not SceneManager.SetLoadingScreen("assets/loading.png") then
         Debug.Log(SceneManager.GetLastError())
     end

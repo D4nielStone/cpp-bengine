@@ -4,6 +4,7 @@
 #include "editor_ui.hpp"
 #include "editor_features.hpp"
 #include "../core/localization.hpp"
+#include "debugging/script_log.hpp"
 #include <elem/button.hpp>
 #include <elem/icon.hpp>
 #include <elem/menu_bar.hpp>
@@ -14,16 +15,29 @@ namespace editor::ui {
 namespace {
 void report_result(const char* action, bool success, const std::string& error) {
     if (success) std::clog << "[editor] " << action << " completed.\n";
-    else std::cerr << "[editor] " << action << " failed: " << error << '\n';
+    else {
+        const auto message = std::string("[editor] ") + action + " failed: " + error;
+        std::cerr << message << '\n';
+        commons::script_log::instance().append(message);
+    }
 }
 constexpr const char* icon_play = "\xef\x81\x8b";
 constexpr const char* icon_stop = "\xef\x81\x8d";
 constexpr const char* icon_pause = "\xef\x81\x8c";
-const bgui::color play_normal{.220f,.220f,.220f,1.f}, play_hover{.310f,.310f,.310f,1.f}, play_pressed{.160f,.160f,.160f,1.f};
-const bgui::color playing_normal{.300f,.300f,.300f,1.f}, playing_hover{.360f,.360f,.360f,1.f}, playing_press{.240f,.240f,.240f,1.f};
-const bgui::color icon_color{.85f,.85f,.85f,1.f}, icon_color_on{1.f,1.f,1.f,1.f};
-void apply_play_visual(bgui::button& button, bgui::icon& icon, bool playing) { auto& bg=button.style.visual.background; bg.normal=playing?playing_normal:play_normal; bg.hover=playing?playing_hover:play_hover; bg.pressed=playing?playing_press:play_pressed; icon.style.visual.background.normal=playing?icon_color_on:icon_color; icon.set_buffer(playing?icon_stop:icon_play); }
-void apply_pause_visual(bgui::button& button, bgui::icon& icon, bool paused) { auto& bg=button.style.visual.background; bg.normal=paused?playing_normal:play_normal; bg.hover=paused?playing_hover:play_hover; bg.pressed=paused?playing_press:play_pressed; icon.style.visual.background.normal=paused?icon_color_on:icon_color; icon.set_buffer(icon_pause); }
+void apply_play_visual(bgui::button& button, bgui::icon& icon, bool playing) {
+    button.remove_class("runtime-control-playing");
+    if (playing) button.add_class("runtime-control-playing");
+    icon.remove_class("runtime-control-icon-active");
+    if (playing) icon.add_class("runtime-control-icon-active");
+    icon.set_buffer(playing ? icon_stop : icon_play);
+}
+void apply_pause_visual(bgui::button& button, bgui::icon& icon, bool paused) {
+    button.remove_class("runtime-control-playing");
+    if (paused) button.add_class("runtime-control-playing");
+    icon.remove_class("runtime-control-icon-active");
+    if (paused) icon.add_class("runtime-control-icon-active");
+    icon.set_buffer(icon_pause);
+}
 class runtime_play_button final : public bgui::button { public: runtime_play_button(const std::function<void()>& click):bgui::button("",.3f,click){} std::function<void()> on_frame; void on_update() override { if(on_frame) on_frame(); bgui::button::on_update(); } };
 }
 void editor_ui::setup_runtime_controls(bgui::linear& parent) {
@@ -39,10 +53,10 @@ void editor_ui::setup_runtime_controls(bgui::linear& parent) {
             bgui::alignment::center,
             bgui::alignment::center
         };
-        button.style.visual.border_radius = 3.f;
         button.get_label().set_enable(false);
 
         icon.receives_input(false);
+        icon.add_class("runtime-control-icon");
         icon.style.layout.require_mode(
             bgui::mode::wrap_content,
             bgui::mode::wrap_content

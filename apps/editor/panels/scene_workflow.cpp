@@ -309,8 +309,8 @@ public:
         buttons.clear(); graph=std::move(next);
         for(std::size_t i=0;i<graph.nodes.size();++i) {
             auto& node=add<node_button>(*this,i,graph.nodes[i].path.filename().string());
-            node.style.visual.background.normal=bgui::color{.16f,.16f,.16f,1};
-            node.style.visual.text.normal=bgui::color{.95f,.95f,.95f,1};
+            node.add_class("scene-graph-node");
+            node.add_class("scene-graph-node-unselected");
             node.set_flex(false); buttons.push_back(&node);
         }
         mark_layout_dirty();
@@ -862,9 +862,11 @@ class graph_panel final : public workflow_panel {
         if(i>=canvas->graph.nodes.size()) return;
         selected=canvas->graph.nodes[i].path;
         for (auto& [layer, children] : canvas->get_elements()) for (std::size_t n=0; n<children.size(); ++n) {
-            children[n]->style.visual.border.normal = n == i
-                ? bgui::color{.50f,.50f,.50f,1.f} : bgui::color{.28f,.28f,.28f,1.f};
-            children[n]->mark_style_dirty();
+            children[n]->remove_class("scene-graph-node-selected");
+            children[n]->remove_class("scene-graph-node-unselected");
+            children[n]->add_class(n == i
+                ? "scene-graph-node-selected"
+                : "scene-graph-node-unselected");
         }
         for(auto& [layer,children]:details->get_elements()) while(!children.empty()) details->remove(children.back().get());
         const auto& node=canvas->graph.nodes[i];
@@ -946,19 +948,21 @@ class block_drag_preview final : public bgui::linear {
 public:
     explicit block_drag_preview(std::function<bool()> visible):bgui::linear(bgui::orientation::vertical),active(std::move(visible)) {
         type="visual-block-drag-preview";
-        style.visual.background.normal=bgui::color{.18f,.18f,.18f,.98f};
-        style.visual.border.normal=bgui::color{.50f,.50f,.50f,1};style.visual.border_size=1.f;style.visual.border_radius=7.f;
+        add_class("visual-block-drag-preview-hidden");
         style.layout.require_mode(bgui::mode::pixel,bgui::mode::pixel);style.layout.require_size(420,80);
         set_flex(false); receives_input(false); set_input_passthrough(true);
-        style.visual.visible=false;set_enable(false);
+        set_enable(false);
         caption=&add<bgui::text>("",.30f);
         values=&add<bgui::text>("",.30f);
         for(auto* t:{caption,values}) {t->set_flex(false); t->set_wrap(false); t->receives_input(false);}
     }
     void begin(const vl::block& b) {
         caption->set_buffer(vl::title(b));
-        style.visual.background.normal=b.type==vl::kind::function
-            ? bgui::color{.46f,.29f,.10f,.98f} : bgui::color{.17f,.31f,.48f,.98f};
+        remove_class("visual-block-drag-preview-function");
+        remove_class("visual-block-drag-preview-standard");
+        add_class(b.type==vl::kind::function
+            ? "visual-block-drag-preview-function"
+            : "visual-block-drag-preview-standard");
         std::string text;
         for(const auto& f:vl::slots(b)) {
             if(!text.empty()) text+="  |  ";
@@ -969,12 +973,19 @@ public:
         if(!b.children.empty()) text+="  (+"+std::to_string(b.children.size())+" blocos)";
         values->set_buffer(text);
         last=bgui::get_mouse_position(); tick=std::chrono::steady_clock::now(); angle=.12f; velocity=0;
-        style.visual.visible=true;set_enable(true);mark_style_dirty();
+        remove_class("visual-block-drag-preview-hidden");
+        add_class("visual-block-drag-preview-visible");
+        set_enable(true);
     }
-    void stop() {if(!is_enabled()) return;style.visual.visible=false;set_enable(false);mark_style_dirty();}
+    void stop() {
+        if(!is_enabled()) return;
+        remove_class("visual-block-drag-preview-visible");
+        add_class("visual-block-drag-preview-hidden");
+        set_enable(false);
+    }
     bool supports_render_cache() const override {return false;}
     void on_update() override {
-        if(!style.visual.visible.value_or(false)) return;
+        if(!is_enabled()) return;
         if(!active() || !bgui::get_pressed(bgui::input_key::mouse_left)) {stop();return;}
         const auto now=std::chrono::steady_clock::now();
         const float dt=std::clamp(std::chrono::duration<float>(now-tick).count(),0.f,.04f); tick=now;
@@ -996,7 +1007,7 @@ public:
         bgui::linear::on_update();
     }
     void get_requires(bgui::draw_data* data) override {
-        if(!style.visual.visible.value_or(false)) return;
+        if(!is_enabled()) return;
         auto& draw=data->m_draw_list; const auto color=draw.get_color();
         const float x=processed_x(),y=processed_y(),w=processed_width(),h=processed_height();
         const auto mouse=bgui::get_mouse_position();
@@ -1007,25 +1018,30 @@ public:
         bgui::linear::get_requires(data);
     }
 };
-bgui::color category_color(const std::string& category) {
-    if(category=="Eventos") return {.46f,.29f,.10f,1};
-    if(category=="Controle") return {.43f,.26f,.12f,1};
-    if(category=="Propriedades") return {.34f,.23f,.48f,1};
-    if(category=="Física") return {.17f,.36f,.47f,1};
-    if(category=="Câmera") return {.19f,.38f,.32f,1};
-    if(category=="Animação") return {.42f,.22f,.35f,1};
-    return {.17f,.31f,.48f,1};
+const char* category_style_class(const std::string& category) {
+    if(category=="Eventos") return "visual-block-category-events";
+    if(category=="Controle") return "visual-block-category-control";
+    if(category=="Propriedades") return "visual-block-category-properties";
+    if(category=="Física") return "visual-block-category-physics";
+    if(category=="Câmera") return "visual-block-category-camera";
+    if(category=="Animação") return "visual-block-category-animation";
+    if(category=="raw") return "visual-block-category-raw";
+    return "visual-block-category-object";
 }
 class category_button final : public bgui::button {
-    bgui::color accent;
 public:
-    category_button(const std::string& name,std::function<void()> action):bgui::button(name,.30f,std::move(action)),accent(category_color(name)) {
+    category_button(const std::string& name,std::function<void()> action):bgui::button(name,.30f,std::move(action)) {
+        add_class("visual-script-category-tab");
+        const std::string category_class = category_style_class(name);
+        add_class("visual-block-accent-" +
+            category_class.substr(category_class.rfind('-') + 1));
         style.layout.padding={25,7,5,7};
         get_label().style.layout.align={bgui::alignment::start,bgui::alignment::center};
     }
     void get_requires(bgui::draw_data* data) override {
         bgui::button::get_requires(data);
-        auto& draw=data->m_draw_list;const auto color=draw.get_color();draw.set_color(accent);
+        auto& draw=data->m_draw_list;const auto color=draw.get_color();
+        draw.set_color(computed_style.visual.text);
         const float scale=bgui::get_global_scale();
         draw.add_circle_filled({processed_x()+12*scale,processed_y()+processed_height()/2.f},4*scale,12);
         draw.set_color(color);
@@ -1036,7 +1052,6 @@ public:
     block_tree():bgui::linear(bgui::orientation::vertical) {
         type="visual-script-tree";
         style.layout.padding={24,20,24,30};
-        style.visual.background.normal=bgui::color{0,0,0,0};style.visual.border_size=0.f;
     }
     void restore_scroll(int offset) {m_scroll_offset=offset;mark_layout_dirty();}
     void on_pressed() override {bgui::linear::on_pressed();bgui::focus_keyboard(*this);}
@@ -1101,7 +1116,8 @@ class blocks_panel final : public workflow_panel {
         handle(blocks_panel& p,std::uint64_t block,const std::string& title):bgui::button(title,.34f,[]{}),owner(p),id(block){}
         handle(blocks_panel& p,std::size_t index,const vl::command& c):bgui::button(c.title,.34f,[]{}),owner(p),id(0),command_index(index) {
             m_orientation=bgui::orientation::vertical;
-            style.visual.background.normal=category_color(c.category);style.visual.border_radius=6.f;
+            add_class("visual-command-block");
+            add_class(category_style_class(c.category));
             style.layout.padding={10,9,10,9};style.layout.margin={0,2,0,6};
             const auto model=vl::parse(c.source);std::string hint;
             if(!model.empty()) for(const auto& f:vl::slots(model.front())) {if(!hint.empty()) hint+="  ";hint+=f.label;}
@@ -1111,7 +1127,8 @@ class blocks_panel final : public workflow_panel {
             info.style.layout.align={bgui::alignment::start,bgui::alignment::start};
         }
         handle(blocks_panel& p,vl::kind structure):bgui::button(vl::label(structure),.33f,[]{}),owner(p),id(0),structure_kind(structure) {
-            style.visual.background.normal=category_color("Controle");style.visual.border_radius=6.f;
+            add_class("visual-command-block");
+            add_class(category_style_class("Controle"));
             style.layout.padding={10,10,10,10};style.layout.margin={0,2,0,6};
         }
         void on_pressed() override { bgui::button::on_pressed(); owner.sync_fields(); start=bgui::get_mouse_position(); dragged=false; if(!command_index && !structure_kind) owner.select(id); }
@@ -1192,8 +1209,8 @@ class blocks_panel final : public workflow_panel {
     void select_category(const std::string& name) {
         category=name;palette_dirty=true;
         for(auto& [title,button]:category_buttons) {
-            button->style.visual.background.normal=title==name ? bgui::color{.22f,.22f,.22f,1} : bgui::color{.08f,.08f,.08f,1};
-            button->style.visual.border_size=title==name?1.f:0.f;button->mark_style_dirty();
+            button->remove_class("visual-script-category-tab-selected");
+            if(title==name) button->add_class("visual-script-category-tab-selected");
         }
     }
     void populate_palette() {
@@ -1212,7 +1229,7 @@ class blocks_panel final : public workflow_panel {
             for(auto k:{vl::kind::condition,vl::kind::branch,vl::kind::loop,vl::kind::while_loop,vl::kind::repeat,vl::kind::scope,vl::kind::assignment,vl::kind::command}) {
                 auto& b=command_palette->add<handle>(*this,k);
                 b.style.layout.require_mode(bgui::mode::match_parent,bgui::mode::wrap_content);
-                b.style.layout.margin={0,2,0,6};b.style.visual.background.normal=category_color(category);
+                b.style.layout.margin={0,2,0,6};
             }
         }
         command_palette->cascade_style();palette_dirty=false;
@@ -1339,22 +1356,25 @@ class blocks_panel final : public workflow_panel {
             auto& group=parent.add<block_group>();
             group.style.layout.require_mode(bgui::mode::match_parent,bgui::mode::wrap_content);
             group.style.layout.padding={8,7,5,9}; group.style.layout.margin={0,0,0,1};
-            bgui::color color=category_color("Objeto");
-            if(const auto* command=vl::describe(b)) color=category_color(command->category);
-            else if(b.type==vl::kind::function) color=category_color("Eventos");
-            else if(!b.tail.empty() || b.type==vl::kind::branch) color=category_color("Controle");
-            else if(b.type==vl::kind::assignment) color=category_color("Propriedades");
-            else if(b.type==vl::kind::raw) color={.22f,.25f,.29f,1};
-            group.style.visual.background.normal=color; group.style.visual.border_radius=5;
+            group.add_class("visual-script-block-group");
+            const char* category_class = "visual-block-category-object";
+            if(const auto* command=vl::describe(b)) category_class=category_style_class(command->category);
+            else if(b.type==vl::kind::function) category_class=category_style_class("Eventos");
+            else if(!b.tail.empty() || b.type==vl::kind::branch) category_class=category_style_class("Controle");
+            else if(b.type==vl::kind::assignment) category_class=category_style_class("Propriedades");
+            else if(b.type==vl::kind::raw) category_class=category_style_class("raw");
+            group.add_class(category_class);
             group.select(state->selected==b.id);
             auto& heading=group.add<bgui::linear>(bgui::orientation::horizontal);
             heading.style.layout.require_mode(bgui::mode::match_parent,bgui::mode::wrap_content);
             auto& toggle=heading.add<bgui::button>(collapsed.contains(b.id)?"+":"-",.30f,[this,id=b.id]{fold(id,!collapsed.contains(id));});
+            toggle.add_class("visual-script-block-toggle");
+            toggle.add_class(category_class);
             toggle.style.layout.require_mode(bgui::mode::pixel,bgui::mode::pixel);
             toggle.style.layout.require_size(28,32);
             auto& title=heading.add<handle>(*this,b.id,":: "+vl::title(b));
-            title.style.visual.background.normal=color;
-            toggle.style.visual.background.normal=color;
+            title.add_class("visual-script-block-title");
+            title.add_class(category_class);
             title.style.layout.require_mode(bgui::mode::stretch,bgui::mode::pixel); title.style.layout.require_height(bgui::mode::pixel,32);
             targets.push_back({&title,parent_id,b.id});
             auto& content=group.add<bgui::linear>(bgui::orientation::vertical);
@@ -1391,13 +1411,13 @@ class blocks_panel final : public workflow_panel {
                 body.type="visual-block-body";
                 body.style.layout.margin={18,4,0,3};
                 body.style.layout.padding={6,5,4,5};
-                body.style.visual.background.normal=bgui::color{.07f,.09f,.12f,1};
-                body.style.visual.border_radius=3;
                 render(body,b.children,b.id);
                 auto& slot=body.add<bgui::button>("+ Encaixar aqui",.30f,[this,id=b.id]{select(id);});
                 slot.style.layout.require_mode(bgui::mode::match_parent,bgui::mode::pixel); slot.style.layout.require_height(bgui::mode::pixel,24);
-                slot.style.visual.background.normal=bgui::color{.12f,.16f,.20f,1};
-                slot.style.visual.border.normal=color; slot.style.visual.border_size=1;
+                slot.add_class("visual-script-insertion-slot");
+                const std::string insertion_class = "visual-block-insertion-" +
+                    std::string(category_class).substr(std::string(category_class).rfind('-') + 1);
+                slot.add_class(insertion_class);
                 targets.push_back({&slot,b.id,0});
                 auto& closing=content.add<bgui::text>(b.type==vl::kind::function?"Fim da função":b.type==vl::kind::branch?"Fim do ramo":"Fim do bloco",.30f);
                 closing.receives_input(false);

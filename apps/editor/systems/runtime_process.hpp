@@ -34,11 +34,15 @@ public:
 
 private:
     void cleanup_project_file();
+    void collect_runtime_output(bool flush = false);
 
     std::filesystem::path m_snapshot_directory;
     std::filesystem::path m_project_file;
     std::filesystem::path m_log_file;
+    std::filesystem::path m_output_file;
     std::uintmax_t m_log_offset{0};
+    std::uintmax_t m_output_offset{0};
+    std::string m_output_pending;
     bool m_is_paused{false};
     bool m_preserve_project{false};
     int m_exit_code{-1};

@@ -158,3 +158,6 @@ e `RemoveUniform(nome)` controlam seus parâmetros. Consulte os
 `ConfigureFoliage(json)` and `ClearFoliage()` control a rectangular field using existing model meshes/materials. The JSON recipe is serialized with Renderer. See [Foliage fields](foliage.md) for defaults, bounds, coordinate conventions and a complete setup example.
 
 [Alinhar e dimensionar uma HUD](../tutoriais/hud.md) mostra como usar `HudElement.anchorX` e `anchorY`. [Gerar terreno e grama](../tutoriais/terreno.md) usa o campo opcional `heights` de `Renderer:ConfigureFoliage`. Os templates Empty e FPP podem receber os exemplos sem modificar os scripts iniciais.
+
+`HudElement.layer` controla a ordem de desenho entre widgets: `0` representa
+o viewport e inteiros positivos são desenhados em ordem crescente acima dele.

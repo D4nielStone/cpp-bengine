@@ -276,7 +276,7 @@ TEST(LuaCompletion, TextEditingClipboardDeleteAndBothRedoShortcuts) {
 }
 
 TEST(LuaCompletion, HudIdLookupAndAppearanceFields) {
-    for(const std::string suffix:{"font","image","shader","opacity","relative","color","background","callback","borderSize"}) {
+    for(const std::string suffix:{"font","image","shader","opacity","relative","color","background","callback","borderSize","layer"}) {
         const std::string source="local h = gameObject:AddHUD()\nlocal e = h:Find('health')\ne."+suffix;
         auto result=complete_lua(source,source.size());
         ASSERT_TRUE(result)<<suffix;

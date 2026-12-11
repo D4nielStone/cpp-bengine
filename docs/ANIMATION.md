@@ -106,6 +106,12 @@ HUD, texto e propriedades de entidade. A gravação detecta automaticamente esse
 canais. Ponteiros, buffers de GPU, referências de entidades e operações
 estruturais como carregar modelos, scripts e terreno não são curvas numéricas.
 
+Transforms de instâncias de malha também são graváveis no formato
+`mesh[<índice-da-malha>].instance[<índice-da-instância>].<posição|rotação|escala>.<x|y|z>`,
+com índices começando em zero. Esses índices seguem a ordem atual das malhas e
+instâncias; remover ou reordenar instâncias pode fazer uma trilha apontar para
+outra instância.
+
 Elementos de HUD precisam de um `id` estável; os caminhos usam esse identificador,
 e não a posição na lista. Propriedades Lua usam o arquivo do script e o nome da
 propriedade. Alvos removidos ou renomeados ficam indisponíveis, mas suas trilhas

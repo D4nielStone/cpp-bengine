@@ -1044,6 +1044,28 @@ TEST(Hud, LuaCreationPersistenceAndLifetime) {
 }
 
 #include "ui/hud_view.hpp"
+TEST(Hud, LayersControlTopLevelWidgetDrawOrder) {
+    bgui::scoped_interface ui;
+    auto registry=std::make_shared<commons::ecs>();
+    auto entity=registry->create();
+    registry->add<commons::hud>(entity);
+    auto h=registry->get<commons::hud>(entity.id);
+    auto high=h->add("text","High",-1); high->layer=2;
+    auto viewport=h->add("text","Viewport",-1); viewport->layer=0;
+    bgui::element viewport_surface;
+    viewport_surface.set_final_rect(20,30,640,480);
+    commons::hud_view view(registry,nullptr,viewport_surface);
+    view.on_update();
+    auto& children=view.get_elements()[bgui::layer::base];
+    ASSERT_EQ(children.size(),2u);
+    auto* first=dynamic_cast<bgui::text*>(
+        children[0]->as_layout()->get_elements()[bgui::layer::base][0].get());
+    auto* second=dynamic_cast<bgui::text*>(
+        children[1]->as_layout()->get_elements()[bgui::layer::base][0].get());
+    ASSERT_NE(first,nullptr); ASSERT_NE(second,nullptr);
+    EXPECT_EQ(first->get_buffer(),"Viewport");
+    EXPECT_EQ(second->get_buffer(),"High");
+}
 TEST(Hud, WidgetsReflectDataAndDisappearAfterEntityRemoval) {
     bgui::scoped_interface ui;
     auto registry=std::make_shared<commons::ecs>();
@@ -1085,6 +1107,7 @@ TEST(Hud, EditorPropertiesPersistAndRejectDuplicateIdsAtomically) {
     EXPECT_NE(a->id,b->id);
     a->id="health"; a->absolute=true; a->position={25,35,0};
     a->width=180; a->height=45; a->padding=4; a->margin=2;
+    a->layer=3;
     a->alignment=2; a->color={.1f,.2f,.3f,1}; b->callback="use";
     rapidjson::Document doc;
     ASSERT_TRUE(h.serialize(doc,doc.GetAllocator()));
@@ -1093,14 +1116,18 @@ TEST(Hud, EditorPropertiesPersistAndRejectDuplicateIdsAtomically) {
     EXPECT_EQ(restored.elements[0]->id,"health");
     EXPECT_TRUE(restored.elements[0]->absolute);
     EXPECT_EQ(restored.elements[0]->padding,4);
+    EXPECT_EQ(restored.elements[0]->layer,3);
     EXPECT_EQ(restored.elements[0]->alignment,2);
     EXPECT_EQ(restored.elements[0]->color,a->color);
     EXPECT_EQ(restored.elements[1]->callback,"use");
+    doc["elements"][0]["layer"].SetInt(-1);
+    EXPECT_FALSE(restored.analyze(doc));
+    doc["elements"][0]["layer"].SetInt(3);
     doc["elements"][1]["id"].SetString("health",doc.GetAllocator());
     EXPECT_FALSE(restored.analyze(doc));
     EXPECT_EQ(restored.elements[1]->callback,"use");
     for(auto& item:doc["elements"].GetArray())
-        for(auto key:{"id","callback","absolute","padding","margin","alignment","color"}) item.RemoveMember(key);
+        for(auto key:{"id","callback","absolute","padding","margin","alignment","color","layer"}) item.RemoveMember(key);
     ASSERT_TRUE(restored.analyze(doc));
     EXPECT_FALSE(restored.elements[0]->absolute);
     EXPECT_NE(restored.elements[0]->id,restored.elements[1]->id);
@@ -1222,6 +1249,7 @@ TEST(Hud, RelativeHierarchyStylesAndLuaLookupRoundTrip) {
         child=h:Add("text","Item","inventory")
         child.id="item"; child.absolute=true; child.position=Vector3(10,20,0)
         child.width=80; child.height=30; child.opacity=0.5
+        child.layer=2
         child.color=Color(0.2,0.4,0.6,0.8)
         child.font="fonts/game.ttf"; child.shader="shaders/glow.frag"
         child.background=Color(0.1,0.2,0.3,1)
@@ -1235,6 +1263,8 @@ TEST(Hud, RelativeHierarchyStylesAndLuaLookupRoundTrip) {
         assert(h:Find("item")==child and h:Get("item")==child)
         assert(h:Find("missing")==nil)
         assert(child.color.a>0.79 and child.opacity==0.5)
+        assert(not pcall(function() child.layer=-1 end))
+        assert(not pcall(function() child.layer=1.5 end))
         assert(not pcall(function() h:Add("text","","missing") end))
     )"));
     auto h=registry->get<commons::hud>(entity.id);
@@ -1244,6 +1274,7 @@ TEST(Hud, RelativeHierarchyStylesAndLuaLookupRoundTrip) {
     ASSERT_TRUE(restored.analyze(doc));
     ASSERT_EQ(restored.elements.size(),3u);
     auto child=restored.find("item"); ASSERT_TRUE(child);
+    EXPECT_EQ(child->layer,2);
     EXPECT_EQ(child->parent,0); EXPECT_TRUE(child->relative);
     EXPECT_EQ(child->font,"fonts/game.ttf"); EXPECT_EQ(child->shader,"shaders/glow.frag");
     EXPECT_EQ(child->opacity,.5f); EXPECT_EQ(child->border_size,2.f);

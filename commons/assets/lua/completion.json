@@ -73,6 +73,7 @@
       "GetLastError",
       "IsLoading",
       "LoadScene",
+      "DontDestroyOnLoad",
       "SetLoadingScreen",
       "ReloadScene"
     ],
@@ -232,6 +233,7 @@
       "hoverColor",
       "id",
       "image",
+      "layer",
       "margin",
       "opacity",
       "padding",
@@ -516,6 +518,11 @@
       "kind": "function",
       "detail": "(path)",
       "description": "true se a solicitação foi enfileirada"
+    },
+    "SceneManager.DontDestroyOnLoad": {
+      "kind": "function",
+      "detail": "(object)",
+      "description": "Preserva o objeto e seus ancestrais entre trocas de cena."
     },
     "SceneManager.ReloadScene": {
       "kind": "function",

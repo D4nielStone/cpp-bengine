@@ -113,9 +113,37 @@ TEST_F(EditorMenuTest, PanelsMenuRunsRegisteredAddAction) {
     click("Panels");
     click("Auxiliary Panel");
 
-    EXPECT_NE(find<bgui::window>(dock, [](const auto& window) {
+    EXPECT_NE(find<bgui::window>(dock, [](auto& window) {
         return window.get_title().get_buffer() == "Auxiliary Panel";
     }), nullptr);
+}
+
+TEST_F(EditorMenuTest, RegisteredPanelsStartHiddenAndCanBeReopenedFromMenu) {
+    editor.add_panel_action("Auxiliary Panel", [this] {
+        if (!editor.focus_panel("Auxiliary Panel"))
+            dock.add_window("Auxiliary Panel", bgui::dock_area::right);
+        editor.focus_panel("Auxiliary Panel");
+    });
+
+    editor.ensure_panel_actions();
+    auto* panel = find<bgui::window>(dock, [](auto& window) {
+        return window.get_title().get_buffer() == "Auxiliary Panel";
+    });
+    ASSERT_NE(panel, nullptr);
+    EXPECT_FALSE(panel->is_enabled());
+
+    click("Panels");
+    click("Auxiliary Panel");
+    EXPECT_TRUE(panel->is_enabled());
+
+    ASSERT_TRUE(dock.remove_window(panel));
+    click("Panels");
+    click("Auxiliary Panel");
+    panel = find<bgui::window>(dock, [](auto& window) {
+        return window.get_title().get_buffer() == "Auxiliary Panel";
+    });
+    ASSERT_NE(panel, nullptr);
+    EXPECT_TRUE(panel->is_enabled());
 }
 
 TEST(UIPersistence, ClosedOptionalPanelsRemainHiddenAfterReload) {
@@ -166,10 +194,13 @@ TEST(UIPersistence, ClosedOptionalPanelsRemainHiddenAfterReload) {
 }
 
 TEST_F(EditorMenuTest, WorkspaceModeSelectsItsOwnDock) {
-    ASSERT_TRUE(side_bar.style.visual.background.normal.has_value());
-    EXPECT_LT(side_bar.style.visual.background.normal->x, 0.1f);
-    EXPECT_LT(side_bar.style.visual.background.normal->y, 0.1f);
-    EXPECT_LT(side_bar.style.visual.background.normal->z, 0.1f);
+    const auto sidebar_theme = bgui::load_theme(
+        (std::filesystem::path(BENGINE_REPOSITORY_ROOT) /
+            "commons/assets/themes/editor-visual.cfg").string());
+    ASSERT_TRUE(sidebar_theme.classes.contains("workspace-mode-button"));
+    ASSERT_TRUE(sidebar_theme.classes.contains("workspace-mode-button-selected"));
+    ASSERT_TRUE(sidebar_theme.classes.contains("workspace-mode-icon"));
+    ASSERT_TRUE(sidebar_theme.classes.contains("workspace-mode-icon-selected"));
     ASSERT_TRUE(side_bar.style.layout.padding.has_value());
     EXPECT_EQ(side_bar.style.layout.padding->x, 0);
     EXPECT_EQ(side_bar.style.layout.padding->z, 0);
@@ -208,14 +239,13 @@ TEST_F(EditorMenuTest, WorkspaceModeSelectsItsOwnDock) {
             ASSERT_TRUE(button->style.layout.margin.has_value());
             EXPECT_EQ(button->style.layout.margin->x, 0);
             EXPECT_EQ(button->style.layout.margin->z, 0);
-            ASSERT_TRUE(button->style.visual.background.normal.has_value());
-            EXPECT_FLOAT_EQ(button->style.visual.background.normal->a, button->id == "workspace-mode-0" ? 1.f : 0.f);
-            for (const auto& color : {button->style.visual.background.normal,
-                                      button->style.visual.background.hover}) {
-                ASSERT_TRUE(color.has_value());
-                EXPECT_FLOAT_EQ(color->r, color->g);
-                EXPECT_FLOAT_EQ(color->g, color->b);
-            }
+            EXPECT_TRUE(button->has_class("workspace-mode-button"));
+            EXPECT_EQ(button->has_class("workspace-mode-button-selected"),
+                button->id == "workspace-mode-0");
+            auto* icon = find<bgui::icon>(*button, [](const auto&) { return true; });
+            ASSERT_NE(icon, nullptr);
+            EXPECT_EQ(icon->has_class("workspace-mode-icon-selected"),
+                button->id == "workspace-mode-0");
         }
     }
     EXPECT_EQ(workspace_button_count, 4u);
@@ -229,7 +259,12 @@ TEST_F(EditorMenuTest, WorkspaceModeSelectsItsOwnDock) {
     EXPECT_TRUE(model_dock.is_enabled());
     auto* selected_mode = find<bgui::button>(side_bar, [](auto& button) { return button.id == "workspace-mode-1"; });
     ASSERT_NE(selected_mode, nullptr);
-    EXPECT_FLOAT_EQ(selected_mode->style.visual.background.normal->a, 1.f);
+    EXPECT_TRUE(selected_mode->has_class("workspace-mode-button-selected"));
+    auto* previously_selected_mode = find<bgui::button>(side_bar, [](auto& button) {
+        return button.id == "workspace-mode-0";
+    });
+    ASSERT_NE(previously_selected_mode, nullptr);
+    EXPECT_FALSE(previously_selected_mode->has_class("workspace-mode-button-selected"));
     EXPECT_FALSE(management_dock.is_enabled());
 
     editor.set_workspace_mode(
@@ -1313,6 +1348,10 @@ TEST(HudEditor, SelectedWidgetPropertiesAppearInInspector) {
     auto* title=find<bgui::inputbox>(dock,[](auto& input){return input.get_buffer()=="Use";});
     ASSERT_NE(title,nullptr); title->m_enter_func("Interact");
     EXPECT_EQ(widget->text,"Interact");
+    auto* layer=find<bgui::field>(dock,[](auto& field){return field.get_label().get_buffer()=="Layer";});
+    ASSERT_NE(layer,nullptr); ASSERT_TRUE(layer->get_inputbox().m_enter_func);
+    layer->get_inputbox().m_enter_func("3"); EXPECT_EQ(widget->layer,3);
+    EXPECT_TRUE(context->undo()); EXPECT_EQ(widget->layer,0);
     EXPECT_TRUE(context->undo()); EXPECT_EQ(widget->text,"Use");
     registry->remove(entity.id); EXPECT_NO_THROW(inspector.update());
 }
