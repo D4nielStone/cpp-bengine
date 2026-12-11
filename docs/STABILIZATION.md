@@ -54,6 +54,18 @@ sucesso para uma execução que não terminou.
 - An editor interaction regression covers renaming and undo. Remaining
   validation: keyboard/build/CTest execution and visual layout verification.
 
+### BGUI idle layout/style overhead (2026-12-11)
+
+- Layout styles were recomputed every frame by `layout::cascade_style()`,
+  including deep editor trees that had no style changes. The cost appeared
+  inside the aggregate "BGUI update and layout" profiler bucket.
+- Layout style computation now runs only when a layout is dirty or a theme
+  invalidation marks it dirty. Clean layouts still recurse to find dirty child
+  layouts and elements, preserving input and layout invalidation behavior.
+- Remaining validation: integrated build/CTest and interactive frame-time
+  comparison. A manual average below 13 ms and no layout invalidation
+  regressions are still needed to confirm the improvement.
+
 ### Lua diagnostics and Debug history (2026-12-11)
 
 - Lua log records now keep a compatibility string list and a structured entry
