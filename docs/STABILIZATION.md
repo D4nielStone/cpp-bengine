@@ -43,6 +43,28 @@ sucesso para uma execução que não terminou.
 - Revise warnings, recursos GPU e estado de projetos após falhas.
 - Atualize a documentação e declare o que ficou sem validação.
 
+### Exemplos GLFW/OpenGL e GLFW/Vulkan da BGUI
+
+- Os presets são registrados independentemente em
+  `external/cpp-bgui/examples/CMakeLists.txt`; com GLFW e ambos os backends
+  gráficos habilitados, são gerados `example_glfw_gl3` e `example_glfw_vulkan`.
+- O exemplo Vulkan cria a janela sem contexto OpenGL e inicializa a superfície
+  e a swapchain pelo backend Vulkan. Ambos os exemplos carregam fontes antes de
+  `on_update()` e oferecem escala ajustável pelo menu `Scale`.
+- O README da BGUI documenta a configuração Vulkan, o loop de renderização e a
+  política de quebra de linha. `preview.png` foi recapturado do exemplo OpenGL.
+- Textos não quebram linha por padrão; `set_wrap(true)` ativa reflow para
+  conteúdo dinâmico. Expressões regex incompatíveis com `std::regex` são
+  registradas e ignoradas, sem impedir o carregamento das regras restantes.
+- A escala padrão da biblioteca permanece em `1.0`; os exemplos iniciam em 75%
+  para caberem melhor em displays comuns.
+- Validação executada: `cmake --build /tmp/cpp-bgui-opengl-validation -j2`,
+  `ctest --test-dir /tmp/cpp-bgui-opengl-validation --output-on-failure`
+  (21/21 suites passaram) e `cmake --build /tmp/cpp-bgui-vulkan-validation -j2`.
+  Os exemplos foram fechados normalmente sob Valgrind; ambos reportaram zero
+  bytes definitely/indirectly/possibly lost e zero erros de memória. O Vulkan
+  emitiu avisos de `close(-1)` do driver/runtime, sem falhas de Memcheck.
+
 ## Áreas que pedem validação manual
 
 Renderização e interação dependem de contexto OpenGL, drivers, display, DPI e
