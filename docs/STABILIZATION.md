@@ -51,8 +51,15 @@ sucesso para uma execução que não terminou.
 - O exemplo Vulkan cria a janela sem contexto OpenGL e inicializa a superfície
   e a swapchain pelo backend Vulkan. Ambos os exemplos carregam fontes antes de
   `on_update()` e oferecem escala ajustável pelo menu `Scale`.
-- O README da BGUI documenta a configuração Vulkan, o loop de renderização e a
-  política de quebra de linha. `preview.png` foi recapturado do exemplo OpenGL.
+- O showcase Vulkan agora inclui os widgets e interações do exemplo OpenGL:
+  checkbox, combo box, controles de progresso, color picker, field, editor Lua
+  com syntax highlighting, vector field, details, modal e janela flutuante, além
+  dos menus de layout, tema e escala. `preview-vulkan.png` registra a interface.
+- O shader Vulkan diferencia texturas RGBA de máscaras de um canal usadas pelo
+  texto; o color picker e outros widgets texturizados mantêm suas cores.
+- O README da BGUI documenta a configuração Vulkan, o loop de renderização, a
+  galeria e a política de quebra de linha. `preview.png` continua mostrando o
+  showcase OpenGL.
 - Textos não quebram linha por padrão; `set_wrap(true)` ativa reflow para
   conteúdo dinâmico. Expressões regex incompatíveis com `std::regex` são
   registradas e ignoradas, sem impedir o carregamento das regras restantes.
@@ -60,10 +67,12 @@ sucesso para uma execução que não terminou.
   para caberem melhor em displays comuns.
 - Validação executada: `cmake --build /tmp/cpp-bgui-opengl-validation -j2`,
   `ctest --test-dir /tmp/cpp-bgui-opengl-validation --output-on-failure`
-  (21/21 suites passaram) e `cmake --build /tmp/cpp-bgui-vulkan-validation -j2`.
-  Os exemplos foram fechados normalmente sob Valgrind; ambos reportaram zero
-  bytes definitely/indirectly/possibly lost e zero erros de memória. O Vulkan
-  emitiu avisos de `close(-1)` do driver/runtime, sem falhas de Memcheck.
+  (21/21 suites passaram), `cmake --build /tmp/cpp-bgui-vulkan-validation -j2`
+  e `ctest --test-dir /tmp/cpp-bgui-vulkan-validation --output-on-failure`
+  (20/20 passaram). Os exemplos foram fechados normalmente sob Valgrind; ambos
+  reportaram zero bytes definitely/indirectly/possibly lost e zero erros de
+  memória. O Vulkan emitiu avisos de `close(-1)` do driver/runtime, sem falhas
+  de Memcheck.
 
 ## Áreas que pedem validação manual
 
