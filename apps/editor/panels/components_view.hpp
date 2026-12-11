@@ -526,10 +526,9 @@ private:
                 if(e->kind=="text" || e->kind=="button") {
                     content.add<bgui::text>(tr("Title"),.30f);
                     auto& title=content.add<bgui::inputbox>(
-                        e->text,"",.30f,nullptr,bgui::input_mode::multiline);
-                    title.set_wrap(true);
+                        e->text,"",.30f,nullptr,bgui::input_mode::inputbox);
                     title.style.layout.require_mode(bgui::mode::match_parent,bgui::mode::pixel);
-                    title.style.layout.require_height(bgui::mode::pixel,72.f);
+                    title.style.layout.require_height(bgui::mode::pixel,26.f);
                     configure_property_input(title);
                     track_property_input(title,[e]{return e->text;});
                     title.m_enter_func=[this,e](const std::string& next) {

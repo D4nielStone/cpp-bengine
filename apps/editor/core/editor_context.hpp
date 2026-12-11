@@ -92,6 +92,7 @@ struct editor_context {
     std::unordered_map<entity_id, std::string> entity_names;
     std::unordered_set<entity_id> hidden_entities;
     std::unordered_set<entity_id> locked_entities;
+    std::unordered_map<entity_id, std::filesystem::path> prefab_instances;
 
     void record_action(
         std::function<void()> undo,

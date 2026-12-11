@@ -437,7 +437,8 @@ public:
             m_camera_entity,
             &m_context->entity_names,
             &m_context->hidden_entities,
-            &m_context->locked_entities
+            &m_context->locked_entities,
+            &m_context->prefab_instances
         );
 
         m_project_persistence->set_animation_assets_provider([context=m_context] { return context->animation_assets; });

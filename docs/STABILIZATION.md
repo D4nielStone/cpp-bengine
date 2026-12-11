@@ -43,6 +43,29 @@ sucesso para uma execução que não terminou.
 - Revise warnings, recursos GPU e estado de projetos após falhas.
 - Atualize a documentação e declare o que ficou sem validação.
 
+### HUD text renaming (2026-12-11)
+
+- The HUD text/button Title field used BGUI multiline input. In that mode,
+  Enter inserts a newline and never dispatches `m_enter_func`, so changing the
+  title could not be committed by Enter.
+- The Inspector now uses the standard input mode for HUD Title fields; Enter
+  commits the text and records one undo/redo edit. Existing serialized titles
+  remain compatible.
+- An editor interaction regression covers renaming and undo. Remaining
+  validation: keyboard/build/CTest execution and visual layout verification.
+
+### Lua diagnostics and Debug history (2026-12-11)
+
+- Lua log records now keep a compatibility string list and a structured entry
+  list containing timestamp, source and an optional parsed source line.
+- The Debug panel renders one horizontal row per entry and provides copy-all
+  and per-entry clipboard actions; the output area uses a dark surface.
+- Existing binary log transport and `script_log::lines()` remain compatible.
+- Validation: Lua API and editor document regressions cover bounded history,
+  clearing, transport, row rendering and the copy-all action.
+- Remaining manual validation: display wrapping, clipboard behavior on every
+  desktop backend, and runtime source-line highlighting in the script editor.
+
 ### Exemplos GLFW/OpenGL e GLFW/Vulkan da BGUI
 
 - Os presets são registrados independentemente em

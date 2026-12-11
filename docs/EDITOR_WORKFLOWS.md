@@ -18,7 +18,9 @@ Modeling separates geometry, Rig e Weight Paint and model animations into dock w
 
 Select a root entity and use File → Salvar seleção como prefab. The editor writes `assets/prefabs/<name>.bobject`, containing the root and its descendants, serialized components and material assets. Drag it from Files into Scene to instantiate independent entities with remapped IDs and an undoable creation.
 
-The file uses the existing version-1 scene schema with a `prefab_root` field. Assets are referenced, not bundled: keep the referenced models, textures, scripts and animations available. Instances are independent snapshots; later edits to the prefab do not propagate to existing instances. Export refuses an existing filename instead of silently overwriting it.
+The file uses the existing version-1 scene schema with a `prefab_root` field. Assets are referenced, not bundled: keep the referenced models, textures, scripts and animations available. Instances retain a project-relative link to the source prefab.
+
+Saving over an existing prefab asks for confirmation before replacing the `.bobject`. **Editar prefab da seleção...** opens the linked `.bobject` in the text/document workspace. **Atualizar instância de prefab** replaces the selected hierarchy with the current saved prefab file while preserving the instance root position, parent and name. The replacement participates in editor undo and redo.
 
 ## GLSL
 

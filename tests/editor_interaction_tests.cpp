@@ -1917,6 +1917,10 @@ TEST_F(EditorInteractionTest, InspectorHudAssetsAndOpacitySupportUndo) {
     context->selected_entity=entity.id; context->selected_hud_widget=widget;
     auto& dock=bgui::get_layout().add<bgui::dock>();
     editor::ui::components_view inspector(context); inspector.build(dock); inspector.update();
+    auto* title=find_element<bgui::inputbox>(dock,[](auto& value){return value.get_buffer()=="Use";});
+    ASSERT_NE(title,nullptr); ASSERT_TRUE(title->m_enter_func);
+    title->m_enter_func("Renamed"); EXPECT_EQ(widget->text,"Renamed");
+    ASSERT_TRUE(context->undo()); EXPECT_EQ(widget->text,"Use");
     auto* font=find_element<bgui::inputbox>(dock,[](auto& value){return value.get_buffer()=="old.ttf";});
     ASSERT_NE(font,nullptr); ASSERT_TRUE(font->m_enter_func);
     font->m_enter_func("new.ttf"); EXPECT_EQ(widget->font,"new.ttf");

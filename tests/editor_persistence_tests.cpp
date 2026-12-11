@@ -1376,6 +1376,8 @@ TEST(PrefabPersistence, ExportsOnlySubtreeAndInstantiatesWithUndo) {
     ASSERT_TRUE(context->selected_entity);
     EXPECT_NE(*context->selected_entity, root.id);
     EXPECT_EQ(registry->live_entities.size(), 6u);
+    EXPECT_EQ(context->prefab_instances.at(*context->selected_entity), std::filesystem::absolute(path).lexically_normal());
+    ASSERT_TRUE(persistence.save_prefab(path.string(), root.id, error)) << error;
     ASSERT_FALSE(context->undo_stack.empty());
     context->undo_stack.back().undo();
     EXPECT_EQ(registry->live_entities.size(), 4u);

@@ -156,7 +156,8 @@ public:
         } catch (const std::exception& e) { error = e.what(); return false; }
     }
 
-    bool paste(const std::shared_ptr<editor_context>& context, std::string& error) {
+    bool paste(const std::shared_ptr<editor_context>& context, std::string& error,
+        const std::filesystem::path* prefab_source = nullptr) {
         error.clear();
         if (!context || !context->registry || context->is_playing || m_entities.empty()) return false;
         if (context->project_root != m_project) { error = "Copie uma entidade do projeto atual antes de colar."; return false; }
@@ -232,11 +233,12 @@ public:
                 for (const auto& [id, components] : saved->entities) {
                     context->registry->remove(id); context->entity_names.erase(id);
                     context->hidden_entities.erase(id); context->locked_entities.erase(id);
+                    context->prefab_instances.erase(id);
                 }
                 context->selected_entity = previous_selection && context->registry->is_alive(*previous_selection)
                     ? previous_selection : std::nullopt;
             }
-        }, [weak, saved, names, hidden, locked, selected]() {
+        }, [weak, saved, names, hidden, locked, selected, prefab_source = prefab_source ? std::optional<std::filesystem::path>{*prefab_source} : std::nullopt]() {
             if (auto context = weak.lock()) {
                 for (const auto& [id, components] : saved->entities) {
                     context->registry->entities[id] = components;
@@ -248,6 +250,7 @@ public:
                 context->hidden_entities.insert(hidden.begin(), hidden.end());
                 context->locked_entities.insert(locked.begin(), locked.end());
                 context->selected_entity = selected;
+                if (prefab_source) context->prefab_instances[selected] = *prefab_source;
             }
         });
         context->selected_entity = selected;

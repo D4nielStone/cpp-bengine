@@ -6,6 +6,7 @@
 #include "../core/localization.hpp"
 #include "material_unification.hpp"
 #include "ui_scale_system.hpp"
+#include "prefab_asset.hpp"
 #include <elem/button.hpp>
 #include <elem/icon.hpp>
 #include <elem/menu_bar.hpp>
@@ -85,15 +86,89 @@ void editor_ui::setup_menu(bgui::menu_bar& menu_bar, ui_persistence_system& ui_p
                         const auto directory = project_root() / "assets" / "prefabs";
                         std::filesystem::create_directories(directory);
                         const auto path = directory / name;
-                        if (std::filesystem::exists(path)) throw std::runtime_error("O arquivo já existe. Escolha outro nome.");
-                        std::string error;
-                        if (!m_project_persistence.save_prefab(path.string(), selected, error))
-                            throw std::runtime_error(error);
-                        if (m_files) m_files->refresh_files();
-                        modal.set_enable(false);
+                        const auto save_prefab = [this, path, selected, &modal]() {
+                            std::string error;
+                            if (!m_project_persistence.save_prefab(path.string(), selected, error))
+                                throw std::runtime_error(error);
+                            if (m_files) m_files->refresh_files();
+                            modal.set_enable(false);
+                        };
+                        if (std::filesystem::exists(path)) {
+                            auto& confirm = bgui::get_layout().add<bgui::modal, bgui::layer::overlay>();
+                            confirm.content().add<bgui::text>(
+                                "Já existe um prefab com este nome. Deseja sobrescrevê-lo?",
+                                .30f
+                            );
+                            confirm.set_confirmation_text("Cancelar");
+                            confirm.set_on_confirm([]() {});
+                            confirm.content().add<bgui::button>("Sobrescrever", .30f,
+                                [save_prefab = std::move(save_prefab), &confirm, &status]() mutable {
+                                    try {
+                                        save_prefab();
+                                        confirm.set_enable(false);
+                                    } catch (const std::exception& error) {
+                                        status.set_buffer(error.what());
+                                    }
+                                });
+                        } else {
+                            save_prefab();
+                        }
                     } catch (const std::exception& error) { status.set_buffer(error.what()); }
                 });
                 modal.set_confirmation_text("Cancelar");
+            });
+            menu.add_button("Editar prefab da seleção...", [this] {
+                if (!m_context || !m_context->selected_entity || m_context->is_playing) return;
+                const auto selected = *m_context->selected_entity;
+                std::optional<std::uint32_t> instance_root;
+                for (const auto& [root, source] : m_context->prefab_instances) {
+                    (void)source;
+                    std::uint32_t current = selected;
+                    while (m_context->registry && m_context->registry->is_alive(current)) {
+                        if (current == root) { instance_root = root; break; }
+                        const auto transform = m_context->registry->get<commons::transform>(current);
+                        if (!transform || !transform->parent_id) break;
+                        current = transform->parent_id;
+                    }
+                    if (instance_root) break;
+                }
+                if (!instance_root) {
+                    report_result("Edição de prefab", false, "Esta entidade não está vinculada a um prefab.");
+                    return;
+                }
+                const auto found = m_context->prefab_instances.find(*instance_root);
+                if (found == m_context->prefab_instances.end() || !std::filesystem::is_regular_file(found->second)) {
+                    report_result("Edição de prefab", false, "O arquivo do prefab não está disponível.");
+                    return;
+                }
+                if (m_files) m_files->open_text_document(found->second);
+                report_result("Edição de prefab", true, {});
+            });
+            menu.add_button("Atualizar instância de prefab", [this] {
+                if (!m_context || !m_context->selected_entity || m_context->is_playing) return;
+                const auto selected = *m_context->selected_entity;
+                std::optional<std::uint32_t> instance_root;
+                for (const auto& [root, source] : m_context->prefab_instances) {
+                    (void)source;
+                    std::uint32_t current = selected;
+                    while (m_context->registry && m_context->registry->is_alive(current)) {
+                        if (current == root) { instance_root = root; break; }
+                        const auto transform = m_context->registry->get<commons::transform>(current);
+                        if (!transform || !transform->parent_id) break;
+                        current = transform->parent_id;
+                    }
+                    if (instance_root) break;
+                }
+                if (!instance_root) {
+                    report_result("Atualização de prefab", false, "Esta entidade não está vinculada a um prefab.");
+                    return;
+                }
+                const auto found = m_context->prefab_instances.find(*instance_root);
+                std::string error;
+                if (!editor::ui::refresh_prefab_instance(m_context, *instance_root, found->second, error))
+                    report_result("Atualização de prefab", false, error);
+                else
+                    report_result("Atualização de prefab", true, {});
             });
             menu.add_button(tr("Animação"), [this] { if (m_animation_callback) m_animation_callback(); });
             menu.add_button(tr("Gerenciar cenas"), [this]() {

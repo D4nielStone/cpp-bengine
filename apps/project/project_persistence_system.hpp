@@ -30,7 +30,8 @@ public:
         std::uint32_t editor_camera_id,
         entity_name_map* entity_names = nullptr,
         entity_state_set* hidden_entities = nullptr,
-        entity_state_set* locked_entities = nullptr
+        entity_state_set* locked_entities = nullptr,
+        std::unordered_map<std::uint32_t, std::filesystem::path>* prefab_instances = nullptr
     );
 
     struct asset_loading_hooks {
@@ -104,6 +105,7 @@ private:
     entity_name_map* m_entity_names;
     entity_state_set* m_hidden_entities;
     entity_state_set* m_locked_entities;
+    std::unordered_map<std::uint32_t, std::filesystem::path>* m_prefab_instances;
     material_save_hook m_material_save_hook;
     animation_assets_provider m_animation_assets_provider;
     asset_loading_hooks m_asset_hooks;

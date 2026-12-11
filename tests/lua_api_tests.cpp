@@ -541,6 +541,10 @@ TEST(LuaApi, DebugHistoryIsBoundedAndCanBeCleared) {
     for (std::size_t i = 0; i <= log.capacity; ++i) log.write(7, std::to_string(i));
     ASSERT_EQ(log.lines().size(), log.capacity);
     EXPECT_EQ(log.lines().front(), "[lua][7] 1");
+    ASSERT_EQ(log.entries().size(), log.capacity);
+    EXPECT_FALSE(log.entries().back().timestamp.empty());
+    EXPECT_EQ(log.entries().back().source, "[lua][7]");
+    EXPECT_EQ(log.entries().back().message, "1000");
     const auto revision = log.revision();
     log.clear();
     EXPECT_TRUE(log.lines().empty());

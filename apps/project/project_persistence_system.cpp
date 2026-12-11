@@ -698,13 +698,15 @@ project_persistence_system::project_persistence_system(
     const std::uint32_t editor_camera_id,
     entity_name_map* entity_names,
     entity_state_set* hidden_entities,
-    entity_state_set* locked_entities
+    entity_state_set* locked_entities,
+    std::unordered_map<std::uint32_t, std::filesystem::path>* prefab_instances
 )
     : m_registry(std::move(registry)),
       m_editor_camera_id(editor_camera_id),
       m_entity_names(entity_names),
       m_hidden_entities(hidden_entities),
-      m_locked_entities(locked_entities) {}
+      m_locked_entities(locked_entities),
+      m_prefab_instances(prefab_instances) {}
 
 void project_persistence_system::set_entity_names(entity_name_map* entity_names) {
     m_entity_names = entity_names;
@@ -1144,6 +1146,24 @@ bool project_persistence_system::serialize_project(
     }
 
     scene_document.AddMember("entities", entities, allocator);
+    if (!prefab_root && m_prefab_instances) {
+        rapidjson::Value prefab_instances(rapidjson::kArrayType);
+        const auto project_directory = m_project_path.empty()
+            ? absolute_target.parent_path()
+            : std::filesystem::absolute(m_project_path).parent_path();
+        for (const auto& [root, source] : *m_prefab_instances) {
+            if (!m_registry->is_alive(root) || source.empty()) continue;
+            const auto absolute_source = std::filesystem::absolute(source).lexically_normal();
+            const auto relative_source = absolute_source.lexically_relative(project_directory);
+            rapidjson::Value item(rapidjson::kObjectType);
+            item.AddMember("root", root, allocator);
+            rapidjson::Value path_value;
+            path_value.SetString(relative_source.generic_string().c_str(), allocator);
+            item.AddMember("path", path_value, allocator);
+            prefab_instances.PushBack(item, allocator);
+        }
+        scene_document.AddMember("prefab_instances", prefab_instances, allocator);
+    }
     emit(scene_target, scene_document);
 
     if (writing_scene) {
@@ -1402,6 +1422,19 @@ bool project_persistence_system::load_impl(
         }
     } else if (!validate_scene(document, error)) {
         return false;
+    }
+
+    std::unordered_map<std::uint32_t, std::filesystem::path> staged_prefab_instances;
+    if (!live_scene && scene_data->IsObject() && scene_data->HasMember("prefab_instances") &&
+        (*scene_data)["prefab_instances"].IsArray()) {
+        for (const auto& item : (*scene_data)["prefab_instances"].GetArray()) {
+            if (!item.IsObject() || !item.HasMember("root") || !item["root"].IsUint() ||
+                !item.HasMember("path") || !item["path"].IsString())
+                continue;
+            std::filesystem::path source(item["path"].GetString());
+            if (source.is_relative()) source = project_directory / source;
+            staged_prefab_instances[item["root"].GetUint()] = source.lexically_normal();
+        }
     }
 
     std::array<float, 3> staged_gravity{0.f, -9.8f, 0.f};
@@ -1752,6 +1785,8 @@ bool project_persistence_system::load_impl(
         *m_hidden_entities = std::move(staged_hidden_entities);
     if (m_locked_entities)
         *m_locked_entities = std::move(staged_locked_entities);
+    if (!live_scene && m_prefab_instances)
+        *m_prefab_instances = std::move(staged_prefab_instances);
     m_asset_root = staged_asset_root;
     m_project_path = staged_project_path;
     m_scene_path = staged_scene_path;

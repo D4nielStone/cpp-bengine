@@ -119,6 +119,9 @@ TEST(EditorDocuments, DebugSharesFilesTabAndDisplaysScriptHistory) {
     EXPECT_NE(find<bgui::text>(dock, [](auto& text) {
         return text.get_buffer().find("[lua][12] script message") != std::string::npos;
     }), nullptr);
+    EXPECT_NE(find<bgui::button>(dock, [](auto& button) {
+        return button.get_label().get_buffer() == editor::ui::tr("Copiar tudo");
+    }), nullptr);
     EXPECT_NE(find<bgui::linear>(dock, [](auto& value) {
         return value.has_class("debug-toolbar");
     }), nullptr);
