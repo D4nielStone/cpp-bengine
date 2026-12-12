@@ -43,6 +43,27 @@ sucesso para uma execução que não terminou.
 - Revise warnings, recursos GPU e estado de projetos após falhas.
 - Atualize a documentação e declare o que ficou sem validação.
 
+### Project-wide Lua functions from `.bfunc` files (2026-12-11)
+
+- Runtime scripts now load project functions recursively from `funcs/`, with
+  project isolation, explicit duplicate diagnostics, hot reload/removal, and
+  packed-resource support. The editor recognizes `.bfunc` files and refreshes
+  function signatures for completions.
+- BGUI resource providers gained optional directory listing; embedded archives
+  provide it so packaged projects use the same discovery path as loose files.
+- The fade-between-scenes example is documented in
+  `docs/lua-api/project-functions.md`.
+- Validation: the clean-build executables `lua_api_tests` (47/47),
+  `editor_script_tests` (14/14), `lua_completion_tests` (25/25) and
+  `executable_archive_tests` (12/12) passed. `runtime_app` built successfully.
+  The integrated `./scripts/build.sh /tmp/cpp-bengine-bfunc-validation --test`
+  did not complete: `scene_asset_loader_tests` failed to find
+  `editor_features.hpp`. The BGUI `all_tests` executable ran 196 tests; 193
+  passed and `DrawDataTest.RootStyleChangesInvalidateCachedOutput`,
+  `GridTest.WrapsAndReflowsInsideScrollableParent` and
+  `DockTest.TabWidthsReserveEachTabsMinimumWidth` failed. Editor application
+  build and interactive fade/rendering validation remain unverified.
+
 ### HUD text renaming (2026-12-11)
 
 - The HUD text/button Title field used BGUI multiline input. In that mode,
@@ -65,6 +86,20 @@ sucesso para uma execução que não terminou.
 - Remaining validation: integrated build/CTest and interactive frame-time
   comparison. A manual average below 13 ms and no layout invalidation
   regressions are still needed to confirm the improvement.
+
+### Clipboard shortcuts in every input mode (2026-12-11)
+
+- Ctrl+C and Ctrl+V were handled only by multiline input boxes, so single-line
+  text and numeric fields could not use the clipboard despite having selection
+  support.
+- Copy, cut and paste now work in every input mode. Numeric paste applies the
+  same character validation as typed numeric input.
+- Regression coverage exercises Ctrl+C and Ctrl+V in standard, numeric and
+  multiline input boxes.
+- Validation: `cmake --build /tmp/cpp-bgui-opengl-validation --target all_tests
+  -j2` succeeded; `ctest --test-dir /tmp/cpp-bgui-opengl-validation -R
+  '^InputAreaTests$' --output-on-failure` passed (1/1 test). Interactive
+  clipboard verification on desktop backends remains untested.
 
 ### Lua diagnostics and Debug history (2026-12-11)
 

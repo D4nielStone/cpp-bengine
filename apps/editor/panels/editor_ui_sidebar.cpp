@@ -43,6 +43,14 @@ void editor_ui::setup_sidebar(bgui::linear& side_bar) {
         button.style.layout.margin = bgui::vec4i{0, 2, 0, 2};
         button.add_class("workspace-mode-button");
         button.id = "workspace-mode-" + std::to_string(index);
+        const char* title = mode == editor_workspace_mode::editor
+            ? "Editor"
+            : mode == editor_workspace_mode::model_editing
+                ? "Edição de modelo"
+                : mode == editor_workspace_mode::scene_management
+                    ? "Gerenciar cenas"
+                    : "Scripting visual";
+        button.set_tooltip(tr(title));
         button.get_label().set_enable(false);
         auto& icon = button.add<bgui::icon>(icon_name, 0.3f);
         icon.receives_input(false);

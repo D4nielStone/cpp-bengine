@@ -5,6 +5,12 @@ Todos os componentes abaixo são consultados em uma entidade existente com
 não existir. Lua não oferece uma função geral para adicionar componentes ou
 entidades.
 
+## `HUD`
+
+`HUD:Remove(id)` remove um elemento da interface e todos os seus descendentes.
+Retorna `true` se removeu o ID e `false` se ele não existir. Consulte o guia de
+[HUD modular](../HUD.md) para criar e configurar colunas e outros widgets.
+
 ## `Renderer`
 
 | Campo | Acesso | Observação |

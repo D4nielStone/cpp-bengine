@@ -220,6 +220,10 @@ void editor_ui::setup_menu(bgui::menu_bar& menu_bar, ui_persistence_system& ui_p
     menu_bar.add_menu(
         tr("View"), 0.3f,
         [this, ui_persistence_ptr = &ui_persistence](bgui::context_menu& menu) {
+            menu.add_button(tr("Asset Browser"), [this] {
+                focus_panel("Arquivos");
+            });
+            menu.add_separator();
             menu.add_button("Buscar comandos...    Ctrl Shift P", [this] { open_command_palette(); });
             menu.add_button("Wrap Lines", [this]() {
                 if (m_files) {

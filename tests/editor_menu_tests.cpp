@@ -436,8 +436,8 @@ TEST_F(EditorMenuTest, LayoutPresetsDockPanelsInTheirExpectedRegions) {
     dock.add_window("Profiler", bgui::dock_area::right);
     click("Layout: Wide Scene");
     auto configuration = dock.get_configuration();
-    EXPECT_FLOAT_EQ(configuration.left_ratio, .16f);
-    EXPECT_FLOAT_EQ(configuration.right_ratio, .28f);
+    EXPECT_FLOAT_EQ(configuration.left_ratio, .20f);
+    EXPECT_FLOAT_EQ(configuration.right_ratio, .34f);
     for (const auto& window : configuration.windows) {
         EXPECT_FALSE(window.floating);
         if (window.title == "Scene") EXPECT_EQ(window.area, bgui::dock_area::center);
@@ -449,7 +449,7 @@ TEST_F(EditorMenuTest, LayoutPresetsDockPanelsInTheirExpectedRegions) {
     EXPECT_EQ(configuration.tab_groups[2].windows, (std::vector<std::string>{"Inspector", "Profiler"}));
     EXPECT_EQ(configuration.tab_groups.front().windows, (std::vector<std::string>{editor::ui::tr("Arquivos"), "Debug"}));
     click("Layout: Standard");
-    EXPECT_FLOAT_EQ(dock.get_configuration().left_ratio, .18f);
+    EXPECT_FLOAT_EQ(dock.get_configuration().left_ratio, .22f);
 }
 
 TEST_F(EditorMenuTest, EditorCameraActionOpensSettingsModalAndAppliesProjection) {
@@ -607,8 +607,8 @@ TEST_F(EditorMenuTest, ResetUiRestoresStandardLayoutAndScaleWithoutClosingDocume
     click("Reset UI");
     const auto configuration = dock.get_configuration();
     EXPECT_FLOAT_EQ(bgui::get_global_scale(), 1.f);
-    EXPECT_FLOAT_EQ(configuration.left_ratio, .18f);
-    EXPECT_FLOAT_EQ(configuration.right_ratio, .28f);
+    EXPECT_FLOAT_EQ(configuration.left_ratio, .22f);
+    EXPECT_FLOAT_EQ(configuration.right_ratio, .31f);
     ASSERT_EQ(configuration.windows.size(), 2u);
     for (const auto& window : configuration.windows) {
         EXPECT_FALSE(window.floating);
@@ -646,9 +646,9 @@ TEST(EditorExportTest, BuildOutputDirectoryDoesNotReplaceEngineSourceDirectory) 
 #endif
     );
     const auto cache_root = cache && *cache ? std::filesystem::path(cache) : std::filesystem::weakly_canonical(std::filesystem::temp_directory_path());
-    const auto key = std::string(BENGINE_REPOSITORY_ROOT) + "|" + project.string() + "|" + output.string() + "|linux";
+    const auto key = std::string(BENGINE_REPOSITORY_ROOT) + "|" + project.string() + "|" + output.string() + "|windows";
     const auto workspace = cache_root / "cpp-bengine/game-builds" / std::to_string(std::hash<std::string>{}(key));
-    std::filesystem::create_directories(workspace / "editor-build-linux.progress");
+    std::filesystem::create_directories(workspace / "editor-build-windows.progress");
     auto registry = std::make_shared<commons::ecs>();
     auto camera = registry->create(); registry->add<commons::camera>(camera);
     auto& root = bgui::get_layout().add<bgui::linear>();
@@ -679,12 +679,23 @@ TEST(EditorExportTest, BuildOutputDirectoryDoesNotReplaceEngineSourceDirectory) 
         button->on_pressed(); button->on_released(); bgui::on_update();
     };
     click("Build"); click("Export Game");
+    auto* windows_target = find<bgui::button>(bgui::get_layout(), [](auto& item) {
+        return item.id == "export-target-windows";
+    });
+    ASSERT_NE(windows_target, nullptr);
+    windows_target->on_pressed(); windows_target->on_released(); bgui::on_update();
+    EXPECT_TRUE(windows_target->has_class("export-target-card-selected"));
+    auto* linux_target = find<bgui::button>(bgui::get_layout(), [](auto& item) {
+        return item.id == "export-target-linux";
+    });
+    ASSERT_NE(linux_target, nullptr);
+    EXPECT_FALSE(linux_target->has_class("export-target-card-selected"));
     auto* input = find<bgui::inputbox>(bgui::get_layout(), [&](auto& item) {
         return item.get_buffer() == (temporary / "build/exports").lexically_normal().string();
     });
     ASSERT_NE(input, nullptr);
     input->set_buffer(output.string()); input->m_enter_func(output.string());
-    click("Build Linux");
+    click("Export");
     auto* status = find<bgui::text>(bgui::get_layout(), [](auto& item) {
         return item.get_buffer().find("Could not create build progress file") != std::string::npos;
     });
@@ -697,6 +708,16 @@ TEST(EditorExportTest, BuildOutputDirectoryDoesNotReplaceEngineSourceDirectory) 
 
 TEST_F(EditorMenuTest, ExportModalOffersOptionalSingleExecutableAndRuntimeTemplate) {
     click("Build");click("Export Game");
+    auto* linux_target = find<bgui::button>(bgui::get_layout(), [](auto& item) {
+        return item.id == "export-target-linux";
+    });
+    ASSERT_NE(linux_target, nullptr);
+    EXPECT_TRUE(linux_target->has_class("export-target-card-selected"));
+    auto* windows_target = find<bgui::button>(bgui::get_layout(), [](auto& item) {
+        return item.id == "export-target-windows";
+    });
+    ASSERT_NE(windows_target, nullptr);
+    EXPECT_FALSE(windows_target->has_class("export-target-card-selected"));
     auto* compact=find<bgui::checkbox>(bgui::get_layout(),[](auto& item){
         return item.get_label().get_buffer().find("Single executable")!=std::string::npos;
     });

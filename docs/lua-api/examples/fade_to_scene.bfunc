@@ -1,0 +1,94 @@
+local transition_active = false
+local overlay_id = "__bengine_scene_fade"
+
+local function fade_column(initial_opacity)
+    local hud = gameObject:GetComponent("HUD") or gameObject:AddHUD()
+    if not hud then
+        Debug.Log("fade: não foi possível obter a HUD.")
+        return nil
+    end
+
+    local column = hud:Find(overlay_id)
+    if not column then
+        column = hud:Add("column", "")
+        column.id = overlay_id
+        column.absolute = true
+        column.relative = false
+        column.position = Vector3(0, 0, 0)
+        column.anchorX = 1
+        column.anchorY = 1
+        column.width = 10000
+        column.height = 10000
+        column.layer = 10000
+        column.background = Color(0, 0, 0, 1)
+    end
+    column.opacity = initial_opacity
+    return hud, column
+end
+
+local function animate_fade(column, from, to, duration)
+    if duration <= 0 then
+        column.opacity = to
+        return
+    end
+
+    local elapsed = 0
+    while elapsed < duration do
+        elapsed = math.min(elapsed + Time.deltaTime, duration)
+        column.opacity = from + (to - from) * elapsed / duration
+        coroutine.yield(0)
+    end
+end
+
+local function duration_or_default(duration)
+    if type(duration) ~= "number" or duration ~= duration or duration == math.huge then
+        return 0.6
+    end
+    return math.max(duration, 0)
+end
+
+function fade_to_scene(scene_path, duration)
+    if transition_active or SceneManager.IsLoading() then return false end
+    if type(scene_path) ~= "string" or scene_path == "" then
+        Debug.Log("fade: informe o caminho da cena.")
+        return false
+    end
+    if not SceneManager.DontDestroyOnLoad(gameObject) then
+        Debug.Log("fade: o objeto controlador não pode persistir entre cenas.")
+        return false
+    end
+
+    local hud, column = fade_column(0)
+    if not column then return false end
+    transition_active = true
+    duration = duration_or_default(duration)
+    animate_fade(column, 0, 1, duration)
+
+    local accepted = SceneManager.LoadScene(scene_path)
+    if accepted then
+        while SceneManager.IsLoading() do coroutine.yield(0) end
+        if SceneManager.GetLastError() == "" then
+            hud:Remove(column.id)
+            return true
+        end
+    end
+    local load_error = SceneManager.GetLastError()
+    if load_error ~= "" then Debug.Log(load_error) end
+
+    animate_fade(column, 1, 0, duration)
+    hud:Remove(column.id)
+    transition_active = false
+    return false
+end
+
+function fade_from_black(duration)
+    if transition_active then return false end
+    local hud = gameObject:GetComponent("HUD")
+    local column = hud and hud:Find(overlay_id)
+    if not column then return false end
+    transition_active = true
+    animate_fade(column, 1, 0, duration_or_default(duration))
+    hud:Remove(column.id)
+    transition_active = false
+    return true
+end

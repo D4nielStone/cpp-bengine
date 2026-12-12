@@ -422,6 +422,14 @@
   },
   {
     "category": "Interface",
+    "title": "Remover elemento e descendentes",
+    "source": "local resultado = gameObject:GetComponent(\"HUD\"):Remove(\"widget_1\")",
+    "arguments": [
+      "ID"
+    ]
+  },
+  {
+    "category": "Interface",
     "title": "Posicionar elemento",
     "source": "elemento:SetScreenPosition(Vector3(0, 0, 0))",
     "arguments": []

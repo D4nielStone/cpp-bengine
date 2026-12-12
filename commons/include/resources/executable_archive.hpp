@@ -85,6 +85,16 @@ public:
         return result;
     }
     bool contains(const std::string& name) const { return entries.contains(name); }
+    std::vector<std::string> list(const std::string& directory) const {
+        const auto prefix = directory.empty() ? std::string{} :
+            (directory.back() == '/' ? directory : directory + "/");
+        std::vector<std::string> result;
+        for (const auto& [name, value] : entries) {
+            (void)value;
+            if (name.starts_with(prefix)) result.push_back(name);
+        }
+        return result;
+    }
     bytes read(const std::string& name) const {
         const auto it=entries.find(name);
         if(it==entries.end()) throw std::runtime_error("Missing embedded resource: "+name);

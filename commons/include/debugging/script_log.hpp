@@ -11,11 +11,18 @@
 
 namespace commons {
 
+enum class script_log_level {
+    info,
+    warning,
+    error
+};
+
 struct script_log_entry {
     std::string timestamp;
     std::string source;
     std::string message;
     std::optional<std::size_t> line;
+    script_log_level level{script_log_level::info};
 };
 
 // Shared by script states in this process; the engine runs scripts on its UI thread.
@@ -23,7 +30,11 @@ class script_log {
 public:
     static constexpr std::size_t capacity = 1000;
     static script_log& instance() { static script_log value; return value; }
-    void write(std::uint32_t entity, const std::string& message) {
+    void write(
+        std::uint32_t entity,
+        const std::string& message,
+        const script_log_level level = script_log_level::info
+    ) {
         auto text = message.substr(0, 65536);
         auto line = "[lua][" + std::to_string(entity) + "] " + text;
         std::clog << line << '\n';
@@ -38,17 +49,22 @@ public:
         entry.source = "[lua][" + std::to_string(entity) + "]";
         entry.message = text;
         entry.line = parse_line(text);
+        entry.level = level;
         append(std::move(line), std::move(entry));
     }
     void set_output_file(const std::filesystem::path& path) {
         m_output = std::ofstream(path, std::ios::binary | std::ios::trunc);
     }
-    void append(std::string line) {
+    void append(
+        std::string line,
+        const script_log_level level = script_log_level::info
+    ) {
         script_log_entry entry;
         entry.timestamp = timestamp();
         entry.source = source_from_line(line);
         entry.message = line;
         entry.line = parse_line(line);
+        entry.level = level;
         append(std::move(line), std::move(entry));
     }
     void append(std::string line, script_log_entry entry) {

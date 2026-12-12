@@ -401,12 +401,18 @@ int main(const int argc, char **argv) {
               sound->set_camera_entity(game_camera->my_object);
               scripts->setup(registry);
             } else
-              commons::script_log::instance().write(0, "Scene load failed: " +
-                                                           control->last_error);
+              commons::script_log::instance().write(
+                  0,
+                  "Scene load failed: " + control->last_error,
+                  commons::script_log_level::error
+              );
           } catch (const std::exception &failure) {
             control->last_error = failure.what();
-            commons::script_log::instance().write(0, "Scene load failed: " +
-                                                         control->last_error);
+            commons::script_log::instance().write(
+                0,
+                "Scene load failed: " + control->last_error,
+                commons::script_log_level::error
+            );
           }
           control->loading = false;
         });

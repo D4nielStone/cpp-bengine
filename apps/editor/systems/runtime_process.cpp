@@ -362,7 +362,9 @@ bool runtime_process::running(std::string& error) {
     collect_runtime_output(true);
     if (m_exit_code != 0)
         commons::script_log::instance().append(
-            "[runtime] Process exited with code " + std::to_string(m_exit_code) + ".");
+            "[runtime] Process exited with code " + std::to_string(m_exit_code) + ".",
+            commons::script_log_level::error
+        );
     cleanup_project_file();
     return false;
 }

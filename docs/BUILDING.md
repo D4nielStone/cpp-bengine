@@ -65,7 +65,10 @@ runtime template for folder export on the host OS. Export tries the bundled
 template first, then the local cache. A folder entered in **Runtime template**
 takes precedence and must match the engine, platform and format. If no
 compatible template is available, export reports which platform and format
-are missing.
+are missing. Source-development exports started from the editor build and cache
+the missing target template automatically when the required toolchain is
+available. Installed/portable releases continue to require compatible bundled
+templates.
 
 Distribute templates under
 `export_templates/<linux|windows>/<folder|single>/<key>/` beside the engine

@@ -196,6 +196,7 @@ bool build_process::start(const std::filesystem::path& repository_root,
         error = "Could not resolve runtime template: " + filesystem_error.message();
         return false;
     }
+    const bool allow_template_build = !packaged_export && !project_file.empty();
     m_exit_code = -1;
 #ifdef _WIN32
     SECURITY_ATTRIBUTES security_attributes{};
@@ -235,7 +236,8 @@ bool build_process::start(const std::filesystem::path& repository_root,
             L" -Workspace " + quote_argument(workspace.wstring()) +
             L" -Format " + std::wstring(format.begin(), format.end()) +
             (options.runtime_template.empty() ? L"" : L" -RuntimeTemplate " + quote_argument(runtime_template.wstring())) +
-            (packager.empty() ? L"" : L" -Packager " + quote_argument(packager.wstring())));
+            (packager.empty() ? L"" : L" -Packager " + quote_argument(packager.wstring())) +
+            (allow_template_build ? L" -AllowBuild" : L""));
     if (packaged_export) {
         command = quote_argument(packager.wstring()) + L" export-release " +
             quote_argument(distribution_root.wstring()) + L" " + quote_argument(project_file.wstring()) +
@@ -312,6 +314,7 @@ bool build_process::start(const std::filesystem::path& repository_root,
             format.c_str(),
             runtime_template.c_str(),
             packager.c_str(),
+            allow_template_build ? "1" : "0",
             static_cast<char*>(nullptr)
         );
         dprintf(STDERR_FILENO, "Could not start platform build: %s\n",

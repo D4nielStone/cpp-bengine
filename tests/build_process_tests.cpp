@@ -58,12 +58,15 @@ TEST_F(BuildProcessTest, HostScriptReceivesPathsAndReportsProgressAndExitCode) {
 TEST_F(BuildProcessTest, GameExportKeepsLogsAndProgressOutsideOutputAndPassesProject) {
 #ifdef _WIN32
     std::ofstream(root / "scripts/platform_build.ps1") <<
-        "param($Target, $RepositoryRoot, $BuildDirectory, $ProgressFile, $ProjectFile, $Workspace)\n"
+        "param($Target, $RepositoryRoot, $BuildDirectory, $ProgressFile, $ProjectFile, $Workspace, "
+        "$Format, $RuntimeTemplate, $Packager, [switch]$AllowBuild)\n"
+        "if (-not $AllowBuild) { exit 8 }\n"
         "Write-Output $ProjectFile\n"
         "[System.IO.File]::WriteAllText($ProgressFile, \"100|exported`n\")\n"
         "exit 0\n";
 #else
     std::ofstream(root / "scripts/platform_build.sh") <<
+        "test \"${10}\" = 1 || exit 8\n"
         "printf '%s\\n' \"$5\"\n"
         "printf '100|exported\\n' > \"$4\"\n";
 #endif

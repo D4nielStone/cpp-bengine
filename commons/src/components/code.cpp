@@ -112,6 +112,34 @@ void bind_script_output(sol::state& lua, std::uint32_t id) {
     });
 }
 
+void setup_embedded_script_io(sol::state& lua) {
+    if (!bgui::resource_files::embedded())
+        return;
+    lua.set_function("__bengine_resource_read", [](const std::string& path)
+        -> std::tuple<sol::optional<std::string>, sol::optional<std::string>> {
+        try { return {bgui::resource_files::text(path), sol::nullopt}; }
+        catch (const std::exception& error) { return {sol::nullopt, std::string(error.what())}; }
+    });
+    const auto installed = lua.safe_script(R"(
+        local read_resource, compile = __bengine_resource_read, load
+        function loadfile(filename, mode, environment)
+            if type(filename) ~= 'string' then return nil, 'Embedded loadfile requires a resource path' end
+            local source, message = read_resource(filename)
+            if not source then return nil, message end
+            if environment == nil then environment = _G end
+            return compile(source, '@' .. filename, mode or 'bt', environment)
+        end
+        function dofile(filename)
+            local fn, message = loadfile(filename)
+            if not fn then error(message, 2) end
+            return fn()
+        end
+        __bengine_resource_read = nil
+    )", sol::script_pass_on_error);
+    if (!installed.valid())
+        throw installed.get<sol::error>();
+}
+
 struct cursor_state {
     double x{0.0};
     double y{0.0};
@@ -124,34 +152,122 @@ code::code(const std::string& file) : file(file) {
     arquivoCompleto = file;
 
     estado_lua.open_libraries(sol::lib::base);
-    if (bgui::resource_files::embedded()) {
-        estado_lua.set_function("__bengine_resource_read", [](const std::string& path)
-            -> std::tuple<sol::optional<std::string>, sol::optional<std::string>> {
-            try { return {bgui::resource_files::text(path), sol::nullopt}; }
-            catch (const std::exception& error) { return {sol::nullopt, std::string(error.what())}; }
-        });
-        estado_lua.script(R"(
-            local read_resource, compile = __bengine_resource_read, load
-            function loadfile(filename, mode, environment)
-                if type(filename) ~= 'string' then return nil, 'Embedded loadfile requires a resource path' end
-                local source, message = read_resource(filename)
-                if not source then return nil, message end
-                if environment == nil then environment = _G end
-                return compile(source, '@' .. filename, mode or 'bt', environment)
-            end
-            function dofile(filename)
-                local fn, message = loadfile(filename)
-                if not fn then error(message, 2) end
-                return fn()
-            end
-            __bengine_resource_read = nil
-        )");
-    }
-
 
     api::setClasses(estado_lua);
     api::setNamespaces(estado_lua);
     bind_script_output(estado_lua, my_object);
+}
+
+bool code::read_project_function_sources(const std::filesystem::path& project_root,
+    project_function_sources& sources, std::string& error) {
+    sources.clear();
+    error.clear();
+    if (project_root.empty()) return true;
+    try {
+        const auto root = project_root.lexically_normal();
+        for (const auto& path : bgui::resource_files::list(root / "funcs")) {
+            if (path.extension() != ".bfunc") continue;
+            const auto relative = path.lexically_relative(root);
+            if (relative.empty() || *relative.begin() == "..")
+                throw std::runtime_error("Function file is outside the project: " + path.string());
+            sources.emplace(relative.generic_string(), bgui::resource_files::text(path));
+        }
+    } catch (const std::exception& exception) {
+        sources.clear();
+        error = exception.what();
+        return false;
+    }
+    return true;
+}
+
+bool code::load_project_functions(const project_function_sources& sources, std::string& error) {
+    error.clear();
+    auto staging = estado_lua.create_table();
+    auto globals = estado_lua.globals();
+    auto previous = project_function_exports.valid()
+        ? project_function_exports : estado_lua.create_table();
+    auto declared = std::make_shared<std::map<std::string, std::string>>();
+    auto current_file = std::make_shared<std::string>();
+    auto helpers_result = estado_lua.safe_script(R"lua(
+        return {
+            make_index = function(staging, globals)
+                return function(_, key)
+                    local value = staging[key]
+                    if value ~= nil then return value end
+                    return globals[key]
+                end
+            end,
+            make_checked_newindex = function(staging, globals, previous, check)
+                return function(_, key, value)
+                    if type(key) == 'string' and type(value) == 'function' then
+                        check(key, globals[key], globals[key] == previous[key])
+                    end
+                    staging[key] = value
+                end
+            end,
+            make_live_newindex = function(staging, globals)
+                return function(_, key, value)
+                    staging[key] = value
+                    globals[key] = value
+                end
+            end
+        }
+    )lua", sol::script_pass_on_error);
+    if (!helpers_result.valid()) {
+        error = helpers_result.get<sol::error>().what();
+        return false;
+    }
+    auto helpers = helpers_result.get<sol::table>();
+    helpers.set_function("check",
+        [declared, current_file](const std::string& name, sol::object existing, const bool same) {
+            const auto [found, inserted] = declared->emplace(name, *current_file);
+            if (!inserted) {
+                throw std::runtime_error("Duplicate project-wide Lua function '" + name +
+                    "' in " + found->second + " and " + *current_file + ".");
+            }
+            if (existing.valid() && existing.get_type() != sol::type::lua_nil && !same) {
+                throw std::runtime_error("Duplicate project-wide Lua function '" + name +
+                    "' in " + *current_file + " conflicts with an existing global.");
+            }
+        });
+    const auto check = helpers["check"].get<sol::function>();
+    sol::environment environment(estado_lua, sol::create, globals);
+    auto metatable = environment[sol::metatable_key].get<sol::table>();
+    auto index = helpers["make_index"].get<sol::function>()(staging, globals);
+    metatable[sol::meta_function::index] = index.get<sol::function>();
+    auto checked_newindex =
+        helpers["make_checked_newindex"].get<sol::function>()(staging, globals, previous, check);
+    metatable[sol::meta_function::new_index] = checked_newindex.get<sol::function>();
+
+    for (const auto& [filename, source] : sources) {
+        *current_file = filename;
+        const auto chunk_name = "@" + filename;
+        auto result = estado_lua.safe_script(source, environment, sol::script_pass_on_error,
+            chunk_name, sol::load_mode::text);
+        if (!result.valid()) {
+            error = "Project function file '" + filename + "': " + result.get<sol::error>().what();
+            return false;
+        }
+    }
+
+    auto exports = estado_lua.create_table();
+    for (const auto& [name, filename] : *declared) {
+        (void)filename;
+        const auto value = staging.raw_get<sol::object>(name);
+        if (value.is<sol::function>()) exports[name] = value;
+    }
+    auto live_newindex = helpers["make_live_newindex"].get<sol::function>()(staging, globals);
+    metatable[sol::meta_function::new_index] = live_newindex.get<sol::function>();
+    auto rawequal = estado_lua["rawequal"].get<sol::protected_function>();
+    for (const auto& [name, value] : previous) {
+        const auto current = globals.raw_get<sol::object>(name);
+        if (current.valid() && rawequal(current, value).get<bool>())
+            globals[name] = sol::lua_nil;
+    }
+    for (const auto& [key, value] : staging)
+        globals[key] = value;
+    project_function_exports = std::move(exports);
+    return true;
 }
 
 void code::setup() {
@@ -359,6 +475,12 @@ void code::setup(const std::weak_ptr<physics_system>& physics_world) {
 
     estado_lua.registry()["bengine.asset_root"] = asset_root;
     api::setUpApi(estado_lua, reg.lock(), my_object, physics_world);
+    setup_embedded_script_io(estado_lua);
+    project_function_sources project_functions;
+    std::string function_error;
+    if (!read_project_function_sources(asset_root, project_functions, function_error) ||
+        !load_project_functions(project_functions, function_error))
+        throw sol::error(function_error);
     std::string property_error;
     if (!load_properties(property_error)) throw sol::error(property_error);
     auto values = estado_lua.create_table();
@@ -380,6 +502,18 @@ void code::setup(const std::weak_ptr<physics_system>& physics_world) {
     const auto loaded = estado_lua.safe_script(
         bgui::resource_files::text(arquivoCompleto), sol::script_pass_on_error, "@" + arquivoCompleto);
     if (!loaded.valid()) throw loaded.get<sol::error>();
+    auto rawequal = estado_lua["rawequal"].get<sol::protected_function>();
+    auto globals = estado_lua.globals();
+    for (const auto& entry : project_function_exports) {
+        const auto name = entry.first.as<std::string>();
+        const auto value = entry.second;
+        const auto current = globals.raw_get<sol::object>(name);
+        if (!current.valid() || !rawequal(current, value).get<bool>()) {
+            globals[name] = value;
+            throw sol::error("Duplicate project-wide Lua function '" + name +
+                "' conflicts with script '" + arquivoCompleto + "'.");
+        }
+    }
 
     f_setup = estado_lua["setup"];
     f_update = estado_lua["update"];
@@ -529,10 +663,16 @@ void code::update() {
             if(registry->get<hud>(my_object)!=h) break;
             sol::object object=estado_lua[name];
             if(!object.is<sol::protected_function>()) {
-                script_log::instance().write(my_object,"HUD callback not found: "+name); continue;
+                script_log::instance().write(
+                    my_object, "HUD callback not found: " + name, script_log_level::error
+                );
+                continue;
             }
             auto result=object.as<sol::protected_function>()(id);
-            if(!result.valid()) { sol::error error=result; script_log::instance().write(my_object,error.what()); }
+            if(!result.valid()) {
+                sol::error error=result;
+                script_log::instance().write(my_object, error.what(), script_log_level::error);
+            }
         }
     }
     sol::protected_function advance_script = estado_lua.registry()["bengine.advance_script"];

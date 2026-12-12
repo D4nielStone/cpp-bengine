@@ -62,6 +62,18 @@ enum class files_view_filter {
     models_only
 };
 
+enum class asset_type_filter : std::size_t {
+    all,
+    images,
+    models,
+    materials,
+    scenes,
+    scripts,
+    shaders,
+    audio,
+    other
+};
+
 class files_view final : public panel {
 public:
     bool line_wrap_enabled() const { return m_line_wrap; }
@@ -124,6 +136,8 @@ public:
     }
     using file_moved_callback = std::function<void(const std::filesystem::path&, const std::filesystem::path&)>;
     void set_file_moved_callback(file_moved_callback callback) { m_on_file_moved = std::move(callback); }
+    using file_removed_callback = std::function<void(const std::filesystem::path&)>;
+    void set_file_removed_callback(file_removed_callback callback) { m_on_file_removed = std::move(callback); }
     void set_file_operation_guard(std::function<bool()> guard) { m_can_modify_files = std::move(guard); }
 
     void set_scene_open_action(std::function<void(const std::filesystem::path&)> action) {
@@ -256,7 +270,22 @@ public:
             throw std::runtime_error("Pare a execução antes de excluir arquivos.");
         if (is_scene_file(file) && m_check_scene_delete)
             m_check_scene_delete(file);
+        update_document_editor();
+        const auto source = asset_files::editable_file(file, m_project_root);
+        for (const auto& [path, doc] : m_documents) {
+            if (path == source || !asset_files::reference_document(path)) continue;
+            (void)asset_files::rewrite_reference_document(doc.buffer, path, m_project_root, source, {});
+        }
         asset_files::erase(file, m_project_root);
+        for (auto& [path, doc] : m_documents) {
+            if (path == source || !asset_files::reference_document(path)) continue;
+            doc.original = asset_files::rewrite_reference_document(doc.original, path,
+                m_project_root, source, {});
+            doc.buffer = asset_files::rewrite_reference_document(doc.buffer, path,
+                m_project_root, source, {});
+            if (doc.editor) doc.editor->set_buffer(doc.buffer);
+        }
+        if (m_on_file_removed) m_on_file_removed(source);
         if (auto found = m_documents.find(file); found != m_documents.end()) {
             auto& doc = found->second;
             if (m_active_document == &doc) m_active_document = nullptr;
@@ -281,20 +310,43 @@ public:
         update_document_editor();
         const auto source = asset_files::editable_file(requested, m_project_root);
         const auto target = std::filesystem::canonical(directory) / source.filename();
+        return relocate_file(source, target, "movido");
+    }
+
+    std::filesystem::path rename_file(const std::filesystem::path& requested, const std::string& filename) {
+        if (m_can_modify_files && !m_can_modify_files())
+            throw std::runtime_error("Pare a execução antes de renomear arquivos.");
+        update_document_editor();
+        const auto source = asset_files::editable_file(requested, m_project_root);
+        const std::filesystem::path name(filename);
+        if (filename.empty() || name.has_parent_path() || name.filename() != name ||
+            filename == "." || filename == ".." || filename.find_first_of("/\\") != std::string::npos)
+            throw std::runtime_error("Informe apenas um nome de arquivo válido.");
+        const auto target = source.parent_path() / filename;
+        return relocate_file(source, target, "renomeado");
+    }
+
+private:
+    std::filesystem::path relocate_file(const std::filesystem::path& source,
+        const std::filesystem::path& target, const char* action) {
         if (source == target) return source;
         if (m_documents.contains(target))
             throw std::runtime_error("Feche o documento aberto no caminho de destino antes de mover o arquivo.");
         // Validate dirty scene documents before touching the filesystem.
         for (const auto& [path, doc] : m_documents) {
-            if (!asset_files::scene_document(path)) continue;
-            (void)asset_files::rewrite_document(doc.original, m_project_root, source, target);
-            (void)asset_files::rewrite_document(doc.buffer, m_project_root, source, target);
+            if (!asset_files::reference_document(path)) continue;
+            (void)asset_files::rewrite_reference_document(doc.original, path,
+                m_project_root, source, target);
+            (void)asset_files::rewrite_reference_document(doc.buffer, path,
+                m_project_root, source, target);
         }
-        const auto moved = asset_files::move(source, directory, m_project_root, supports_model(source));
+        const auto moved = asset_files::move_to(source, target, m_project_root, supports_model(source));
         for (auto& [path, doc] : m_documents) {
-            if (!asset_files::scene_document(path)) continue;
-            doc.original = asset_files::rewrite_document(doc.original, m_project_root, source, moved);
-            doc.buffer = asset_files::rewrite_document(doc.buffer, m_project_root, source, moved);
+            if (!asset_files::reference_document(path)) continue;
+            doc.original = asset_files::rewrite_reference_document(doc.original, path,
+                m_project_root, source, moved);
+            doc.buffer = asset_files::rewrite_reference_document(doc.buffer, path,
+                m_project_root, source, moved);
             if (doc.editor) doc.editor->set_buffer(doc.buffer);
         }
         if (auto node = m_documents.extract(source); !node.empty()) {
@@ -308,12 +360,14 @@ public:
         m_current_directory = moved.parent_path();
         m_expanded_directories.insert(m_current_directory);
         m_selected_file = moved;
-        m_asset_status = "Arquivo movido para " + moved.lexically_relative(m_project_root).generic_string();
+        m_asset_status = "Arquivo " + std::string(action) + ": " +
+            moved.lexically_relative(m_project_root).generic_string();
         update_document_editor();
         request_refresh();
         return moved;
     }
 
+public:
     std::optional<std::filesystem::path> folder_at(const bgui::vec2i& position) const {
         if (viewport_input_blocked_by_modal()) return std::nullopt;
         for (const auto& [bounds, directory] : m_folder_targets) {
@@ -414,6 +468,11 @@ public:
 
     void update() override {
         update_document_editor();
+        if (m_asset_search_input &&
+            m_asset_search_input->get_buffer() != m_asset_search) {
+            m_asset_search = m_asset_search_input->get_buffer();
+            apply_asset_filters();
+        }
         const auto now = std::chrono::steady_clock::now();
         if (!m_material_thumbnails.empty() && now >= m_next_material_check) {
             m_next_material_check = now + std::chrono::milliseconds(500);
@@ -452,6 +511,8 @@ public:
         m_project_root = resolve_project_root(project_file);
         m_current_directory = m_project_root;
         m_selected_file.clear();
+        m_asset_search.clear();
+        m_asset_type = asset_type_filter::all;
         m_main_scene.clear();
         m_expanded_directories.clear();
         m_expanded_directories.insert(m_project_root);
@@ -596,6 +657,7 @@ private:
     std::function<void(const std::filesystem::path&)> m_on_model_selected;
     std::function<void(const std::filesystem::path&)> m_on_file_selected;
     file_moved_callback m_on_file_moved;
+    file_removed_callback m_on_file_removed;
     std::function<bool()> m_can_modify_files;
     std::function<void(const std::filesystem::path&)> m_open_scene;
     std::function<void(const std::filesystem::path&)> m_check_scene_delete;
@@ -607,8 +669,15 @@ private:
     std::vector<std::pair<bgui::element*, std::filesystem::path>> m_folder_targets;
     std::string m_asset_status;
     std::string m_new_script_name{"NewScript.lua"};
+    std::string m_new_function_name{"NewFunction.bfunc"};
     std::filesystem::path m_current_directory;
     std::filesystem::path m_selected_file;
+    std::string m_asset_search;
+    asset_type_filter m_asset_type{asset_type_filter::all};
+    bgui::inputbox* m_asset_search_input{};
+    bgui::combo_box* m_asset_type_picker{};
+    bgui::grid* m_preview_grid{};
+    std::vector<std::pair<file_button*, std::filesystem::path>> m_asset_items;
     std::filesystem::path m_thumbnail_directory;
     std::map<std::filesystem::path, bgui::texture> m_thumbnails;
     struct material_thumbnail {
@@ -774,7 +843,7 @@ private:
         } else if (is_markdown_file(doc.path)) {
             render_markdown(doc);
         } else {
-            if (lower_extension(doc.path) == ".lua")
+            if (lower_extension(doc.path) == ".lua" || lower_extension(doc.path) == ".bfunc")
                 doc.editor = &m_document_body->add<lua_inputbox>(doc.buffer,
                     [](const std::string& text) { return tr(text); },
                     [this, path = doc.path] { return project_symbols(path); });
@@ -802,7 +871,7 @@ private:
         using rule = bgui::syntax_highlight_rule;
         const auto ext = lower_extension(path);
         static constexpr std::string_view code_extensions[]{
-            ".lua", ".json", ".py", ".sh", ".ps1", ".yaml", ".yml",
+            ".lua", ".bfunc", ".json", ".py", ".sh", ".ps1", ".yaml", ".yml",
             ".c", ".h", ".cc", ".cpp", ".cxx", ".hh", ".hpp", ".hxx",
             ".glsl", ".vert", ".frag", ".geom", ".comp", ".js", ".ts",
             ".cmake", ".toml"
@@ -820,7 +889,7 @@ private:
             add("\\b(true|false|null)\\b", {0.72f, 0.53f, 0.88f, 1.f});
             add("-?[0-9]+(\\.[0-9]+)?", {0.55f, 0.72f, 0.91f, 1.f});
             add("//[^\\n]*", {0.38f, 0.68f, 0.42f, 1.f});
-        } else if (ext == ".lua") {
+        } else if (ext == ".lua" || ext == ".bfunc") {
             add("--[^\\n]*", {0.38f, 0.68f, 0.42f, 1.f});
             add("\\b(and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)\\b", {0.58f, 0.68f, 0.95f, 1.f});
         } else if (ext == ".py" || ext == ".sh" || ext == ".ps1" || ext == ".yaml" || ext == ".yml") {
@@ -844,7 +913,9 @@ private:
                 it.disable_recursion_pending();
                 continue;
             }
-            if (path == current || lower_extension(path) != ".lua" || !it->is_regular_file(error)) continue;
+            const auto extension = lower_extension(path);
+            if (path == current || (extension != ".lua" && extension != ".bfunc") ||
+                !it->is_regular_file(error)) continue;
             const auto doc = m_documents.find(path);
             const auto stamp = it->last_write_time(error);
             if (error) break;
@@ -1029,6 +1100,28 @@ private:
         std::filesystem::remove(path, ignored);
     }
 
+    void show_rename_dialog(const std::filesystem::path& file) {
+        if (m_new_asset_modal) return;
+        auto& modal = bgui::get_layout().add<bgui::modal, bgui::layer::overlay>();
+        m_new_asset_modal = &modal;
+        modal.add<bgui::text>(tr("Novo nome do arquivo"), .30f);
+        auto& filename = panel::add_input(modal.content(), file.filename().string(), "Arquivo", .30f);
+        filename.add_class("rename-file-name");
+        modal.set_confirmation_text(tr("Renomear"));
+        modal.set_on_confirm([this, input = &filename, file]() {
+            m_new_asset_modal = nullptr;
+            try {
+                rename_file(file, input->get_buffer());
+            } catch (const std::exception& error) {
+                set_asset_status(error.what());
+            }
+        });
+        modal.add<bgui::button>(tr("Cancelar"), .30f, [this, surface = &modal]() {
+            if (m_new_asset_modal == surface) m_new_asset_modal = nullptr;
+            bgui::add_function([surface]() { bgui::get_layout().remove(surface); });
+        });
+    }
+
     static std::filesystem::path resolve_project_root(
         std::filesystem::path project_file
     ) {
@@ -1075,7 +1168,7 @@ private:
                 return static_cast<char>(std::tolower(character));
             }
         );
-        return extension == ".lua";
+        return extension == ".lua" || extension == ".bfunc";
     }
 
     static std::string_view file_icon(const std::filesystem::path& path) {
@@ -1090,6 +1183,55 @@ private:
 
     static bool is_model_file(const std::filesystem::path& path) {
         return commons::supports_model_import(path);
+    }
+
+    static bool matches_asset_type(
+        const std::filesystem::path& path,
+        const asset_type_filter filter
+    ) {
+        if (filter == asset_type_filter::all)
+            return true;
+        if (filter == asset_type_filter::images) return is_image_file(path);
+        if (filter == asset_type_filter::models) return is_model_file(path);
+        if (filter == asset_type_filter::materials) return is_material_file(path);
+        if (filter == asset_type_filter::scenes) return is_scene_file(path);
+        if (filter == asset_type_filter::scripts) return is_lua_file(path);
+
+        const auto extension = lower_extension(path);
+        const bool shader = extension == ".glsl" || extension == ".vert" ||
+            extension == ".frag" || extension == ".geom" || extension == ".comp";
+        const bool audio = extension == ".wav" || extension == ".ogg" ||
+            extension == ".mp3" || extension == ".flac" || extension == ".opus";
+        if (filter == asset_type_filter::shaders) return shader;
+        if (filter == asset_type_filter::audio) return audio;
+        return !is_image_file(path) && !is_model_file(path) &&
+            !is_material_file(path) && !is_scene_file(path) && !is_lua_file(path) &&
+            !shader && !audio;
+    }
+
+    void apply_asset_filters() {
+        std::string query = m_asset_search;
+        std::transform(query.begin(), query.end(), query.begin(),
+            [](const unsigned char character) {
+                return static_cast<char>(std::tolower(character));
+            });
+        std::size_t visible_previews{};
+        for (const auto& [item, path] : m_asset_items) {
+            std::string filename = path.filename().string();
+            std::transform(filename.begin(), filename.end(), filename.begin(),
+                [](const unsigned char character) {
+                    return static_cast<char>(std::tolower(character));
+                });
+            const bool visible = matches_asset_type(path, m_asset_type) &&
+                (query.empty() || filename.find(query) != std::string::npos);
+            item->set_enable(visible);
+            if (visible && (is_image_file(path) || is_material_file(path)))
+                ++visible_previews;
+        }
+        if (m_preview_grid)
+            m_preview_grid->set_enable(visible_previews != 0);
+        if (m_file_area)
+            m_file_area->mark_layout_dirty();
     }
 
     static void clear_layout(bgui::linear& layout) {
@@ -1128,6 +1270,10 @@ private:
 
         m_refresh_requested = false;
         m_folder_targets.clear();
+        m_asset_items.clear();
+        m_asset_search_input = nullptr;
+        m_asset_type_picker = nullptr;
+        m_preview_grid = nullptr;
         clear_layout(*m_folder_sidebar);
         clear_layout(*m_file_area);
         if (m_filter == files_view_filter::all_files)
@@ -1164,7 +1310,7 @@ private:
         std::size_t& row_index
     ) {
         const bool expanded = m_expanded_directories.contains(directory);
-        auto& node = parent.add<bgui::tree>(directory_label(directory), .30f, expanded);
+        auto& node = parent.add<bgui::tree>(directory_label(directory), .32f, expanded);
         node.set_icon(directory == m_project_root ? "home" : "folder", 0.24f);
         node.children().style.layout.padding = bgui::vec4i{0};
         node.children().mark_style_dirty();
@@ -1230,7 +1376,7 @@ private:
             relative_directory.empty() || relative_directory == "."
                 ? "Projeto"
                 : relative_directory.generic_string(),
-            .30f
+            .32f
         );
         configure_label(path_label);
         path_label.add_class("editor-header");
@@ -1241,6 +1387,42 @@ private:
         });
         view.add_class("file-view-toggle");
         view.set_tooltip("Lista / Grade", "Alterna a apresentação dos arquivos sem mudar a pasta ou a seleção.");
+        if (m_filter == files_view_filter::all_files) {
+            auto& filters = m_file_area->add<bgui::linear>(bgui::orientation::horizontal);
+            filters.add_class("file-filter-toolbar");
+            filters.style.layout.require_mode(
+                bgui::mode::match_parent, bgui::mode::wrap_content
+            );
+            m_asset_search_input = &panel::add_input(
+                filters, m_asset_search, tr("Buscar assets..."), .32f
+            );
+            m_asset_search_input->add_class("file-asset-search");
+            m_asset_search_input->style.layout.require_mode(bgui::mode::stretch, bgui::mode::pixel);
+            m_asset_search_input->style.layout.require_height(bgui::mode::pixel, 28.f);
+            m_asset_search_input->style.layout.padding = bgui::vec4i{5, 2, 5, 2};
+            m_asset_search_input->set_tooltip(
+                tr("Buscar assets"), tr("Filtra pelo nome dos arquivos nesta pasta.")
+            );
+            static const std::vector<std::string> type_options{
+                "Todos os tipos", "Imagens", "Modelos 3D", "Materiais",
+                "Cenas", "Scripts", "Shaders", "Áudio", "Outros"
+            };
+            m_asset_type_picker = &filters.add<bgui::combo_box>(
+                type_options, .34f, static_cast<std::size_t>(m_asset_type)
+            );
+            m_asset_type_picker->add_class("file-asset-type-filter");
+            m_asset_type_picker->style.layout.require_size(150.f, 28.f);
+            m_asset_type_picker->style.layout.require_mode(
+                bgui::mode::pixel, bgui::mode::pixel
+            );
+            m_asset_type_picker->set_tooltip(
+                tr("Filtrar por tipo"), tr("Mostra apenas assets do tipo selecionado.")
+            );
+            m_asset_type_picker->set_on_change([this](const std::size_t index, const std::string&) {
+                m_asset_type = static_cast<asset_type_filter>(index);
+                apply_asset_filters();
+            });
+        }
         if (!m_asset_status.empty()) add_message(m_asset_status);
 
         std::error_code error;
@@ -1286,7 +1468,7 @@ private:
             item.add_class("file-folder-target");
             item.get_label().set_enable(false);
             item.add<bgui::icon>("folder", .27f).receives_input(false);
-            auto& label = item.add<bgui::text>(directory.filename().string(), .30f);
+            auto& label = item.add<bgui::text>(directory.filename().string(), .32f);
             label.receives_input(false);
             label.set_wrap(false);
             label.style.layout.require_mode(bgui::mode::stretch, bgui::mode::wrap_content);
@@ -1314,6 +1496,7 @@ private:
         bgui::grid* images = nullptr;
         if (!m_list_view && std::any_of(files.begin(), files.end(), has_thumbnail)) {
             images = &m_file_area->add<bgui::grid>(bgui::vec2i{112, 104}, bgui::vec2i{6, 6});
+            m_preview_grid = images;
             images->add_class("file-image-grid");
             images->add_class("file-grid-surface-hidden");
             images->receives_input(false);
@@ -1344,6 +1527,7 @@ private:
             item.context_options = [this, file]() {
                 context_actions actions{
                     {"Abrir / Editar", [this, file]() { select_file(file); }},
+                    {"Renomear arquivo...", [this, file]() { show_rename_dialog(file); }},
                     {"Duplicar arquivo", [this, file]() {
                         try {
                             if (m_can_modify_files && !m_can_modify_files()) throw std::runtime_error("Pare a execução antes de duplicar arquivos.");
@@ -1368,7 +1552,7 @@ private:
             }
             auto& label = item.add<bgui::text>(
                 file.filename().string(),
-                .30f
+                .32f
             );
             label.receives_input(false);
             label.set_wrap(false);
@@ -1386,7 +1570,10 @@ private:
             );
             if (m_list_view) item.style.layout.require_height(bgui::mode::pixel, 28.f);
             item.style.layout.padding = bgui::vec4i{5, 3, 5, 3};
+            if (m_filter == files_view_filter::all_files)
+                m_asset_items.emplace_back(&item, file);
         }
+        apply_asset_filters();
     }
 
     void select_file(const std::filesystem::path& file) {
@@ -1457,6 +1644,7 @@ private:
             {"Novo material...", [this]() { show_new_material_dialog(); }},
             {"Novo shader GLSL...", [this]() { show_new_shader_dialog(); }},
             {"Novo script Lua...", [this]() { show_new_script_dialog(); }},
+            {"Nova função global...", [this]() { show_new_function_dialog(); }},
             {m_import_another_copy
                 ? "Importar outra cópia: ativado"
                 : "Importar outra cópia: desativado",
@@ -1636,6 +1824,39 @@ void main() {
         }).add_class("cancel-new-script");
     }
 
+    void show_new_function_dialog() {
+        if (m_new_asset_modal || m_project_root.empty()) return;
+        const auto project = m_project_root;
+        auto& modal = bgui::get_layout().add<bgui::modal, bgui::layer::overlay>();
+        m_new_asset_modal = &modal;
+        modal.add<bgui::text>(tr("Nome do arquivo de funções do projeto"), .30f);
+        auto& filename = panel::add_input(modal.content(), m_new_function_name, "NewFunction.bfunc", .30f);
+        filename.add_class("new-project-function-name");
+        modal.set_confirmation_text(tr("Criar"));
+        modal.set_on_confirm([this, input = &filename, project]() {
+            m_new_asset_modal = nullptr;
+            m_new_function_name = input->get_buffer();
+            if (project != m_project_root || (m_can_modify_files && !m_can_modify_files())) {
+                m_asset_status = "O projeto mudou ou está em execução. Criação cancelada.";
+                return;
+            }
+            std::filesystem::path created;
+            std::string error;
+            if (create_project_function_file(project, m_new_function_name, created, error)) {
+                m_selected_file = created;
+                m_asset_status = "Arquivo .bfunc criado em funcs/.";
+                open_document(created);
+            } else {
+                m_asset_status = error;
+            }
+            request_refresh();
+        });
+        modal.add<bgui::button>(tr("Cancelar"), .30f, [this, surface = &modal]() {
+            if (m_new_asset_modal == surface) m_new_asset_modal = nullptr;
+            bgui::add_function([surface]() { bgui::get_layout().remove(surface); });
+        }).add_class("cancel-new-function");
+    }
+
     void confirm_file_delete(const std::filesystem::path& file, std::function<void()> removed = {}) {
         if (m_delete_modal) return;
         if (m_can_modify_files && !m_can_modify_files()) {
@@ -1645,7 +1866,7 @@ void main() {
         auto& modal = bgui::get_layout().add<bgui::modal, bgui::layer::overlay>();
         m_delete_modal = &modal;
         modal.add<bgui::text>("Excluir definitivamente “" + file.lexically_relative(m_project_root).generic_string() + "”?", .30f);
-        modal.add<bgui::text>(tr("Esta ação não pode ser desfeita. Alterações não salvas serão descartadas. Referências ao arquivo poderão ficar ausentes."), .30f);
+        modal.add<bgui::text>(tr("Esta ação não pode ser desfeita. As referências ao arquivo serão removidas automaticamente; alterações não salvas serão descartadas."), .30f);
         modal.set_confirmation_text(tr("Excluir definitivamente"));
         modal.set_on_confirm([this, file, project=m_project_root, removed]() {
             m_delete_modal = nullptr;

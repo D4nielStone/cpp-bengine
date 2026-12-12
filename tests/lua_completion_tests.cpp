@@ -1,4 +1,6 @@
 #include <gtest/gtest.h>
+#include <chrono>
+#include <thread>
 #include <tuple>
 #include "lua_inputbox.hpp"
 using editor::ui::complete_lua;
@@ -58,8 +60,9 @@ TEST(LuaCompletion, KeyboardAcceptEscapeAndUndo) {
     auto& io = bgui::get_context();
     io.m_input_map.clear();
     io.m_char_buffer.clear();
-    editor::ui::lua_inputbox input("Input.Get");
+    editor::ui::lua_inputbox input("Input");
     input.set_focused(true);
+    io.m_char_buffer = ".";
     input.on_update();
     io.m_input_map[bgui::input_key::down] = bgui::input_action::press;
     input.on_update();
@@ -73,14 +76,14 @@ TEST(LuaCompletion, KeyboardAcceptEscapeAndUndo) {
     io.m_input_map[bgui::input_key::left_control] = bgui::input_action::press;
     io.m_input_map[bgui::input_key::z] = bgui::input_action::press;
     input.on_update();
-    EXPECT_EQ(input.get_buffer(), "Input.Get");
+    EXPECT_EQ(input.get_buffer(), "Input.");
     io.m_input_map.clear();
     io.m_input_map[bgui::input_key::escape] = bgui::input_action::press;
     input.on_update();
     io.m_input_map[bgui::input_key::escape] = bgui::input_action::none;
     io.m_input_map[bgui::input_key::tab] = bgui::input_action::press;
     input.on_update();
-    EXPECT_EQ(input.get_buffer(), "Input.Get\t");
+    EXPECT_EQ(input.get_buffer(), "Input.\t");
     io.m_input_map.clear();
 }
 
@@ -89,8 +92,9 @@ TEST(LuaCompletion, MouseAcceptanceRestoresTypingFocus) {
     auto& io = bgui::get_context();
     io.m_input_map.clear();
     io.m_char_buffer.clear();
-    auto& input = bgui::get_layout().add<editor::ui::lua_inputbox>("Debug.");
+    auto& input = bgui::get_layout().add<editor::ui::lua_inputbox>("Debug");
     bgui::focus_keyboard(input);
+    io.m_char_buffer = ".";
     input.on_update();
     auto& overlay = input.get_elements()[bgui::layer::overlay];
     ASSERT_EQ(overlay.size(), 1u);
@@ -100,6 +104,16 @@ TEST(LuaCompletion, MouseAcceptanceRestoresTypingFocus) {
     ASSERT_EQ(options.size(), 1u);
     auto* button = dynamic_cast<bgui::button*>(options.front().get());
     ASSERT_NE(button, nullptr);
+    auto& button_children = button->get_elements()[bgui::layer::base];
+    ASSERT_EQ(button_children.size(), 3u);
+    EXPECT_NE(dynamic_cast<bgui::icon*>(button_children[1].get()), nullptr);
+    auto* content = dynamic_cast<bgui::linear*>(button_children[2].get());
+    ASSERT_NE(content, nullptr);
+    auto& content_children = content->get_elements()[bgui::layer::base];
+    ASSERT_EQ(content_children.size(), 3u);
+    auto* documentation = dynamic_cast<bgui::text*>(content_children[2].get());
+    ASSERT_NE(documentation, nullptr);
+    EXPECT_NE(documentation->get_buffer().find("console"), std::string::npos);
     bgui::clear_keyboard_focus();
     button->on_released();
     bgui::on_update();
@@ -196,6 +210,7 @@ TEST(LuaCompletion, GlobalSymbolsAndNewComponentMembers) {
             {"local c = gameObject:GetComponent('Camera')\nc.fogD", "fogDensity"},
             {"local h = gameObject:AddHUD()\nh:A", "Add"},
             {"local h = gameObject:GetComponent('HUD')\nh.c", "count"},
+            {"local h = gameObject:GetComponent('HUD')\nh:Rem", "Remove"},
             {"local h = gameObject:AddHUD()\nlocal b = h:Add('button', 'OK')\nb:Con", "ConsumeClick"},
             {"local c = Color(1,1,1,1)\nc.r", "r"}}) {
         const auto result = complete_lua(source, source.size());
@@ -318,6 +333,129 @@ TEST(LuaCompletion, ProjectGlobalsAndLexicalScope) {
     EXPECT_EQ(local->symbols.at("health").kind, "local");
     EXPECT_EQ(local->symbols.at("health").detail, "5");
     EXPECT_FALSE(local->symbols.contains("hidden"));
+}
+
+TEST(LuaCompletion, ProjectFunctionFileSignaturesAreSuggested) {
+    const std::string source = "-- changes to a scene\nfunction fade_to_scene(camera, path, duration) end";
+    const auto project = editor::ui::declared_lua_symbols(source,
+        editor::ui::mask_lua(source, source.size()).code, source.size(), true);
+    const auto completion = complete_lua("fade_to_", 8, project);
+    ASSERT_TRUE(completion);
+    EXPECT_EQ(completion->members, (std::vector<std::string>{"fade_to_scene"}));
+    EXPECT_EQ(completion->symbols.at("fade_to_scene").detail, "(camera, path, duration)");
+    EXPECT_EQ(completion->description("fade_to_scene"), "changes to a scene");
+}
+
+TEST(LuaCompletion, RefreshesProjectSymbolsWhileTheCursorIsIdle) {
+    bgui::scoped_interface ui_scope;
+    auto& io = bgui::get_context();
+    io.m_input_map.clear();
+    editor::ui::lua_symbols project;
+    editor::ui::lua_inputbox input("fade_to_",
+        [](const std::string& text) { return text; },
+        [&project] { return project; });
+    input.set_focused(true);
+    input.on_update();
+    auto& overlay = input.get_elements()[bgui::layer::overlay];
+    ASSERT_EQ(overlay.size(), 1u);
+    auto* popup = overlay.front()->as_layout();
+    ASSERT_NE(popup, nullptr);
+    EXPECT_FALSE(popup->is_enabled());
+    project["fade_to_scene"] = {"function ", "(camera, path)", "Shared scene transition"};
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    input.on_update();
+    EXPECT_FALSE(popup->is_enabled());
+    EXPECT_EQ(input.get_buffer(), "fade_to_");
+    io.m_input_map.clear();
+}
+
+TEST(LuaCompletion, PopupRequiresTypingMemberOperatorAndCursorMovementDoesNotOpenIt) {
+    bgui::scoped_interface ui_scope;
+    auto& io = bgui::get_context();
+    io.m_input_map.clear();
+    io.m_char_buffer.clear();
+    editor::ui::lua_inputbox input("Input");
+    input.set_focused(true);
+    input.on_update();
+    auto& overlay = input.get_elements()[bgui::layer::overlay];
+    ASSERT_EQ(overlay.size(), 1u);
+    auto* popup = overlay.front()->as_layout();
+    ASSERT_NE(popup, nullptr);
+    EXPECT_FALSE(popup->is_enabled());
+
+    io.m_char_buffer = ".";
+    input.on_update();
+    EXPECT_TRUE(popup->is_enabled());
+    EXPECT_EQ(input.get_buffer(), "Input.");
+
+    auto& options = popup->get_elements()[bgui::layer::base];
+    ASSERT_FALSE(options.empty());
+    auto* button = dynamic_cast<bgui::button*>(options.front().get());
+    ASSERT_NE(button, nullptr);
+    button->on_mouse_hover();
+    EXPECT_EQ(input.get_buffer(), "Input.");
+    EXPECT_TRUE(popup->is_enabled());
+
+    io.m_char_buffer.clear();
+    io.m_input_map[bgui::input_key::left] = bgui::input_action::press;
+    input.on_update();
+    EXPECT_FALSE(popup->is_enabled());
+    io.m_input_map.clear();
+
+    editor::ui::lua_inputbox method("transform");
+    method.set_focused(true);
+    method.on_update();
+    io.m_char_buffer = ":";
+    method.on_update();
+    auto& method_overlay = method.get_elements()[bgui::layer::overlay];
+    ASSERT_EQ(method_overlay.size(), 1u);
+    ASSERT_NE(method_overlay.front()->as_layout(), nullptr);
+    EXPECT_TRUE(method_overlay.front()->is_enabled());
+}
+
+TEST(LuaCompletion, PopupAppearsForKnownTypedPrefixAndHasLimitedHeight) {
+    bgui::scoped_interface ui_scope;
+    auto& io = bgui::get_context();
+    io.m_input_map.clear();
+    io.m_char_buffer.clear();
+
+    editor::ui::lua_inputbox input("");
+    input.set_focused(true);
+    io.m_char_buffer = "I";
+    input.on_update();
+    EXPECT_EQ(input.get_buffer(), "I");
+    auto& overlay = input.get_elements()[bgui::layer::overlay];
+    ASSERT_EQ(overlay.size(), 1u);
+    auto* popup = overlay.front()->as_layout();
+    ASSERT_NE(popup, nullptr);
+    EXPECT_TRUE(popup->is_enabled());
+    EXPECT_FALSE(popup->get_elements()[bgui::layer::base].empty());
+
+    io.m_char_buffer.clear();
+    editor::ui::lua_inputbox many("gameObject");
+    many.set_focused(true);
+    many.set_final_rect(0, 0, 500, 700);
+    io.m_char_buffer = ".";
+    many.on_update();
+    many.arrange();
+    auto& many_overlay = many.get_elements()[bgui::layer::overlay];
+    ASSERT_EQ(many_overlay.size(), 1u);
+    auto* many_popup = many_overlay.front()->as_layout();
+    ASSERT_NE(many_popup, nullptr);
+    ASSERT_GT(many_popup->get_elements()[bgui::layer::base].size(), 4u);
+    EXPECT_EQ(many_popup->processed_height(), static_cast<int>(196 * bgui::get_global_scale()));
+
+    io.m_char_buffer.clear();
+    editor::ui::lua_inputbox unknown("");
+    unknown.set_focused(true);
+    io.m_char_buffer = "q";
+    unknown.on_update();
+    auto& unknown_overlay = unknown.get_elements()[bgui::layer::overlay];
+    ASSERT_EQ(unknown_overlay.size(), 1u);
+    ASSERT_NE(unknown_overlay.front()->as_layout(), nullptr);
+    EXPECT_FALSE(unknown_overlay.front()->is_enabled());
+    io.m_char_buffer.clear();
+    io.m_input_map.clear();
 }
 
 TEST(LuaCompletion, WorkspaceShortcutLeavesLuaAndPlainTextIntact) {

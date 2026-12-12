@@ -426,6 +426,7 @@ void register_types(sol::state& lua) {
             }),
         "count", sol::property([](const hud& h) { return h.elements.size(); }),
         "Find", &hud::find,
+        "Remove", &hud::remove,
         "Get", sol::overload([](const hud& h, int index) -> std::shared_ptr<hud_element> {
             return index >= 0 && static_cast<size_t>(index) < h.elements.size()
                 ? h.elements[index] : nullptr;

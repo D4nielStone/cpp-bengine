@@ -17,6 +17,7 @@ que a contém. A implementação de referência está em
 
 8. [Variáveis compartilhadas e uniforms GLSL](./globals-and-shaders.md)
 9. [Efeitos visuais com GLSL e Lua](./visual-effects.md)
+10. [Funções Lua compartilhadas do projeto (`.bfunc`)](./project-functions.md)
 
 ## Índice rápido da API
 

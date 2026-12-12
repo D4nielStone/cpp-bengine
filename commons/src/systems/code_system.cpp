@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <map>
 #include <unordered_set>
 
 namespace commons {
@@ -17,19 +18,26 @@ code_system::script_state& code_system::initialize(
     if (!state.instance.expired())
         return state;
 
-    state = {script, false};
+    state = {script, false, false};
     try {
         script->setup(m_physics_world);
     } catch (const sol::error& error) {
         state.failed = true;
-        script_log::instance().write(id, std::string("Initialization failed: ") + error.what());
+        state.initialization_failed = true;
+        script_log::instance().write(
+            id,
+            std::string("Initialization failed: ") + error.what(),
+            script_log_level::error
+        );
     }
     return state;
 }
 
 void code_system::setup(const std::shared_ptr<ecs>& registry) {
     m_scripts.clear();
+    m_project_functions.clear();
     m_last_update = std::chrono::steady_clock::now();
+    m_next_project_function_scan = {};
     if (!registry)
         return;
 
@@ -48,6 +56,64 @@ void code_system::setup(const std::shared_ptr<ecs>& registry) {
             initialize(script, id);
         }
     });
+    for (const auto& [instance, state] : m_scripts) {
+        (void)instance;
+        const auto script = state.instance.lock();
+        if (!script || script->asset_root.empty()) continue;
+        const auto root = std::filesystem::path(script->asset_root).lexically_normal().generic_string();
+        if (m_project_functions.contains(root)) continue;
+        auto& snapshot = m_project_functions[root];
+        snapshot.ready = code::read_project_function_sources(root, snapshot.sources, snapshot.error);
+    }
+}
+
+void code_system::refresh_project_functions() {
+    std::map<std::string, std::vector<std::pair<std::shared_ptr<code>, std::uint32_t>>> scripts_by_root;
+    for (const auto& [instance, state] : m_scripts) {
+        (void)instance;
+        const auto script = state.instance.lock();
+        if (!script || script->asset_root.empty()) continue;
+        scripts_by_root[std::filesystem::path(script->asset_root).lexically_normal().generic_string()]
+            .emplace_back(script, script->my_object);
+    }
+
+    for (const auto& [root, scripts] : scripts_by_root) {
+        auto& current = m_project_functions[root];
+        code::project_function_sources sources;
+        std::string error;
+        if (!code::read_project_function_sources(root, sources, error)) {
+            if (current.error != error && !scripts.empty())
+                script_log::instance().write(scripts.front().second,
+                    "Could not scan project functions: " + error,
+                    script_log_level::error);
+            current.error = std::move(error);
+            continue;
+        }
+        if (current.ready && current.sources == sources) {
+            current.error.clear();
+            continue;
+        }
+        current.sources = sources;
+        current.ready = true;
+        current.error.clear();
+        for (const auto& [script, id] : scripts) {
+            auto& state = m_scripts[script.get()];
+            if (state.initialization_failed) {
+                state.instance.reset();
+                state.failed = false;
+                state.initialization_failed = false;
+                initialize(script, id);
+                continue;
+            }
+            if (state.failed) continue;
+            if (!script->load_project_functions(sources, error))
+                script_log::instance().write(
+                    id,
+                    "Project function reload failed: " + error,
+                    script_log_level::error
+                );
+        }
+    }
 }
 
 void code_system::update(const std::shared_ptr<ecs>& registry) {
@@ -64,6 +130,10 @@ void code_system::update(const std::shared_ptr<ecs>& registry) {
               0.1f
           );
     m_last_update = now;
+    if (now >= m_next_project_function_scan) {
+        m_next_project_function_scan = now + std::chrono::milliseconds(250);
+        refresh_project_functions();
+    }
 
     std::unordered_set<const code*> present;
     registry->cada<code>(
@@ -92,7 +162,12 @@ void code_system::update(const std::shared_ptr<ecs>& registry) {
                     script->update();
                 } catch (const sol::error& error) {
                     state.failed = true;
-                    script_log::instance().write(id, std::string("Update failed: ") + error.what());
+                    state.initialization_failed = false;
+                    script_log::instance().write(
+                        id,
+                        std::string("Update failed: ") + error.what(),
+                        script_log_level::error
+                    );
                 }
             }
         }

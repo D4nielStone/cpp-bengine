@@ -7,9 +7,24 @@ param(
     [string]$Workspace,
     [ValidateSet("folder", "single")][string]$Format = "folder",
     [string]$RuntimeTemplate,
-    [string]$Packager
+    [string]$Packager,
+    [switch]$AllowBuild
 )
 $ErrorActionPreference = "Stop"
+function Get-AbsolutePath([string]$Path) {
+    if (-not $Path) { return "" }
+    return [System.IO.Path]::GetFullPath($Path)
+}
+$RepositoryRoot = Get-AbsolutePath $RepositoryRoot
+$BuildDirectory = Get-AbsolutePath $BuildDirectory
+$ProgressFile = Get-AbsolutePath $ProgressFile
+$ProjectFile = Get-AbsolutePath $ProjectFile
+if ($Workspace) { $Workspace = Get-AbsolutePath $Workspace }
+if ($RuntimeTemplate) { $RuntimeTemplate = Get-AbsolutePath $RuntimeTemplate }
+if ($Packager -and ($Packager.Contains("/") -or $Packager.Contains("\") -or
+        (Test-Path -LiteralPath $Packager -PathType Leaf))) {
+    $Packager = Get-AbsolutePath $Packager
+}
 if (-not $Workspace) {
     $key = "$RepositoryRoot|$ProjectFile|$BuildDirectory|$Target"
     $sha = [System.Security.Cryptography.SHA256]::Create()
@@ -44,7 +59,7 @@ if ($Target -eq "linux") {
     $template = if ($RuntimeTemplate) { Convert-ToWslPath $RuntimeTemplate } else { "" }
     $linuxEnvironment = @()
     if ($env:BENGINE_WSL_PACKAGER) { $linuxEnvironment += "BENGINE_PACKAGER=$env:BENGINE_WSL_PACKAGER" }
-    if ($env:BENGINE_EXPORT_ALLOW_BUILD -eq "1") { $linuxEnvironment += "BENGINE_EXPORT_ALLOW_BUILD=1" }
+    if ($AllowBuild -or $env:BENGINE_EXPORT_ALLOW_BUILD -eq "1") { $linuxEnvironment += "BENGINE_EXPORT_ALLOW_BUILD=1" }
     if ($linuxEnvironment.Count -gt 0) { $linuxEnvironment = @("env") + $linuxEnvironment }
     & $wsl.Source --exec @linuxEnvironment bash "$repo/scripts/platform_build.sh" linux $repo $output $progress $project $work $Format $template
     exit $LASTEXITCODE
@@ -56,7 +71,7 @@ function Invoke-Checked([string]$Program, [string[]]$Arguments) {
 [System.IO.File]::WriteAllText($ProgressFile, "1|Preparing game export...`n")
 if (-not $Packager) { $Packager = $env:BENGINE_PACKAGER }
 if (-not $Packager) {
-    if ($env:BENGINE_EXPORT_ALLOW_BUILD -ne "1" -or $env:BENGINE_PORTABLE -eq "1") {
+    if ((-not $AllowBuild -and $env:BENGINE_EXPORT_ALLOW_BUILD -ne "1") -or $env:BENGINE_PORTABLE -eq "1") {
         Stop-MissingPrecompiled "The precompiled game packager is required. Supply -Packager or set BENGINE_PACKAGER."
     }
     $hostBuild = Join-Path $Workspace "packager"
@@ -109,7 +124,7 @@ if ($RuntimeTemplate) {
         }
     }
     if (-not $template) {
-        if ($env:BENGINE_EXPORT_ALLOW_BUILD -ne "1" -or $env:BENGINE_PORTABLE -eq "1") {
+        if ((-not $AllowBuild -and $env:BENGINE_EXPORT_ALLOW_BUILD -ne "1") -or $env:BENGINE_PORTABLE -eq "1") {
             Stop-MissingPrecompiled "No compatible precompiled runtime for windows/$Format. Choose folder export for the host platform or supply a matching template."
         }
         $template = Join-Path $cache "windows/$Format/$key"

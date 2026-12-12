@@ -181,6 +181,22 @@ TEST_F(EditorScriptTest, AttachIsRelativeUndoableAndDoesNotExecuteUserCode) {
     EXPECT_TRUE(context->registry->validate_invariants());
 }
 
+TEST_F(EditorScriptTest, CreatesProjectFunctionFilesInFuncsFolder) {
+    std::filesystem::path created;
+    std::string error;
+    ASSERT_TRUE(editor::ui::create_project_function_file(folder, "Fade", created, error)) << error;
+    EXPECT_EQ(created, folder / "funcs" / "Fade.bfunc");
+    std::ifstream input(created);
+    EXPECT_NE(std::string(std::istreambuf_iterator<char>(input), {}).find("Project-wide Lua functions"),
+        std::string::npos);
+    EXPECT_FALSE(editor::ui::create_project_function_file(folder, "../outside", created, error));
+    EXPECT_NE(error.find("file name"), std::string::npos);
+    EXPECT_FALSE(editor::ui::create_project_function_file(folder, "Invalid.lua", created, error));
+    EXPECT_NE(error.find(".bfunc"), std::string::npos);
+    EXPECT_FALSE(editor::ui::create_project_function_file(folder, "Fade.bfunc", created, error));
+    EXPECT_NE(error.find("already exists"), std::string::npos);
+}
+
 TEST_F(EditorScriptTest, InvalidOrLockedDropPreservesExistingScriptAndHistory) {
     auto entity = context->registry->create();
     const auto valid = folder / "valid.lua";

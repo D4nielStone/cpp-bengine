@@ -53,6 +53,45 @@ inline bool create_lua_script(const std::filesystem::path& directory,
     return true;
 }
 
+inline bool create_project_function_file(const std::filesystem::path& project_root,
+    std::string name, std::filesystem::path& created, std::string& error) {
+    error.clear();
+    created.clear();
+    if (project_root.empty() || name.empty() || name.find_first_of("/\\<>:\"|?*") != std::string::npos ||
+        name == "." || name == ".." ||
+        std::all_of(name.begin(), name.end(), [](unsigned char c) { return std::isspace(c); })) {
+        error = "Choose a file name inside the project.";
+        return false;
+    }
+    std::filesystem::path filename(name);
+    if (!filename.has_extension()) filename += ".bfunc";
+    if (filename.extension() != ".bfunc") {
+        error = "Project functions must use the .bfunc extension.";
+        return false;
+    }
+    const auto directory = project_root / "funcs";
+    std::error_code ec;
+    std::filesystem::create_directories(directory, ec);
+    if (ec) {
+        error = "Could not create the project functions folder: " + ec.message();
+        return false;
+    }
+    const auto path = directory / filename;
+    if (std::filesystem::exists(path, ec) || ec) {
+        error = "This file already exists or cannot be accessed.";
+        return false;
+    }
+    std::ofstream stream(path, std::ios::binary);
+    stream << "-- Project-wide Lua functions are available to every project script.\n";
+    stream.close();
+    if (!stream) {
+        error = "Could not create the project function file.";
+        return false;
+    }
+    created = path;
+    return true;
+}
+
 inline bool attach_lua_script(const std::shared_ptr<editor_context>& context,
     editor_context::entity_id id, const std::filesystem::path& requested, std::string& error, std::optional<std::size_t> replace = std::nullopt) {
     error.clear();

@@ -19,6 +19,7 @@ inline constexpr std::array lua_script_templates{
 -- Compartilhe valores com Globals.Set("pontos", 0) e Globals.Get("pontos").
 -- camera:SetUniform("intensity", "float", 1) configura filtros GLSL.
 -- camera.postProcessPasses = {"shaders/ps1.frag"} adiciona passes após o filtro base.
+-- HUD:Remove(id) remove um elemento e seus descendentes.
 -- Renderer:ConfigureFoliage([[{"density":16,"seed":1,"species":[0]}]]) cria campo GPU (malhas base zero).
 -- Renderer:ClearFoliage() restaura renderização comum. Veja docs/lua-api/foliage.md.
 -- Renderer:SetInstances(1, {{position = Vector3(0, 0, 0)}}) cria instâncias na primeira malha.
@@ -34,6 +35,7 @@ function update() end
 -- Time.Wait(0) aguarda o próximo quadro em setup ou update.
 -- Globals.Set/Get compartilham valores entre scripts da cena.
 -- A câmera aceita postProcessShader, postProcessPasses e SetUniform(nome, tipo, valor).
+-- HUD:Remove(id) remove um elemento e seus descendentes.
 -- Renderer:ConfigureFoliage(json) cria campos GPU; ClearFoliage() restaura a malha.
 -- Configure player no campo com o ID properties.player para interação GPU.
 -- Veja Foliage e os exemplos de grama na Referência da API.

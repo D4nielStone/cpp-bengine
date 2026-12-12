@@ -75,19 +75,19 @@ inline bool instantiate_prefab(const std::shared_ptr<editor_context>& context,
             const auto old_parent = old_transform->parent_id;
             const auto old_world = old_transform->get_world_model_matrix();
             const auto old_name = context->entity_names.contains(root) ? context->entity_names.at(root) : std::string{"Entity"};
-            const bool old_hidden = context->hidden_entities.contains(root);
-            const bool old_locked = context->locked_entities.contains(root);
+            const bool root_was_hidden = context->hidden_entities.contains(root);
+            const bool root_was_locked = context->locked_entities.contains(root);
 
             std::unordered_map<std::uint32_t, std::unordered_map<commons::component::mask, std::shared_ptr<commons::component>>> old_entities;
             std::unordered_map<std::uint32_t, commons::component::mask> old_masks;
             std::unordered_map<std::uint32_t, std::string> old_names;
-            std::unordered_set<std::uint32_t> old_hidden, old_locked;
+            std::unordered_set<std::uint32_t> previously_hidden, previously_locked;
             for (const auto id : descendants) {
                 old_entities[id] = context->registry->entities.at(id);
                 old_masks[id] = context->registry->mascaras.at(id);
                 if (context->entity_names.contains(id)) old_names[id] = context->entity_names.at(id);
-                if (context->hidden_entities.contains(id)) old_hidden.insert(id);
-                if (context->locked_entities.contains(id)) old_locked.insert(id);
+                if (context->hidden_entities.contains(id)) previously_hidden.insert(id);
+                if (context->locked_entities.contains(id)) previously_locked.insert(id);
                 context->registry->remove(id);
                 context->entity_names.erase(id);
                 context->hidden_entities.erase(id);
@@ -103,8 +103,8 @@ inline bool instantiate_prefab(const std::shared_ptr<editor_context>& context,
                     context->registry->live_entities.insert(id);
                 }
                 context->entity_names.insert(old_names.begin(), old_names.end());
-                context->hidden_entities.insert(old_hidden.begin(), old_hidden.end());
-                context->locked_entities.insert(old_locked.begin(), old_locked.end());
+                context->hidden_entities.insert(previously_hidden.begin(), previously_hidden.end());
+                context->locked_entities.insert(previously_locked.begin(), previously_locked.end());
                 context->prefab_instances[root] = std::filesystem::absolute(path).lexically_normal();
                 context->selected_entity = root;
                 return false;
@@ -121,14 +121,15 @@ inline bool instantiate_prefab(const std::shared_ptr<editor_context>& context,
             glm::vec4 perspective;
             glm::quat rotation;
             if (glm::decompose(old_world, scale, rotation, position, skew, perspective)) {
-                new_transform->set_position(position);
-                new_transform->set_rotation(glm::degrees(glm::eulerAngles(rotation)));
-                new_transform->set_scale(scale);
+                const auto euler = glm::degrees(glm::eulerAngles(rotation));
+                new_transform->set_position({position.x, position.y, position.z});
+                new_transform->set_rotation({euler.x, euler.y, euler.z});
+                new_transform->set_scale({scale.x, scale.y, scale.z});
             }
             context->entity_names[new_root] = old_name;
             context->registry->entity_names[new_root] = old_name;
-            if (old_hidden) context->hidden_entities.insert(new_root);
-            if (old_locked) context->locked_entities.insert(new_root);
+            if (root_was_hidden) context->hidden_entities.insert(new_root);
+            if (root_was_locked) context->locked_entities.insert(new_root);
             context->prefab_instances[new_root] = std::filesystem::absolute(path).lexically_normal();
 
             std::unordered_map<std::uint32_t, std::unordered_map<commons::component::mask, std::shared_ptr<commons::component>>> new_entities;
@@ -156,7 +157,7 @@ inline bool instantiate_prefab(const std::shared_ptr<editor_context>& context,
 
             std::weak_ptr<editor_context> weak = context;
             const auto source = std::filesystem::absolute(path).lexically_normal();
-            context->record_action([weak, old_entities, old_masks, old_names, old_hidden, old_locked,
+            context->record_action([weak, old_entities, old_masks, old_names, previously_hidden, previously_locked,
                                     old_root = root, new_descendants, source]() {
                 if (auto context = weak.lock()) {
                     for (const auto id : new_descendants) {
@@ -172,8 +173,8 @@ inline bool instantiate_prefab(const std::shared_ptr<editor_context>& context,
                         context->registry->live_entities.insert(id);
                     }
                     context->entity_names.insert(old_names.begin(), old_names.end());
-                    context->hidden_entities.insert(old_hidden.begin(), old_hidden.end());
-                    context->locked_entities.insert(old_locked.begin(), old_locked.end());
+                    context->hidden_entities.insert(previously_hidden.begin(), previously_hidden.end());
+                    context->locked_entities.insert(previously_locked.begin(), previously_locked.end());
                     context->prefab_instances[old_root] = source;
                     context->selected_entity = old_root;
                 }

@@ -162,8 +162,8 @@ class PlatformBuildTests(unittest.TestCase):
             self.assertFalse((root / "runtime-count").exists())
             result = subprocess.run(["sh", str(REPO / "scripts/platform_build.sh"), "linux",
                                      str(REPO), str(output), str(progress),
-                                     str(project / "project.bengine"), str(workspace)],
-                                    env=dict(env, BENGINE_EXPORT_ALLOW_BUILD="1"), capture_output=True, text=True)
+                                     str(project / "project.bengine"), str(workspace), "folder", "", "", "1"],
+                                    env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             game = output / "linux"
             self.assertTrue((game / "game.json").is_file())
@@ -184,8 +184,13 @@ class PlatformBuildTests(unittest.TestCase):
             metadata.write_text("[Dolphin]\nViewMode=1\n")
             bundled = root / "bundled"
             shutil.copytree(root / "templates", bundled)
-            result = subprocess.run(export + [str(other_output), str(progress), str(other_project / "project.bengine"),
-                str(root / "second workspace"), "folder", "", str(workspace / "packager/game_packager")],
+            caller = root / "unrelated caller directory"
+            caller.mkdir()
+            relative = lambda path: os.path.relpath(path, caller)
+            result = subprocess.run(export + [relative(other_output), relative(progress),
+                relative(other_project / "project.bengine"), relative(root / "second workspace"),
+                "folder", "", relative(workspace / "packager/game_packager")],
+                cwd=caller,
                 env=dict(env, BENGINE_EXPORT_TEMPLATES=str(bundled)), capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn(f"Using precompiled runtime template: {bundled}", result.stdout)
@@ -294,12 +299,12 @@ class PlatformBuildTests(unittest.TestCase):
             env = dict(os.environ, PATH=str(commands) + os.pathsep + os.environ["PATH"],
                        VCPKG_ROOT=str(commands), BENGINE_TEMPLATE_CACHE=str(root / "templates"),
                        BUILD_TEST_LOG=str(host_log), LOCALAPPDATA=str(root / "localappdata"),
-                       BENGINE_EXPORT_ALLOW_BUILD="1")
+                       BENGINE_EXPORT_ALLOW_BUILD="0")
             result = subprocess.run([pwsh, "-NoLogo", "-NoProfile", "-File",
                 str(REPO / "scripts/platform_build.ps1"), "-Target", "windows",
                 "-RepositoryRoot", str(REPO), "-BuildDirectory", str(output),
                 "-ProgressFile", str(workspace / "progress"),
-                "-ProjectFile", str(project / "project.bengine")],
+                "-ProjectFile", str(project / "project.bengine"), "-AllowBuild"],
                 env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("zlib:x64-windows-static", host_log.read_text())
@@ -334,12 +339,13 @@ class PlatformBuildTests(unittest.TestCase):
                                      "-BuildDirectory", str(root / "output with spaces"),
                                      "-ProgressFile", str(root / "progress"),
                                      "-ProjectFile", str(root / "project.bengine"),
-                                     "-Workspace", str(root / "workspace")],
+                                     "-Workspace", str(root / "workspace"), "-AllowBuild"],
                                     env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 23, result.stdout + result.stderr)
             args = log.read_text().splitlines()
-            self.assertEqual(args[:3], ["--exec", "bash", str(REPO / "scripts/platform_build.sh")])
-            self.assertEqual(args[3:], ["linux", str(REPO), str(root / "output with spaces"),
+            self.assertEqual(args[:5], ["--exec", "env", "BENGINE_EXPORT_ALLOW_BUILD=1",
+                                        "bash", str(REPO / "scripts/platform_build.sh")])
+            self.assertEqual(args[5:], ["linux", str(REPO), str(root / "output with spaces"),
                                        str(root / "progress"), str(root / "project.bengine"),
                                        str(root / "workspace"), "folder", ""])
 

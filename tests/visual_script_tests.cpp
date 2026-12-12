@@ -137,6 +137,22 @@ TEST(VisualLua, MathLerpCommandsExposeNumericAndVectorArguments) {
     }
 }
 
+TEST(VisualLua, HudRemoveCommandExposesAnElementId) {
+    const auto& catalog = vl::commands();
+    const auto remove = std::find_if(catalog.begin(), catalog.end(),
+        [](const auto& command) { return command.title == "Remover elemento e descendentes"; });
+    ASSERT_NE(remove, catalog.end());
+    EXPECT_EQ(remove->source,
+        "local resultado = gameObject:GetComponent(\"HUD\"):Remove(\"widget_1\")");
+    EXPECT_EQ(remove->arguments, (std::vector<std::string>{"ID"}));
+
+    vl::document document;
+    document.load(remove->source + "\n");
+    ASSERT_EQ(document.blocks().size(), 1u);
+    std::string error;
+    EXPECT_TRUE(vl::validate(document.source(), error)) << error;
+}
+
 TEST(VisualLua, MoveExposesTargetAndThreeIndependentCoordinates) {
     const std::string source="  gameObject.transform:Translate(Vector3(1, math.max(2, 3), 4)) -- retain\r\n";
     vl::document doc;doc.load(source);

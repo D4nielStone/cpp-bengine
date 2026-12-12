@@ -61,6 +61,8 @@ Veja [HUD modular](HUD.md) para hierarquia em qualquer widget, posições relati
 `HUD:Find(id)`/`Get(id ou índice)`, fontes TTF/OTF, imagens, cores, opacidade
 e fragmentos GLSL. `Add(tipo,texto,pai)` aceita índice ou ID do pai; omitir
 o pai cria na raiz. `SetScreenPosition` mantém coordenadas do viewport.
+`HUD:Remove(id)` remove o elemento e seus descendentes, retornando se o ID foi
+encontrado.
 Novos widgets usam layout livre relativo ao pai e tamanho 160 × 40; use
 `absolute=false` para fluxo BGUI. Cenas antigas preservam seus padrões salvos.
 Novos campos de aparência e `id`/`callback` estão documentados no guia.

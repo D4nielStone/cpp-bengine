@@ -27,6 +27,7 @@
 #include "components/code.hpp"
 
 #include <chrono>
+#include <map>
 #include <unordered_map>
 
 namespace COMMONS_NS {
@@ -43,10 +44,19 @@ namespace COMMONS_NS {
         struct script_state {
             std::weak_ptr<code> instance;
             bool failed{};
+            bool initialization_failed{};
+        };
+        struct project_function_state {
+            code::project_function_sources sources;
+            std::string error;
+            bool ready{};
         };
         script_state& initialize(const std::shared_ptr<code>& script, std::uint32_t id);
+        void refresh_project_functions();
         std::unordered_map<const code*, script_state> m_scripts;
+        std::map<std::string, project_function_state> m_project_functions;
         std::chrono::steady_clock::time_point m_last_update{};
+        std::chrono::steady_clock::time_point m_next_project_function_scan{};
     };
 }
 /** @see code_system.cpp */

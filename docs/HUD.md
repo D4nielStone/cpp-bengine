@@ -44,6 +44,9 @@ Contêineres podem ser aninhados. Novos widgets usam posicionamento livre relati
 
 `HUD.count` informa a quantidade de elementos e `HUD:Get(índice)` consulta
 um elemento existente (nil se o índice for inválido).
+`HUD:Remove(id)` remove o elemento identificado e todos os seus descendentes,
+retorna `true` quando removeu e `false` se o ID não existir. Índices de pais
+dos elementos restantes são atualizados.
 
 Propriedades: `HUD.enabled`; `HudElement.text`, `visible`, `width`, `height`,
 `scale`, `position`, `absolute`, `relative` (true em novos widgets). Dimensões positivas são unidades de layout BGUI e

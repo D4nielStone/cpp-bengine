@@ -207,13 +207,15 @@
       "Add",
       "Find",
       "Get",
+      "Remove",
       "count",
       "enabled"
     ],
     "hud:": [
       "Add",
       "Find",
-      "Get"
+      "Get",
+      "Remove"
     ],
     "hudElement.": [
       "ConsumeClick",

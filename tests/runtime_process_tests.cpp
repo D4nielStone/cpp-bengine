@@ -133,6 +133,9 @@ TEST_F(RuntimeProcessTest, RuntimeStartupFailureIsCollectedForDebugConsole) {
     EXPECT_NE(std::find_if(lines.begin(), lines.end(), [](const auto& line) {
         return line.find("[runtime] Process exited with code 1.") != std::string::npos;
     }), lines.end());
+    ASSERT_FALSE(commons::script_log::instance().entries().empty());
+    EXPECT_EQ(commons::script_log::instance().entries().back().level,
+        commons::script_log_level::error);
     expect_clean();
 }
 

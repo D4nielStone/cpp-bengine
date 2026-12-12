@@ -28,6 +28,9 @@ struct build_dialog_capsule {
     bgui::button* directory_browse_button{};
     bgui::inputbox* runtime_template_input{};
     bgui::checkbox* single_executable_checkbox{};
+    bgui::button* linux_target_button{};
+    bgui::button* windows_target_button{};
+    bgui::button* export_button{};
     bool single_executable{};
 };
 

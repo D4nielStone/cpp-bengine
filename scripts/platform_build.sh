@@ -11,6 +11,25 @@ workspace=${6:-"${XDG_CACHE_HOME:-"${HOME}/.cache"}/cpp-bengine/game-builds/$(pr
 format=${7:-folder}
 provided_template=${8:-}
 packager=${9:-${BENGINE_PACKAGER:-}}
+allow_build=${10:-0}
+
+absolute_path() {
+    case "$1" in
+        /*) printf '%s\n' "$1" ;;
+        *) printf '%s/%s\n' "$(pwd -P)" "$1" ;;
+    esac
+}
+
+repository_root=$(absolute_path "$repository_root")
+output_root=$(absolute_path "$output_root")
+progress_file=$(absolute_path "$progress_file")
+project_file=$(absolute_path "$project_file")
+workspace=$(absolute_path "$workspace")
+if [ "$provided_template" ]; then provided_template=$(absolute_path "$provided_template"); fi
+case "$packager" in
+    */*) packager=$(absolute_path "$packager") ;;
+esac
+
 case "$format" in folder|single) ;; *) printf 'Unsupported game format: %s\n' "$format" >&2; exit 2 ;; esac
 staging="${workspace}/package"
 output="${output_root}/${target}"
@@ -22,7 +41,8 @@ missing_precompiled() {
     exit 6
 }
 if [ ! "$packager" ]; then
-    if [ "${BENGINE_EXPORT_ALLOW_BUILD:-}" != 1 ] || [ "${BENGINE_PORTABLE:-}" = 1 ]; then
+    if { [ "${BENGINE_EXPORT_ALLOW_BUILD:-}" != 1 ] && [ "$allow_build" != 1 ]; } ||
+        [ "${BENGINE_PORTABLE:-}" = 1 ]; then
         missing_precompiled 'The precompiled game packager is required. Supply its path or set BENGINE_PACKAGER.'
     fi
     cmake -S "${repository_root}/tools/game_packager" -B "${workspace}/packager" -DCMAKE_BUILD_TYPE=Release
@@ -47,7 +67,8 @@ else
         fi
     done
     if [ ! "$template" ]; then
-        if [ "${BENGINE_EXPORT_ALLOW_BUILD:-}" != 1 ] || [ "${BENGINE_PORTABLE:-}" = 1 ]; then
+        if { [ "${BENGINE_EXPORT_ALLOW_BUILD:-}" != 1 ] && [ "$allow_build" != 1 ]; } ||
+            [ "${BENGINE_PORTABLE:-}" = 1 ]; then
             missing_precompiled "No compatible precompiled runtime for $target/$format. Choose folder export for the host platform or supply a matching template."
         fi
         template=$cached

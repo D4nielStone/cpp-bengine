@@ -83,6 +83,27 @@ private:
     static constexpr const char* hierarchy_even_class = "editor-hierarchy-row-even";
     static constexpr const char* hierarchy_odd_class = "editor-hierarchy-row-odd";
 
+    static std::string compact_label(const std::string& value) {
+        constexpr std::size_t visible_characters = 30;
+        std::size_t offset{};
+        std::size_t characters{};
+        while (offset < value.size() && characters < visible_characters) {
+            const auto lead = static_cast<unsigned char>(value[offset]);
+            const std::size_t width = lead < 0x80 ? 1 :
+                (lead & 0xe0) == 0xc0 ? 2 :
+                (lead & 0xf0) == 0xe0 ? 3 :
+                (lead & 0xf8) == 0xf0 ? 4 : 1;
+            offset += std::min(width, value.size() - offset);
+            ++characters;
+        }
+        if (offset >= value.size())
+            return value;
+        while (offset > 0 &&
+            (static_cast<unsigned char>(value[offset]) & 0xc0) == 0x80)
+            --offset;
+        return value.substr(0, offset) + "...";
+    }
+
     entities_presenter m_presenter;
 
     detail::entities_refreshing_layout* m_root{nullptr};
@@ -306,14 +327,16 @@ private:
     }
 
     row& create_row(bgui::linear& parent) {
-        auto& node = parent.add<bgui::tree>("", .30f, false);
+        auto& node = parent.add<bgui::tree>("", .32f, false);
         auto& header = node.header();
         header.add_class("entity-row-selection");
         node.label().set_wrap(false);
         auto& eye = header.add<bgui::button>("", .30f, nullptr);
         auto& lock = header.add<bgui::button>("", .30f, nullptr);
-        configure_icon_button(eye, 20);
-        configure_icon_button(lock, 20);
+        configure_icon_button(eye, 22);
+        configure_icon_button(lock, 22);
+        eye.set_tooltip("Visibilidade", "Alterna a visibilidade desta entidade na cena.");
+        lock.set_tooltip("Bloqueio de seleção", "Impede selecionar ou editar esta entidade.");
         auto& eye_icon = add_button_icon(eye, "eye", .24f);
         auto& lock_icon = add_button_icon(lock, "key", .24f);
         eye_icon.add_class("entity-visible-icon");
@@ -350,14 +373,16 @@ private:
         slot.selection->remove_class(hierarchy_even_class);
         slot.selection->remove_class(hierarchy_odd_class);
         slot.selection->add_class(row_index % 2 == 0 ? hierarchy_even_class : hierarchy_odd_class);
-        slot.node->label().set_buffer(item.label);
+        slot.node->label().set_buffer(compact_label(item.label));
+        slot.node->label().set_wrap(false);
+        slot.node->label().set_tooltip(item.label);
         if (slot.kind != item.kind) {
             slot.kind = item.kind;
             const char* icon = "circle";
             if (item.kind == editor_entity_kind::camera) icon = "camera";
             if (item.kind == editor_entity_kind::light) icon = "lightbulb";
             if (item.kind == editor_entity_kind::mesh) icon = "cube";
-            slot.node->set_icon(icon, .24f);
+            slot.node->set_icon(icon, .28f);
         }
         slot.selection->set_function([this, id] { select(id); });
         slot.node->set_on_drop([this, id](const bgui::vec2i& pos) { drop_entity(id, pos); });
@@ -504,7 +529,7 @@ public:
         auto& window = parent.add_window(
             tr("Hierarchy"),
             bgui::dock_area::left,
-            0.3f
+            0.23f
         );
         auto& window_context = window.get_context();
         window_context.set_scrollable(false);
@@ -534,16 +559,15 @@ public:
             bgui::mode::wrap_content
         );
         m_toolbar->style.layout.padding = bgui::vec4i{4, 3, 4, 3};
-        m_toolbar->add_class("entities-toolbar-visual-hidden");
-
         auto& add_entity = m_toolbar->add<context_action_button>(
-            "",
+            tr("Criar"),
             0.28f,
             []() {}
         );
         add_entity.add_class("entities-add-button");
-        configure_icon_button(add_entity, 18);
-        add_button_icon(add_entity, "plus", 0.26f);
+        add_entity.style.layout.require_size(66.f, 28.f);
+        add_entity.set_tooltip("Criar entidade ou primitivo",
+            "Abre as opções para criar uma entidade ou forma básica.");
         add_entity.context_options = [this]() {
             context_actions actions;
             actions.emplace_back("Entidade", [this]() { if (auto id = m_presenter.api().create_entity()) select(*id); });
@@ -563,6 +587,8 @@ public:
         auto& group_entities = m_toolbar->add<bgui::button>(tr("Agrupar"), .30f,
             [this] { m_presenter.api().group_selected_entities(); refresh(); });
         group_entities.style.layout.require_size(76.f, 28.f);
+        group_entities.add_class("entities-group-button");
+        group_entities.set_tooltip("Agrupar seleção", "Cria um pai para as entidades selecionadas.");
         auto& remove_entity = m_toolbar->add<bgui::button>(
             "",
             .30f,
@@ -571,6 +597,7 @@ public:
         remove_entity.add_class("entities-remove-button");
         configure_icon_button(remove_entity, 18);
         add_button_icon(remove_entity, "trash_alt", 0.24f);
+        remove_entity.set_tooltip("Excluir seleção", "Remove as entidades selecionadas.");
         m_delete_button = &remove_entity;
 
         auto& search_icon = m_toolbar->add<bgui::icon>("search", 0.24f);
@@ -588,13 +615,12 @@ public:
         m_filter = &panel::add_input(*m_toolbar,
             "",
             "Search entities...",
-            .30f
+            .32f
         );
         m_filter->add_class("editor-input");
-        m_filter->style.layout.require_mode(
-            bgui::mode::stretch,
-            bgui::mode::wrap_content
-        );
+        m_filter->style.layout.require_mode(bgui::mode::stretch, bgui::mode::pixel);
+        m_filter->style.layout.require_height(bgui::mode::pixel, 28.f);
+        m_filter->style.layout.padding = bgui::vec4i{4, 2, 4, 2};
 
         m_list = &m_root->add<bgui::linear>(bgui::orientation::vertical);
         m_list->add_class("entities-list");
@@ -705,7 +731,7 @@ private:
         m_filtered = !filter.empty();
         const bool create_scene_tree = !m_scene_tree;
         if (!m_scene_tree) {
-            m_scene_tree = &m_list->add<bgui::tree>("Scene", .30f, true);
+            m_scene_tree = &m_list->add<bgui::tree>("Scene", .32f, true);
             m_scene_tree->set_icon("directory_open", 0.24f);
             m_scene_tree->children().style.layout.padding = bgui::vec4i{0};
             m_scene_tree->children().mark_style_dirty();

@@ -280,7 +280,8 @@ bool parse_component(
     commons::ecs& registry,
     commons::entity& entity,
     const std::filesystem::path& project_directory,
-    const project_persistence_system::asset_loading_hooks* hooks = nullptr
+    const project_persistence_system::asset_loading_hooks* hooks = nullptr,
+    const std::filesystem::path& script_asset_root = {}
 ) {
     if (name == "pathfinder") { registry.add<commons::pathfinder>(entity); return registry.get<commons::pathfinder>(entity.id)->analyze(data); }
     if (name == "animation") {
@@ -397,7 +398,8 @@ bool parse_component(
         auto script = registry.get<commons::code>(entity.id);
         if (!script->analyze(data))
             return false;
-        script->asset_root = project_directory.string();
+        const auto& asset_root = script_asset_root.empty() ? project_directory : script_asset_root;
+        script->asset_root = asset_root.string();
         const std::filesystem::path script_path(script->file);
         script->arquivoCompleto = (
             script_path.is_absolute()
@@ -405,7 +407,7 @@ bool parse_component(
                 : project_directory / script_path
         ).lexically_normal().string();
         for (auto& entry : script->scripts) {
-            entry->asset_root = project_directory.string();
+            entry->asset_root = asset_root.string();
             const std::filesystem::path path(entry->file);
             entry->arquivoCompleto = (path.is_absolute() ? path : project_directory / path).lexically_normal().string();
         }
@@ -1338,6 +1340,22 @@ bool project_persistence_system::load_impl(
         return false;
     }
     const auto project_directory = absolute_project_path.parent_path();
+    auto script_asset_root = project_directory;
+    if (document.IsObject() && document.HasMember("runtime_source_project") &&
+        document["runtime_source_project"].IsString() &&
+        document["runtime_source_project"].GetStringLength() > 0) {
+        std::filesystem::path source_project(document["runtime_source_project"].GetString());
+        if (source_project.is_relative())
+            source_project = project_directory / source_project;
+        std::error_code source_path_error;
+        source_project = std::filesystem::absolute(source_project, source_path_error).lexically_normal();
+        if (source_path_error) {
+            error = "Could not resolve runtime source project path: " + source_path_error.message();
+            return false;
+        }
+        if (!source_project.filename().empty())
+            script_asset_root = source_project.parent_path();
+    }
 
     rapidjson::Document scene_document;
     const rapidjson::Value* scene_data = &document;
@@ -1677,7 +1695,9 @@ bool project_persistence_system::load_impl(
                     code_member->value,
                     *staged_registry,
                     entity,
-                    project_directory
+                    project_directory,
+                    nullptr,
+                    script_asset_root
                 )) {
                 error = "Could not load code on entity " + std::to_string(id) + ".";
                 return false;

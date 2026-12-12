@@ -15,6 +15,8 @@
 #include "components/sound_player.hpp"
 #include "components/renderer.hpp"
 #include "components/transform.hpp"
+#include "debugging/script_log.hpp"
+#include "systems/code_system.hpp"
 
 #include <gtest/gtest.h>
 #include <rapidjson/document.h>
@@ -1048,6 +1050,59 @@ TEST(ProjectPersistenceTest, LuaPropertyValuesAreSavedPerEntityAndPerScript) {
     ASSERT_NE(script, nullptr);
     EXPECT_EQ(std::get<std::string>(script->properties[1].value), (path.parent_path() / "assets/icon.png").lexically_normal().string());
     EXPECT_EQ(std::get<std::string>(script->scripts[0]->properties[1].value), (path.parent_path() / "assets/child.png").lexically_normal().string());
+}
+
+TEST(ProjectPersistenceTest, RuntimeSnapshotLoadsProjectFunctionsFromTheSourceProject) {
+    const auto folder = temporary_project_path().replace_extension();
+    const auto source_root = folder / "source";
+    const auto snapshot_root = folder / "runtime";
+    std::filesystem::create_directories(source_root / "funcs");
+    std::filesystem::create_directories(source_root / "scripts");
+    std::filesystem::create_directories(snapshot_root);
+    struct cleanup {
+        std::filesystem::path path;
+        ~cleanup() { std::error_code ignored; std::filesystem::remove_all(path, ignored); }
+    } remove{folder};
+
+    std::ofstream(source_root / "funcs" / "math.bfunc")
+        << "function sum(a, b) return a + b end";
+    std::ofstream(source_root / "scripts" / "owner.lua") << "function update() end";
+    std::ofstream(source_root / "scripts" / "game_init.lua")
+        << "function update() result = sum(1, 1) end";
+
+    auto source_registry = std::make_shared<commons::ecs>();
+    auto source_camera = source_registry->create();
+    source_registry->add<commons::camera>(source_camera);
+    auto entity = source_registry->create();
+    source_registry->add<commons::code>(entity, "scripts/owner.lua");
+    auto owner = source_registry->get<commons::code>(entity.id);
+    owner->scripts.push_back(std::make_shared<commons::code>("scripts/game_init.lua"));
+    editor::ui::project_persistence_system source_project(source_registry, source_camera.id);
+    const auto manifest = source_root / "project.bengine";
+    std::string error;
+    ASSERT_TRUE(source_project.save(manifest.string(), error)) << error;
+    ASSERT_TRUE(source_project.load(manifest.string(), error)) << error;
+
+    const auto snapshot = snapshot_root / "runtime.bengine";
+    ASSERT_TRUE(source_project.save_snapshot(snapshot.string(), error)) << error;
+    auto runtime_registry = std::make_shared<commons::ecs>();
+    auto runtime_camera = runtime_registry->create();
+    runtime_registry->add<commons::camera>(runtime_camera);
+    editor::ui::project_persistence_system runtime_project(runtime_registry, runtime_camera.id);
+    ASSERT_TRUE(runtime_project.load(snapshot.string(), error)) << error;
+    auto runtime_script = runtime_registry->get<commons::code>(entity.id);
+    ASSERT_NE(runtime_script, nullptr);
+    EXPECT_EQ(runtime_script->asset_root, source_root.string());
+    ASSERT_EQ(runtime_script->scripts.size(), 1u);
+    EXPECT_EQ(runtime_script->scripts.front()->asset_root, source_root.string());
+
+    commons::script_log::instance().clear();
+    commons::code_system scripts;
+    scripts.setup(runtime_registry);
+    scripts.update(runtime_registry);
+    EXPECT_EQ(runtime_script->scripts.front()->estado_lua["result"].get<int>(), 2);
+    EXPECT_TRUE(commons::script_log::instance().lines().empty());
+    commons::script_log::instance().clear();
 }
 
 TEST(ProjectPersistenceTest, InvalidLegacySceneDoesNotMigrateOrChangeRegistry) {

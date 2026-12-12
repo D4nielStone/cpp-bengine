@@ -12,6 +12,7 @@
 #include "project_context_menu.hpp"
 #include "editor_ui.hpp"
 #include "files_view.hpp"
+#include "../systems/scene_asset_paths.hpp"
 #include "scenes_view.hpp"
 #include "entities_view.hpp"
 #include "components_view.hpp"
@@ -304,10 +305,64 @@ void editor_ui::create_build_modal() {
         bgui::layer::overlay
     >();
     m_build_dialog.modal->content().add<bgui::text>(
-        "Choose Linux or Windows x64. Native builds use the host compiler. "
-        "Windows hosts require WSL2 only for Linux.",
+        "Choose a target platform and export format.",
         .30f
     );
+    const auto add_target = [this](const char* icon_name,
+                                   const char* label,
+                                   const char* requirements,
+                                   const char* id,
+                                   const build_target target) {
+        auto& card = m_build_dialog.modal->content().add<bgui::button>(
+            "",
+            .30f,
+            [this, target]() { select_build_target(target); }
+        );
+        card.id = id;
+        card.get_label().set_enable(false);
+        card.style.layout.require_mode(
+            bgui::mode::match_parent,
+            bgui::mode::wrap_content
+        );
+        card.style.layout.padding = bgui::vec4i{8};
+        card.add_class("export-target-card");
+
+        auto& icon = card.add<bgui::icon>(icon_name, .30f);
+        icon.receives_input(false);
+        icon.style.layout.require_mode(bgui::mode::pixel, bgui::mode::pixel);
+        icon.style.layout.require_size(28.f, 28.f);
+
+        auto& details = card.add<bgui::linear>(bgui::orientation::vertical);
+        details.style.layout.require_mode(
+            bgui::mode::match_parent,
+            bgui::mode::wrap_content
+        );
+        auto& title = details.add<bgui::text>(label, .30f);
+        title.receives_input(false);
+        auto& description = details.add<bgui::text>(requirements, .24f);
+        description.receives_input(false);
+
+        if (target == build_target::linux)
+            m_build_dialog.linux_target_button = &card;
+        else
+            m_build_dialog.windows_target_button = &card;
+    };
+    add_target(
+        "linux",
+        "Linux x64",
+        "Native on Linux; Windows hosts use WSL2.",
+        "export-target-linux",
+        build_target::linux
+    );
+    add_target(
+        "windows",
+        "Windows x64",
+        "Native on Windows; Linux hosts can cross-build.",
+        "export-target-windows",
+        build_target::windows
+    );
+    select_build_target(m_selected_build_target);
+
     m_build_dialog.modal->content().add<bgui::text>(
         tr("Game export directory"),
         .30f
@@ -339,53 +394,30 @@ void editor_ui::create_build_modal() {
         .30f
     );
     auto& compact = panel::add_checkbox(m_build_dialog.modal->content(),
-        "Single executable (compressed assets, read directly without extraction)", .30f, m_build_dialog.single_executable);
+        "Single executable (compressed assets, read directly without extraction)",
+        .30f,
+        m_build_dialog.single_executable
+    );
     m_build_dialog.single_executable_checkbox = &compact;
     compact.set_on_change([this](bool value) { if (!m_build_running) m_build_dialog.single_executable = value; });
-    m_build_dialog.modal->content().add<bgui::text>("Precompiled runtime template (optional; empty uses the bundled template first)", 0.25f);
-    auto& runtime_template = panel::add_input(m_build_dialog.modal->content(), m_runtime_template.string(), "Template folder...", .30f);
+    m_build_dialog.modal->content().add<bgui::text>(
+        "Precompiled runtime template (optional; empty uses the bundled template first)",
+        .25f
+    );
+    auto& runtime_template = panel::add_input(
+        m_build_dialog.modal->content(),
+        m_runtime_template.string(),
+        "Template folder...",
+        .30f
+    );
     m_build_dialog.runtime_template_input = &runtime_template;
     runtime_template.m_enter_func = [this](const std::string& value) { if (!m_build_running) m_runtime_template = value; };
-    const auto add_target = [this](const char* icon_name,
-                                   const char* label,
-                                   const char* requirements,
-                                   const build_target target) {
-        auto& row = m_build_dialog.modal->content().add<bgui::linear>(
-            bgui::orientation::horizontal
-        );
-        row.style.layout.require_mode(
-            bgui::mode::match_parent,
-            bgui::mode::wrap_content
-        );
-        auto& icon = row.add<bgui::icon>(icon_name, 0.3f);
-        icon.style.layout.require_mode(
-            bgui::mode::pixel,
-            bgui::mode::pixel
-        );
-        icon.style.layout.require_width(bgui::mode::pixel, 28.f);
-        icon.style.layout.require_height(bgui::mode::pixel, 28.f);
-        row.add<bgui::text>(label, .30f);
-        row.add<bgui::button>(
-            target == build_target::windows
-                ? "Build Windows"
-                : "Build Linux",
-            .30f,
-            [this, target]() { start_platform_build(target); }
-        );
-        m_build_dialog.modal->content().add<bgui::text>(requirements, .30f);
-    };
-    add_target(
-        "linux",
-        "Linux x64",
-        "Linux folder export uses the bundled runtime on Linux.",
-        build_target::linux
+    m_build_dialog.export_button = &m_build_dialog.modal->content().add<bgui::button>(
+        "Export",
+        .30f,
+        [this]() { start_platform_build(m_selected_build_target); }
     );
-    add_target(
-        "windows",
-        "Windows x64",
-        "Windows folder export uses the bundled runtime on Windows.",
-        build_target::windows
-    );
+    m_build_dialog.export_button->add_class("primary");
     m_build_dialog.status = &m_build_dialog.modal->content().add<bgui::text>(
         tr("No build started."),
         .30f
@@ -409,17 +441,40 @@ void editor_ui::create_build_modal() {
         m_build_dialog.progress = nullptr;
         m_build_dialog.directory_input = nullptr;
         m_build_dialog.directory_browse_button = nullptr;
+        m_build_dialog.linux_target_button = nullptr;
+        m_build_dialog.windows_target_button = nullptr;
+        m_build_dialog.export_button = nullptr;
     });
-    if (m_build_running) {
-        m_build_dialog.directory_input->set_enable(false);
-        if (m_build_dialog.runtime_template_input) m_build_dialog.runtime_template_input->set_enable(false);
-        if (m_build_dialog.single_executable_checkbox) m_build_dialog.single_executable_checkbox->set_enable(false);
-        m_build_dialog.directory_browse_button->set_enable(false);
-    }
+    set_build_controls_enabled(!m_build_running);
 }
 
 void editor_ui::open_build_modal() {
     create_build_modal();
+}
+
+void editor_ui::select_build_target(const build_target target) {
+    if (m_build_running && target != m_selected_build_target)
+        return;
+    m_selected_build_target = target;
+    const auto update_selection = [target](bgui::button* button, const build_target button_target) {
+        if (!button)
+            return;
+        button->remove_class("export-target-card-selected");
+        if (target == button_target)
+            button->add_class("export-target-card-selected");
+    };
+    update_selection(m_build_dialog.linux_target_button, build_target::linux);
+    update_selection(m_build_dialog.windows_target_button, build_target::windows);
+}
+
+void editor_ui::set_build_controls_enabled(const bool enabled) {
+    if (m_build_dialog.directory_input) m_build_dialog.directory_input->set_enable(enabled);
+    if (m_build_dialog.directory_browse_button) m_build_dialog.directory_browse_button->set_enable(enabled);
+    if (m_build_dialog.runtime_template_input) m_build_dialog.runtime_template_input->set_enable(enabled);
+    if (m_build_dialog.single_executable_checkbox) m_build_dialog.single_executable_checkbox->set_enable(enabled);
+    if (m_build_dialog.linux_target_button) m_build_dialog.linux_target_button->set_enable(enabled);
+    if (m_build_dialog.windows_target_button) m_build_dialog.windows_target_button->set_enable(enabled);
+    if (m_build_dialog.export_button) m_build_dialog.export_button->set_enable(enabled);
 }
 
 void editor_ui::start_platform_build(const build_target target) {
@@ -500,10 +555,7 @@ void editor_ui::start_platform_build(const build_target target) {
     }
 
     m_build_running = true;
-    m_build_dialog.directory_input->set_enable(false);
-        if (m_build_dialog.runtime_template_input) m_build_dialog.runtime_template_input->set_enable(false);
-        if (m_build_dialog.single_executable_checkbox) m_build_dialog.single_executable_checkbox->set_enable(false);
-    m_build_dialog.directory_browse_button->set_enable(false);
+    set_build_controls_enabled(false);
     if (m_build_dialog.status)
         m_build_dialog.status->set_buffer(
             std::string("Preparing ") +
@@ -536,12 +588,7 @@ void editor_ui::update_build_process() {
     if (m_build_process->running(error)) {
         if (!error.empty()) {
             m_build_running = false;
-            if (m_build_dialog.directory_input)
-                m_build_dialog.directory_input->set_enable(true);
-            if (m_build_dialog.runtime_template_input) m_build_dialog.runtime_template_input->set_enable(true);
-            if (m_build_dialog.single_executable_checkbox) m_build_dialog.single_executable_checkbox->set_enable(true);
-            if (m_build_dialog.directory_browse_button)
-                m_build_dialog.directory_browse_button->set_enable(true);
+            set_build_controls_enabled(true);
             if (m_build_dialog.status)
                 m_build_dialog.status->set_buffer("Build status unavailable: " + error);
             report_result("Checking build", false, error);
@@ -556,12 +603,7 @@ void editor_ui::update_build_process() {
     }
 
     m_build_running = false;
-    if (m_build_dialog.directory_input)
-        m_build_dialog.directory_input->set_enable(true);
-            if (m_build_dialog.runtime_template_input) m_build_dialog.runtime_template_input->set_enable(true);
-            if (m_build_dialog.single_executable_checkbox) m_build_dialog.single_executable_checkbox->set_enable(true);
-    if (m_build_dialog.directory_browse_button)
-        m_build_dialog.directory_browse_button->set_enable(true);
+    set_build_controls_enabled(true);
     const auto exit_code = m_build_process->exit_code();
     const bool succeeded = exit_code == 0;
     std::string final_status;
@@ -1301,8 +1343,8 @@ void editor_ui::apply_layout(bool wide) {
     configuration.splits.clear();
     configuration.tab_groups.clear();
     configuration.top_ratio = .24f;
-    configuration.left_ratio = wide ? .16f : .18f;
-    configuration.right_ratio = .28f;
+    configuration.left_ratio = wide ? .20f : .22f;
+    configuration.right_ratio = wide ? .34f : .31f;
     configuration.bottom_ratio = wide ? .26f : .30f;
     std::vector<std::string> documents;
     for (auto& window : configuration.windows) {
@@ -1512,6 +1554,12 @@ void editor_ui::setup_scene_management(files_view& files, std::function<void()> 
     m_files = &files;
     m_scene_loaded = std::move(scene_loaded);
     files.set_scene_open_action([this](const auto& path) { open_managed_scene(path); });
+    files.set_file_moved_callback([context = m_context](const auto& source, const auto& target) {
+        relocate_scene_asset(context, source, target);
+    });
+    files.set_file_removed_callback([context = m_context](const auto& source) {
+        remove_scene_asset(context, source);
+    });
     files.set_scene_delete_guard([this](const auto& path) {
         if (m_project_load_pending)
             throw std::runtime_error("Aguarde o carregamento da cena.");

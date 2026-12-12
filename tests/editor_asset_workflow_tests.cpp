@@ -700,6 +700,116 @@ TEST_F(EditorAssetWorkflowTest, MovingScriptAndTextureUpdatesLiveAndSavedScenePa
     EXPECT_STREQ(scene["components"]["renderer"]["materials"][0]["maps"]["tex_albedo"].GetString(), "destination/color.png");
 }
 
+TEST_F(EditorAssetWorkflowTest, MovingAndRenamingAudioAndAnimationAssetsUpdatesAllSavedReferences) {
+    std::filesystem::create_directories(folder / "assets");
+    std::filesystem::create_directory(folder / "destination");
+    std::ofstream(folder / "assets/voice.wav") << "audio";
+    std::ofstream(folder / "assets/walk.banim") << "animation";
+    std::ofstream(folder / "main.scene") << R"({
+        "entities":[{"id":1,"components":{
+            "sound_player":{"clip":"assets/voice.wav"},
+            "animation":{"clip":"assets/walk.banim"}
+        }}]
+    })";
+    std::ofstream(folder / "timeline.bcutscene") << R"({
+        "audio_tracks":[{"clip":"assets/voice.wav"}]
+    })";
+    editor::ui::files_view files(folder);
+
+    const auto voice = files.move_file(folder / "assets/voice.wav", folder / "destination");
+    EXPECT_EQ(voice, folder / "destination/voice.wav");
+    const auto renamed = files.rename_file(voice, "dialogue.wav");
+    EXPECT_EQ(renamed, folder / "destination/dialogue.wav");
+    files.move_file(folder / "assets/walk.banim", folder / "destination");
+
+    rapidjson::Document scene;
+    const auto scene_contents = editor::ui::project_files::read(folder / "main.scene");
+    scene.Parse(scene_contents.c_str());
+    ASSERT_FALSE(scene.HasParseError());
+    EXPECT_STREQ(scene["entities"][0]["components"]["sound_player"]["clip"].GetString(),
+        "destination/dialogue.wav");
+    EXPECT_STREQ(scene["entities"][0]["components"]["animation"]["clip"].GetString(),
+        "destination/walk.banim");
+    rapidjson::Document cutscene;
+    const auto cutscene_contents = editor::ui::project_files::read(folder / "timeline.bcutscene");
+    cutscene.Parse(cutscene_contents.c_str());
+    ASSERT_FALSE(cutscene.HasParseError());
+    EXPECT_STREQ(cutscene["audio_tracks"][0]["clip"].GetString(), "destination/dialogue.wav");
+}
+
+TEST_F(EditorAssetWorkflowTest, DeletingReferencedAudioAndAnimationAssetsCleansSavedReferences) {
+    std::filesystem::create_directories(folder / "assets");
+    std::ofstream(folder / "assets/voice.wav") << "audio";
+    std::ofstream(folder / "assets/walk.banim") << "animation";
+    std::ofstream(folder / "main.scene") << R"({
+        "entities":[{"id":1,"components":{
+            "sound_player":{"clip":"assets/voice.wav"},
+            "animation":{"clip":"assets/walk.banim"}
+        }}]
+    })";
+    std::ofstream(folder / "timeline.bcutscene") << R"({
+        "audio_tracks":[{"clip":"assets/voice.wav","start":0,"duration":1}]
+    })";
+
+    editor::ui::asset_files::erase(folder / "assets/voice.wav", folder);
+    editor::ui::asset_files::erase(folder / "assets/walk.banim", folder);
+
+    rapidjson::Document scene;
+    const auto scene_contents = editor::ui::project_files::read(folder / "main.scene");
+    scene.Parse(scene_contents.c_str());
+    ASSERT_FALSE(scene.HasParseError());
+    const auto& components = scene["entities"][0]["components"];
+    EXPECT_TRUE(components["sound_player"]["clip"].GetStringLength() == 0);
+    EXPECT_FALSE(components.HasMember("animation"));
+    rapidjson::Document cutscene;
+    const auto cutscene_contents = editor::ui::project_files::read(folder / "timeline.bcutscene");
+    cutscene.Parse(cutscene_contents.c_str());
+    ASSERT_FALSE(cutscene.HasParseError());
+    EXPECT_TRUE(cutscene["audio_tracks"].Empty());
+}
+
+TEST_F(EditorAssetWorkflowTest, DeletingAssetsClearsLiveComponentReferences) {
+    const auto audio = folder / "voice.wav";
+    const auto animation_path = folder / "walk.banim";
+    auto registry = std::make_shared<commons::ecs>();
+    auto context = std::make_shared<editor::ui::editor_context>(registry);
+    context->project_root = folder;
+    auto entity = registry->create();
+    registry->add<commons::sound_player>(entity);
+    registry->get<commons::sound_player>(entity.id)->clip = audio.string();
+    registry->add<commons::animation>(entity);
+    registry->get<commons::animation>(entity.id)->clip = animation_path.string();
+    const auto model_path = folder / "mesh.obj";
+    auto model_entity = registry->create();
+    registry->add<commons::renderer>(model_entity, new commons::model());
+    registry->get<commons::renderer>(model_entity.id)->m_modelo->relocate_source_path(model_path);
+
+    editor::ui::remove_scene_asset(context, audio);
+    editor::ui::remove_scene_asset(context, animation_path);
+    editor::ui::remove_scene_asset(context, model_path);
+
+    EXPECT_TRUE(registry->get<commons::sound_player>(entity.id)->clip.empty());
+    EXPECT_FALSE(registry->get<commons::animation>(entity.id));
+    EXPECT_FALSE(registry->get<commons::renderer>(model_entity.id));
+}
+
+TEST_F(EditorAssetWorkflowTest, MovingObjMaterialAndTextureUpdatesSidecarReferences) {
+    std::filesystem::create_directories(folder / "models");
+    std::filesystem::create_directory(folder / "destination");
+    std::ofstream(folder / "models/model.obj") << "mtllib model.mtl\n";
+    std::ofstream(folder / "models/model.mtl") << "newmtl test\nmap_Kd -s 1 1 1 color.png\n";
+    std::ofstream(folder / "models/color.png") << "image";
+    editor::ui::files_view files(folder);
+
+    const auto material = files.rename_file(folder / "models/model.mtl", "renamed.mtl");
+    EXPECT_EQ(material, folder / "models/renamed.mtl");
+    files.move_file(folder / "models/color.png", folder / "destination");
+
+    EXPECT_EQ(editor::ui::project_files::read(folder / "models/model.obj"), "mtllib renamed.mtl\n");
+    EXPECT_EQ(editor::ui::project_files::read(material),
+        "newmtl test\nmap_Kd -s 1 1 1 ../destination/color.png\n");
+}
+
 TEST_F(EditorAssetWorkflowTest, MovingAModelCarriesItsDependenciesAndCanMoveBack) {
     std::filesystem::create_directories(folder / "source/textures");
     std::filesystem::create_directory(folder / "destination");
@@ -855,6 +965,7 @@ TEST_F(EditorAssetWorkflowTest, RightClickFileOffersEditingAndConfirmedDeletion)
     auto* popup = find<bgui::linear>(bgui::get_layout(), [](auto& value) { return value.has_class("editor-context-actions") && value.is_enabled(); });
     ASSERT_NE(popup, nullptr);
     EXPECT_NE(find<bgui::button>(*popup, [](auto& value) { return value.get_label().get_buffer() == "Abrir / Editar"; }), nullptr);
+    EXPECT_NE(find<bgui::button>(*popup, [](auto& value) { return value.get_label().get_buffer() == "Renomear arquivo..."; }), nullptr);
     auto* remove = find<bgui::button>(*popup, [](auto& value) { return value.get_label().get_buffer() == "Excluir arquivo..."; });
     ASSERT_NE(remove, nullptr);
     remove->on_released();

@@ -47,7 +47,14 @@ inline bool mount_executable(const fs::path& executable) {
     const auto root = fs::absolute(executable).parent_path().lexically_normal();
     bgui::resource_files::mounted = {
         [archive, root](const fs::path& path) { return archive->contains(key(path, root)); },
-        [archive, root](const fs::path& path) { return archive->read(key(path, root)); }
+        [archive, root](const fs::path& path) { return archive->read(key(path, root)); },
+        [archive, root](const fs::path& directory) {
+            std::vector<fs::path> result;
+            const auto prefix = key(directory, root);
+            for (const auto& path : archive->list(prefix))
+                result.push_back(root / path);
+            return result;
+        }
     };
     return true;
 }

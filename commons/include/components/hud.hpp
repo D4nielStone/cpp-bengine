@@ -37,6 +37,7 @@ struct hud : component {
     std::vector<std::shared_ptr<hud_element>> elements;
     std::shared_ptr<hud_element> add(const std::string& kind, const std::string& text, int parent = -1);
     std::shared_ptr<hud_element> find(const std::string& id) const;
+    bool remove(const std::string& id);
     bool analyze(const rapidjson::Value&) override;
     bool serialize(rapidjson::Value&, rapidjson::Document::AllocatorType&) const override;
 };

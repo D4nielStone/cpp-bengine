@@ -49,6 +49,17 @@ Debug.Log("posição: " .. tostring(transform.position.x))
 print("speed", 5, true)
 ```
 
+O painel **Debug** interpreta sequências ANSI SGR de cor no texto da mensagem.
+Por exemplo, use `\27[31m` para vermelho e `\27[0m` para voltar à cor padrão:
+
+```lua
+Debug.Log("\27[32mCarregamento concluído\27[0m")
+```
+
+São aceitas as cores ANSI padrão e brilhantes, a paleta de 256 cores (`38;5;n`)
+e RGB (`38;2;r;g;b`). Os códigos de controle não aparecem no painel nem são
+incluídos no texto copiado.
+
 Erros de `setup` e `update` são registrados com o identificador da entidade.
 Uma falha de script impede novas atualizações daquele script durante a vida
 da instância do sistema de scripts; ela não encerra automaticamente o processo

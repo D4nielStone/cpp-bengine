@@ -115,13 +115,24 @@ TEST_F(ExecutableArchiveTest, SinglePublicationHasOnlyExecutableAndCanReplaceAnO
 }
 
 TEST_F(ExecutableArchiveTest, LuaLoadfileAndDofileReadEmbeddedScripts) {
-    write(data/"game/scripts/main.lua", "result=assert(loadfile('game/scripts/helper.lua'))(); dofile('game/scripts/second.lua')");
+    write(data/"game/scripts/main.lua", "package_result=packaged_answer(); result=assert(loadfile('game/scripts/helper.lua'))(); dofile('game/scripts/second.lua')");
     write(data/"game/scripts/helper.lua", "return 42");
     write(data/"game/scripts/second.lua", "second=99");
+    write(data/"game/funcs/shared.bfunc", "function packaged_answer() return 7 end");
     pack();fs::remove_all(data);ASSERT_TRUE(game_bootstrap::mount_executable(output));
+    const auto functions=bgui::resource_files::list(output.parent_path()/"game/funcs");
+    ASSERT_EQ(functions.size(),1u);
+    EXPECT_EQ(functions.front().filename(),"shared.bfunc");
     auto registry=std::make_shared<commons::ecs>();auto entity=registry->create();
-    registry->add<commons::code>(entity,(output.parent_path()/"game/scripts/main.lua").string());
-    auto script=registry->get<commons::code>(entity.id);script->setup();
+    registry->add<commons::code>(entity);
+    auto script=registry->get<commons::code>(entity.id);
+    rapidjson::Document component;component.SetObject();
+    const auto script_path=(output.parent_path()/"game/scripts/main.lua").string();
+    component.AddMember("directory",rapidjson::Value(script_path.c_str(),component.GetAllocator()),component.GetAllocator());
+    ASSERT_TRUE(script->analyze(component));
+    script->asset_root=(output.parent_path()/"game").string();
+    script->setup();
+    EXPECT_EQ(script->estado_lua["package_result"].get<int>(),7);
     EXPECT_EQ(script->estado_lua["result"].get<int>(),42);
     EXPECT_EQ(script->estado_lua["second"].get<int>(),99);
     auto result=script->estado_lua.safe_script("local f,e=loadfile('../../outside.lua'); assert(f==nil and e~=nil)");

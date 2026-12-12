@@ -11,6 +11,8 @@
 #include <memory>
 #include <array>
 #include <cstdint>
+#include <filesystem>
+#include <map>
 #include <variant>
 #include <lua.hpp>
 #include <sol/sol.hpp>
@@ -37,12 +39,17 @@ namespace COMMONS_NS {
 
         std::string asset_root; // Resolved project directory; not serialized.
         std::vector<script_property> properties;
+        using project_function_sources = std::map<std::string, std::string>;
         bool load_properties(std::string& error);
         bool set_property(const std::string& name, const script_property::value_type& value);
+        static bool read_project_function_sources(const std::filesystem::path& project_root,
+            project_function_sources& sources, std::string& error);
+        bool load_project_functions(const project_function_sources& sources, std::string& error);
 
 		std::string arquivoCompleto;
         sol::state estado_lua;
         sol::function f_setup, f_update;
+		sol::table project_function_exports;
 
 		/**
 		* @brief carrega script lua

@@ -71,6 +71,33 @@ std::shared_ptr<hud_element> hud::find(const std::string& id) const {
     for (const auto& e : elements) if (e->id == id) return e;
     return nullptr;
 }
+bool hud::remove(const std::string& id) {
+    const auto found = std::find_if(elements.begin(), elements.end(),
+        [&](const auto& element) { return element && element->id == id; });
+    if (found == elements.end()) return false;
+
+    std::vector<bool> removed(elements.size(), false);
+    removed[static_cast<std::size_t>(found - elements.begin())] = true;
+    for (std::size_t i = 0; i < elements.size(); ++i) {
+        const auto parent = elements[i] ? elements[i]->parent : -1;
+        if (parent >= 0 && static_cast<std::size_t>(parent) < i && removed[parent])
+            removed[i] = true;
+    }
+
+    std::vector<int> remapped(elements.size(), -1);
+    std::vector<std::shared_ptr<hud_element>> retained;
+    retained.reserve(elements.size());
+    for (std::size_t i = 0; i < elements.size(); ++i) {
+        if (removed[i]) continue;
+        const auto parent = elements[i]->parent;
+        if (parent >= 0 && static_cast<std::size_t>(parent) < remapped.size())
+            elements[i]->parent = remapped[parent];
+        remapped[i] = static_cast<int>(retained.size());
+        retained.push_back(elements[i]);
+    }
+    elements = std::move(retained);
+    return true;
+}
 bool hud::serialize(rapidjson::Value& out, rapidjson::Document::AllocatorType& a) const {
     out.SetObject(); out.AddMember("enabled", enabled, a);
     rapidjson::Value list(rapidjson::kArrayType);

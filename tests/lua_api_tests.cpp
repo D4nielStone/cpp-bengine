@@ -21,6 +21,7 @@
 #include <filesystem>
 #include <chrono>
 #include <cmath>
+#include <thread>
 
 TEST(LuaApi, UnityStyleTransformAndLegacyApiCoexist) {
     commons::script_log::instance().clear();
@@ -794,6 +795,118 @@ TEST(LuaApi, SyntaxAndSetupErrorsAppearAtGameStart) {
     commons::script_log::instance().clear();
 }
 
+TEST(LuaApi, ProjectFunctionsAreIsolatedReloadedAndRemovedWithoutRestart) {
+    const auto base = std::filesystem::temp_directory_path() /
+        ("bengine-project-functions-" +
+            std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const auto first_root = base / "first";
+    const auto second_root = base / "second";
+    std::filesystem::create_directories(first_root / "funcs");
+    std::filesystem::create_directories(first_root / "scripts");
+    std::filesystem::create_directories(second_root / "funcs");
+    std::filesystem::create_directories(second_root / "scripts");
+    const auto first_functions = first_root / "funcs" / "math.bfunc";
+    const auto second_functions = second_root / "funcs" / "math.bfunc";
+    const auto source = R"(
+function project_value(value) return value + 1 end
+)";
+    std::ofstream(first_functions) << source;
+    std::ofstream(second_functions) << "function project_value(value) return value + 10 end";
+    const auto first_script = first_root / "scripts" / "main.lua";
+    const auto second_script = second_root / "scripts" / "main.lua";
+    const auto script_source = R"(
+function setup() result = project_value(2) end
+function update() result = project_value and project_value(3) or -1 end
+)";
+    std::ofstream(first_script) << script_source;
+    std::ofstream(second_script) << script_source;
+
+    auto registry = std::make_shared<commons::ecs>();
+    auto first_entity = registry->create();
+    auto second_entity = registry->create();
+    registry->add<commons::code>(first_entity, first_script.string());
+    registry->add<commons::code>(second_entity, second_script.string());
+    registry->get<commons::code>(first_entity.id)->asset_root = first_root.string();
+    registry->get<commons::code>(second_entity.id)->asset_root = second_root.string();
+    commons::code_system system;
+    system.setup(registry);
+    system.update(registry);
+    auto first = registry->get<commons::code>(first_entity.id);
+    auto second = registry->get<commons::code>(second_entity.id);
+    ASSERT_EQ(first->estado_lua["result"].get<int>(), 4);
+    ASSERT_EQ(second->estado_lua["result"].get<int>(), 13);
+
+    std::ofstream(first_functions) << "function project_value(value) return value + 100 end";
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    system.update(registry);
+    EXPECT_EQ(first->estado_lua["result"].get<int>(), 103);
+    EXPECT_EQ(second->estado_lua["result"].get<int>(), 13);
+
+    std::filesystem::remove(first_functions);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    system.update(registry);
+    EXPECT_EQ(first->estado_lua["result"].get<int>(), -1);
+    EXPECT_EQ(second->estado_lua["result"].get<int>(), 13);
+    std::filesystem::remove_all(base);
+}
+
+TEST(LuaApi, ProjectFunctionsAreAvailableToAttachedScripts) {
+    const auto root = std::filesystem::temp_directory_path() /
+        ("bengine-attached-project-functions-" +
+            std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    std::filesystem::create_directories(root / "funcs");
+    const auto functions = root / "funcs" / "math.bfunc";
+    const auto main_path = root / "scripts" / "main.lua";
+    const auto attached_path = root / "scripts" / "game_init.lua";
+    std::filesystem::create_directories(main_path.parent_path());
+    std::ofstream(functions) << "function sum(a, b) return a + b end";
+    std::ofstream(main_path) << "function update() end";
+    std::ofstream(attached_path) <<
+        "function update() result = sum(1, 1) end";
+
+    auto registry = std::make_shared<commons::ecs>();
+    auto entity = registry->create();
+    registry->add<commons::code>(entity, main_path.string());
+    auto main = registry->get<commons::code>(entity.id);
+    auto attached = std::make_shared<commons::code>(attached_path.string());
+    commons::script_log::instance().clear();
+    main->asset_root = root.string();
+    attached->asset_root = root.string();
+    main->scripts.push_back(attached);
+    commons::code_system system;
+    system.setup(registry);
+    system.update(registry);
+
+    EXPECT_EQ(attached->estado_lua["result"].get<int>(), 2);
+    EXPECT_TRUE(commons::script_log::instance().lines().empty());
+    std::filesystem::remove_all(root);
+    commons::script_log::instance().clear();
+}
+
+TEST(LuaApi, DuplicateProjectFunctionsFailWithAnExplicitDiagnostic) {
+    const auto root = std::filesystem::temp_directory_path() /
+        ("bengine-duplicate-functions-" +
+            std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    std::filesystem::create_directories(root / "funcs");
+    const auto script_path = root / "main.lua";
+    std::ofstream(root / "funcs" / "first.bfunc") << "function shared() return 1 end";
+    std::ofstream(root / "funcs" / "second.bfunc") << "function shared() return 2 end";
+    std::ofstream(script_path) << "function setup() should_not_run = true end";
+    auto& log = commons::script_log::instance();
+    log.clear();
+    auto registry = std::make_shared<commons::ecs>();
+    auto entity = registry->create();
+    registry->add<commons::code>(entity, script_path.string());
+    registry->get<commons::code>(entity.id)->asset_root = root.string();
+    commons::code_system system;
+    system.setup(registry);
+    ASSERT_FALSE(log.lines().empty());
+    EXPECT_NE(log.lines().back().find("Duplicate project-wide Lua function 'shared'"), std::string::npos);
+    EXPECT_FALSE(registry->get<commons::code>(entity.id)->estado_lua["should_not_run"].valid());
+    std::filesystem::remove_all(root);
+    log.clear();
+}
+
 TEST(LuaApi, UpdateErrorsAreLoggedOnceAndDisableTheFailedScript) {
     const auto path = std::filesystem::temp_directory_path() / "bengine-update-error.lua";
     { std::ofstream file(path); file << "function update() error('update sentinel') end"; }
@@ -1045,6 +1158,36 @@ TEST(Hud, LuaCreationPersistenceAndLifetime) {
     EXPECT_THROW(h->add("window","",-1),std::invalid_argument);
     registry->remove(entity.id);
     EXPECT_NO_THROW(lua.script("assert(gameObject:AddHUD() == nil); assert(gameObject:GetComponent('HUD') == nil); label.text='safe'"));
+}
+
+TEST(Hud, LuaRemoveDeletesColumnSubtreeAndKeepsRemainingParentsValid) {
+    auto registry = std::make_shared<commons::ecs>();
+    auto entity = registry->create();
+    sol::state lua; lua.open_libraries(sol::lib::base);
+    commons::api::setNamespaces(lua);
+    lua["bubble"]["input"] = lua.create_table();
+    commons::api::setUpApi(lua, registry, entity.id);
+
+    ASSERT_NO_THROW(lua.script(R"(
+        local hud = gameObject:AddHUD()
+        local column = hud:Add("column", "")
+        local child = hud:Add("text", "Fade", column.id)
+        local grandchild = hud:Add("text", "Nested", child.id)
+        local other = hud:Add("column", "Keep")
+        local kept_child = hud:Add("text", "Child", other.id)
+        local removed_id = column.id
+        assert(hud:Remove(removed_id))
+        assert(not hud:Remove(removed_id))
+        assert(hud.count == 2)
+        assert(hud:Get(0).id == other.id)
+        assert(hud:Get(1).id == kept_child.id)
+    )"));
+
+    const auto hud = registry->get<commons::hud>(entity.id);
+    ASSERT_TRUE(hud);
+    ASSERT_EQ(hud->elements.size(), 2u);
+    EXPECT_EQ(hud->elements.front()->parent, -1);
+    EXPECT_EQ(hud->elements.back()->parent, 0);
 }
 
 #include "ui/hud_view.hpp"

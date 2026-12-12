@@ -48,6 +48,7 @@
 
 #include <charconv>
 #include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <cmath>
 #include <functional>
@@ -102,7 +103,7 @@ public:
         m_window = &parent.add_window(
             tr("Inspector"),
             bgui::dock_area::right,
-            0.3f
+            0.34f
         );
         m_root = &bgui::panel_content(*m_window).add<detail::refreshing_layout>(
             bgui::orientation::vertical
@@ -215,6 +216,11 @@ private:
     };
     std::vector<asset_target> m_asset_targets;
     std::shared_ptr<bool> m_surface_alive = std::make_shared<bool>(true);
+    bgui::inputbox* m_component_filter{};
+    bgui::combo_box* m_component_picker{};
+    bgui::linear* m_component_tools{};
+    std::string m_component_query;
+    std::vector<std::pair<std::string, std::function<void()>>> m_component_options;
 
     void track_property_input(
         bgui::inputbox& input,
@@ -227,6 +233,11 @@ private:
 
     void update_inspector() {
         refresh_if_needed();
+        if (m_component_filter &&
+            m_component_filter->get_buffer() != m_component_query) {
+            m_component_query = m_component_filter->get_buffer();
+            rebuild_component_picker();
+        }
         for (const auto& binding : m_property_inputs) {
             if (binding.input->is_focused())
                 continue;
@@ -253,6 +264,10 @@ private:
         m_property_inputs.clear();
         m_asset_targets.clear();
         m_entity_tree = nullptr;
+        m_component_filter = nullptr;
+        m_component_picker = nullptr;
+        m_component_tools = nullptr;
+        m_component_options.clear();
         for (auto& [layer, elements] : m_root->get_elements()) {
             (void)layer;
             while (elements.size() > 1)
@@ -874,12 +889,14 @@ private:
 
     void build_add_component(const entity_id id) {
         const auto registry = m_context->registry;
-        std::vector<std::string> labels{tr("Add Component")};
-        std::vector<std::function<void()>> actions;
+        m_component_query.clear();
+        m_component_options.clear();
         auto option = [&]<typename T>(std::type_identity<T>, const char* label) {
             if (registry->get<T>(id)) return;
-            labels.push_back(tr(label));
-            actions.emplace_back([this,id] { add_component<T>(id); });
+            m_component_options.emplace_back(
+                tr(label),
+                [this,id] { add_component<T>(id); }
+            );
         };
         option(std::type_identity<commons::transform>{}, "Transform");
         option(std::type_identity<commons::renderer>{}, "Renderer");
@@ -892,12 +909,22 @@ private:
         option(std::type_identity<commons::hud>{}, "HUD");
         option(std::type_identity<commons::sound_player>{}, "Sound Player");
         option(std::type_identity<commons::physics>{}, "Physics");
-        auto& picker = m_root->add<bgui::combo_box>(labels, .30f);
-        picker.add_class("component-picker");
-        picker.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::wrap_content);
-        picker.set_on_change([actions=std::move(actions)](size_t index, const std::string&) {
-            if (index && index <= actions.size()) actions[index-1]();
-        });
+        m_component_tools = &m_root->add<bgui::linear>(bgui::orientation::vertical);
+        m_component_tools->add_class("component-tools");
+        m_component_tools->style.layout.require_mode(
+            bgui::mode::match_parent, bgui::mode::wrap_content
+        );
+        m_component_filter = &panel::add_input(
+            *m_component_tools, "", tr("Buscar componente para adicionar..."), .32f
+        );
+        m_component_filter->add_class("component-search");
+        m_component_filter->style.layout.require_mode(bgui::mode::stretch, bgui::mode::pixel);
+        m_component_filter->style.layout.require_height(bgui::mode::pixel, 28.f);
+        m_component_filter->set_tooltip(
+            tr("Buscar componente"),
+            tr("Filtra os componentes disponíveis para a entidade.")
+        );
+        rebuild_component_picker();
         auto& script_input = panel::add_input(*m_root,
             "", "Add Lua script: drop a file or enter its path", .30f);
         configure_property_input(script_input);
@@ -910,6 +937,49 @@ private:
         script_input.m_enter_func = [append_script](const std::string& path) { append_script(path); };
         m_asset_targets.push_back({&script_input, append_script});
         m_edit_status = &m_root->add<bgui::text>("", .30f);
+    }
+
+    void rebuild_component_picker() {
+        if (!m_root)
+            return;
+        if (m_component_picker)
+            m_component_tools->remove(m_component_picker);
+
+        std::string query = m_component_query;
+        std::transform(query.begin(), query.end(), query.begin(),
+            [](const unsigned char character) {
+                return static_cast<char>(std::tolower(character));
+            });
+        std::vector<std::string> labels{tr("Add Component")};
+        std::vector<std::function<void()>> actions;
+        for (const auto& [label, action] : m_component_options) {
+            std::string normalized_label = label;
+            std::transform(normalized_label.begin(), normalized_label.end(),
+                normalized_label.begin(), [](const unsigned char character) {
+                    return static_cast<char>(std::tolower(character));
+                });
+            if (!query.empty() && normalized_label.find(query) == std::string::npos)
+                continue;
+            labels.push_back(label);
+            actions.push_back(action);
+        }
+        if (actions.empty() && !query.empty())
+            labels.front() = tr("No matching components");
+
+        auto& picker = m_component_tools->add<bgui::combo_box>(labels, .34f);
+        m_component_picker = &picker;
+        picker.add_class("component-picker");
+        picker.add_class("component-picker-prominent");
+        picker.style.layout.require_mode(bgui::mode::stretch, bgui::mode::pixel);
+        picker.style.layout.require_height(bgui::mode::pixel, 30.f);
+        picker.set_tooltip(tr("Adicionar componente"),
+            tr("Escolha um componente; use o campo acima para filtrar."));
+        picker.set_on_change([actions=std::move(actions)](
+            const std::size_t index, const std::string&
+        ) {
+            if (index && index <= actions.size())
+                actions[index - 1]();
+        });
     }
 
     void add_rgb_picker(bgui::linear& content, const std::string& label,
