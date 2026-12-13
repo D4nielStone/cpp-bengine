@@ -127,6 +127,8 @@ void physics_system::synchronize_entities(
 void physics_system::setup(const std::shared_ptr<ecs>& registry) {
     ensure_world();
     synchronize_entities(registry);
+    m_active_contacts.clear();
+    if (registry) registry->script_collision_events.clear();
     m_last_update = std::chrono::steady_clock::now();
 }
 
@@ -175,6 +177,35 @@ void physics_system::update(const std::shared_ptr<ecs>& registry) {
     const float delta_time = std::clamp(elapsed * speed, 0.f, 0.1f);
     if (delta_time > 0.f)
         dynamic_world->stepSimulation(delta_time, 10);
+    else
+        dynamic_world->performDiscreteCollisionDetection();
+
+    std::set<std::pair<std::uint32_t, std::uint32_t>> contacts;
+    auto* dispatcher = dynamic_world->getDispatcher();
+    for (int i = 0; i < dispatcher->getNumManifolds(); ++i) {
+        const auto* manifold = dispatcher->getManifoldByIndexInternal(i);
+        const auto* first_object = manifold->getBody0();
+        const auto* second_object = manifold->getBody1();
+        if (!first_object || !second_object) continue;
+        const auto first = static_cast<std::uint32_t>(first_object->getUserIndex());
+        const auto second = static_cast<std::uint32_t>(second_object->getUserIndex());
+        if (first == second) continue;
+        const auto first_body = registry->get<physics>(first);
+        const auto second_body = registry->get<physics>(second);
+        if (!first_body || !second_body || !first_body->collision_enabled ||
+            !second_body->collision_enabled ||
+            first_body->m_rigid_body != first_object || second_body->m_rigid_body != second_object)
+            continue;
+        bool touching = false;
+        for (int point = 0; point < manifold->getNumContacts(); ++point)
+            touching = touching || manifold->getContactPoint(point).getDistance() <= btScalar(0);
+        if (!touching) continue;
+        contacts.emplace(std::min(first, second), std::max(first, second));
+    }
+    for (const auto& pair : contacts)
+        if (!m_active_contacts.contains(pair))
+            registry->script_collision_events.push_back(pair);
+    m_active_contacts = std::move(contacts);
 
     for (const auto& [id, body] : m_bodies) {
         if (!body || body->m_massa <= 0.f)

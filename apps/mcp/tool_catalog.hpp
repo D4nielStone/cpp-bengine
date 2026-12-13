@@ -19,6 +19,20 @@ inline constexpr auto tool_catalog = R"json({
       }
     },
     {
+      "name": "validate_project",
+      "description": "Validate the current scene and report referenced assets that are missing. Does not modify project files.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "list_entities",
       "description": "List scene entities and component types from the open editor or saved project.",
       "inputSchema": {
@@ -61,7 +75,7 @@ inline constexpr auto tool_catalog = R"json({
     },
     {
       "name": "create_project",
-      "description": "Create and select a project using the editor Empty/FPP templates. Requires --workspace. Never overwrites a folder.",
+      "description": "Create and select a project using the editor Empty/FPP/Survival templates. Requires --workspace. Never overwrites a folder.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -74,7 +88,8 @@ inline constexpr auto tool_catalog = R"json({
             "type": "string",
             "enum": [
               "empty",
-              "fpp"
+              "fpp",
+              "survival"
             ]
           }
         },

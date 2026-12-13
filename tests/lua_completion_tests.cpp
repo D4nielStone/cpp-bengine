@@ -48,6 +48,27 @@ TEST(LuaCompletion, SuggestsStandardMathFunctionsAndLerp) {
     EXPECT_NE(result->description("lerp").find("dois números"), std::string::npos);
 }
 
+TEST(LuaCompletion, SuggestsModernStateAndEventScopes) {
+    auto result = complete_lua("State.", 6);
+    ASSERT_TRUE(result);
+    EXPECT_NE(std::find(result->members.begin(), result->members.end(), "Scene"), result->members.end());
+    EXPECT_NE(std::find(result->members.begin(), result->members.end(), "Entity"), result->members.end());
+    EXPECT_NE(std::find(result->members.begin(), result->members.end(), "Session"), result->members.end());
+    result = complete_lua("Events.Em", 9);
+    ASSERT_TRUE(result);
+    EXPECT_EQ(result->members, (std::vector<std::string>{"Emit"}));
+}
+
+TEST(LuaCompletion, SuggestsObjectLifecycleCallbacks) {
+    auto result = complete_lua("onC", 3);
+    ASSERT_TRUE(result);
+    EXPECT_EQ(result->members, (std::vector<std::string>{"onCollide", "onCreate"}));
+    result = complete_lua("onU", 3);
+    ASSERT_TRUE(result);
+    EXPECT_EQ(result->members, (std::vector<std::string>{"onUpdate"}));
+    EXPECT_NE(result->description("onCollide").find("GameObject"), std::string::npos);
+}
+
 TEST(LuaCompletion, IgnoresUnknownObjectsCommentsAndStrings) {
     for (const std::string source : {"unknown.", "-- Input.", "print('Input.", "[[transform:", "--[[\nInput.", "Time:"})
         EXPECT_FALSE(complete_lua(source, source.size())) << source;

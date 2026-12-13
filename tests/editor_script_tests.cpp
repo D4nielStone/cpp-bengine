@@ -35,7 +35,8 @@ TEST_F(EditorScriptTest, CreatesTemplateWithoutOverwritingOrEscapingFolder) {
     EXPECT_EQ(path, folder / "Movement.lua");
     std::ifstream input(path);
     const std::string original{std::istreambuf_iterator<char>(input), {}};
-    EXPECT_NE(original.find("function update()"), std::string::npos);
+    EXPECT_NE(original.find("function onCreate()"), std::string::npos);
+    EXPECT_NE(original.find("function onUpdate()"), std::string::npos);
     EXPECT_FALSE(editor::ui::create_lua_script(folder, "Movement.lua", path, error));
     EXPECT_FALSE(editor::ui::create_lua_script(folder, "../escape", path, error));
     EXPECT_FALSE(editor::ui::create_lua_script(folder, "file.cpp", path, error));
@@ -49,7 +50,11 @@ TEST_F(EditorScriptTest, OffersBlankAndGeneralFppTemplatesWithMatchingPresets) {
     const auto& fpp = editor::ui::script_template(editor::ui::lua_script_preset::fpp_controller);
     EXPECT_EQ(fpp.name, "Controle FPP (jogador e câmera)");
     EXPECT_NE(fpp.source.find("properties.player"), std::string_view::npos);
-    EXPECT_EQ(editor::ui::script_template(editor::ui::lua_script_preset::blank).source.find("properties.player"), std::string_view::npos);
+    const auto blank = editor::ui::script_template(editor::ui::lua_script_preset::blank).source;
+    EXPECT_EQ(blank.find("properties.player"), std::string_view::npos);
+    EXPECT_NE(blank.find("function onCreate()"), std::string_view::npos);
+    EXPECT_NE(blank.find("function onCollide(other)"), std::string_view::npos);
+    EXPECT_NE(blank.find("function onUpdate()"), std::string_view::npos);
 }
 
 TEST_F(EditorScriptTest, FppControllerUsesSelectedCameraYawAndMovesTheSelectedPlayer) {

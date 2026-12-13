@@ -95,7 +95,7 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(hello["result"]["protocolVersion"], "2025-11-25")
         self.assertIn("tools", hello["result"]["capabilities"])
         tools = catalog["result"]["tools"]
-        self.assertTrue({"project_info", "list_entities", "get_entity", "create_project",
+        self.assertTrue({"project_info", "validate_project", "list_entities", "get_entity", "create_project",
                          "compose_scene", "create_model", "write_asset", "run_test", "test_status"}
                         <= {tool["name"] for tool in tools})
         self.assertTrue(all(tool["annotations"]["readOnlyHint"] for tool in tools
@@ -120,6 +120,54 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(entity["result"]["structuredContent"], self.entities[-1])
         self.assertEqual(json.loads(entity["result"]["content"][0]["text"]), self.entities[-1])
         self.assertEqual({file: file.read_bytes() for file in before}, before)
+
+    def test_validate_project_reports_missing_assets_without_writing(self):
+        self.entities = [{
+            "id": 1,
+            "name": "Chef",
+            "components": {
+                "transform": {"position": [0, 0, 0], "rotation": [0, 0, 0], "scale": [1, 1, 1]},
+                "renderer": {
+                    "model": "assets/models/chef.bmodel",
+                    "materials": [{
+                        "albedo": [1, 1, 1, 1],
+                        "maps": {"tex_albedo": "assets/textures/chef.png"},
+                    }],
+                },
+            },
+        }]
+        model = self.root / "assets/models/chef.bmodel"
+        texture = self.root / "assets/textures/chef.png"
+        model.parent.mkdir(parents=True)
+        texture.parent.mkdir(parents=True)
+        model.write_text("model", encoding="utf-8")
+        texture.write_bytes(b"texture")
+        self.write(self.scene, self.scene_data())
+        before = self.scene.read_bytes()
+        _, valid = self.exchange(INITIALIZE, INITIALIZED, call("validate_project", 1))
+        report = valid["result"]["structuredContent"]
+        self.assertTrue(report["valid"])
+        self.assertEqual(report["entityCount"], 1)
+        self.assertEqual(report["missingAssets"], [])
+
+        self.entities[0]["components"]["renderer"]["model"] = "assets/models/missing.bmodel"
+        self.entities[0]["components"]["renderer"]["materials"][0]["maps"]["tex_albedo"] = \
+            "assets/textures/missing.png"
+        self.write(self.scene, self.scene_data())
+        before = self.scene.read_bytes()
+        _, missing = self.exchange(INITIALIZE, INITIALIZED, call("validate_project", 1))
+        report = missing["result"]["structuredContent"]
+        self.assertFalse(report["valid"])
+        self.assertEqual(report["missingAssets"], [
+            "assets/models/missing.bmodel", "assets/textures/missing.png",
+        ])
+        self.assertEqual(report["missingAssetCount"], 2)
+        self.assertEqual(self.scene.read_bytes(), before)
+
+        self.entities[0]["components"]["renderer"]["model"] = "../outside.bmodel"
+        self.write(self.scene, self.scene_data())
+        _, unsafe = self.exchange(INITIALIZE, INITIALIZED, call("validate_project", 1))
+        self.assertTrue(unsafe["result"]["isError"])
 
     def test_legacy_inline_scene(self):
         self.manifest.pop("scene")

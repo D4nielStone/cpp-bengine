@@ -25,17 +25,26 @@ Projetos Empty e FPP começam com céu cinza (`Camera.backgroundColor` com RGB
 ## Funções de ciclo de vida
 
 ```lua
-function setup()
+function onCreate()
     -- Executada uma vez quando este script é inicializado.
 end
 
-function update()
+function onCollide(other)
+    -- Executada ao iniciar contato físico; other é o outro GameObject.
+end
+
+function onUpdate()
     -- Executada em cada atualização do sistema de scripts.
 end
 ```
 
-As duas funções são opcionais. O runtime carrega e executa o arquivo, procura
-essas funções globais e chama `setup` antes das atualizações normais. `Time`
+As três funções são opcionais. O runtime carrega e executa o arquivo e chama
+`onCreate` uma vez antes das atualizações normais. `onCollide(other)` dispara
+uma vez quando começa um contato entre dois colliders; um novo contato após
+separação dispara novamente. `other` é um `GameObject`, tanto para colisões
+sólidas como para triggers. `onUpdate` é chamado a cada atualização. Os aliases
+legados `setup` e `update` continuam funcionando quando o respectivo callback
+`onCreate` ou `onUpdate` não está definido. `Time`
 começa com `deltaTime == 0` e `time == 0`; antes de cada `update`, o sistema
 atualiza ambos. O `deltaTime` entregue ao script é limitado a 0,1 segundo.
 
@@ -49,14 +58,14 @@ ser atualizado; os demais scripts continuam.
 local speed = 5.0
 local body
 
-function setup()
+function onCreate()
     body = gameObject:GetComponent("Rigidbody")
     if not body then
         Debug.Log("Esta entidade precisa de um Rigidbody.")
     end
 end
 
-function update()
+function onUpdate()
     if not body then return end
 
     local horizontal = Input.GetAxis("Horizontal")
@@ -78,12 +87,12 @@ individualmente, use `Input.GetKey`; veja [Input e tempo](./input-time-debug.md)
 ```lua
 local pitch = 0.0
 
-function setup()
+function onCreate()
     pitch = transform.localEulerAngles.x
     Input.SetMouseCaptured(true)
 end
 
-function update()
+function onUpdate()
     local _, mouse_y = Input.GetMouseDelta()
     pitch = math.max(-89.0, math.min(89.0, pitch - mouse_y * 0.12))
     transform.localEulerAngles = Vector3(pitch, 0.0, 0.0)

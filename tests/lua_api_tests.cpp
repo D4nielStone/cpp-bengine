@@ -13,6 +13,7 @@
 #include "components/sound_listener.hpp"
 #include "components/sound_player.hpp"
 #include "components/camera.hpp"
+#include "components/terrain.hpp"
 #include "core/ecs.hpp"
 #include "systems/code_system.hpp"
 #include "systems/physics_system.hpp"
@@ -275,6 +276,57 @@ TEST(LuaApi, ContactQueriesDistinguishSolidCollidersAndTriggers) {
     )"));
     physics.reset();
     EXPECT_NO_THROW(lua.script("assert(not gameObject:IsOverlappingTrigger(sensor))"));
+}
+
+TEST(LuaApi, ObjectLifecycleCallbacksRunAndReportCollisionEnter) {
+    auto registry = std::make_shared<commons::ecs>();
+    auto object = registry->create();
+    auto other = registry->create();
+    registry->add<commons::transform>(object);
+    registry->add<commons::transform>(other);
+    registry->add<commons::physics>(object);
+    registry->add<commons::physics>(other, true);
+    const auto path = std::filesystem::temp_directory_path() /
+        ("bengine-lifecycle-" +
+            std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) + ".lua");
+    {
+        std::ofstream script(path);
+        script << R"lua(
+            function setup() legacy_create = true end
+            function update() legacy_update = true end
+            function onCreate() created = (created or 0) + 1 end
+            function onUpdate() updated = (updated or 0) + 1 end
+            function onCollide(other)
+                collisions = (collisions or 0) + 1
+                collided_with = other.id
+            end
+        )lua";
+    }
+    registry->add<commons::code>(object, path.string());
+    auto physics = std::make_shared<commons::physics_system>();
+    physics->set_gravity({0.f, 0.f, 0.f});
+    physics->speed = 0.f;
+    physics->setup(registry);
+    commons::code_system scripts(physics);
+    scripts.setup(registry);
+    auto script = registry->get<commons::code>(object.id);
+    ASSERT_TRUE(script);
+    EXPECT_EQ(script->estado_lua["created"].get<int>(), 1);
+    EXPECT_FALSE(script->estado_lua["legacy_create"].valid());
+
+    physics->update(registry);
+    EXPECT_FALSE(registry->script_collision_events.empty());
+    scripts.update(registry);
+    EXPECT_EQ(script->estado_lua["updated"].get<int>(), 1);
+    EXPECT_FALSE(script->estado_lua["legacy_update"].valid());
+    EXPECT_EQ(script->estado_lua["collisions"].get<int>(), 1);
+    EXPECT_EQ(script->estado_lua["collided_with"].get<std::uint32_t>(), other.id);
+
+    physics->update(registry);
+    scripts.update(registry);
+    EXPECT_EQ(script->estado_lua["collisions"].get<int>(), 1);
+    EXPECT_EQ(script->estado_lua["updated"].get<int>(), 2);
+    std::filesystem::remove(path);
 }
 
 TEST(LuaApi, FlashlightScriptProjectsPromptAndCollects) {
@@ -595,6 +647,24 @@ TEST(LuaApi, RuntimeLogTransportPreservesMultilineAndPartialRecords) {
     commons::read_script_log(path, offset);
     EXPECT_EQ(log.lines().size(), 1u);
     log.clear();
+}
+
+TEST(LuaApi, TerrainCanBeUpdatedFromLuaCharacterCameraPosition) {
+    auto registry = std::make_shared<commons::ecs>();
+    auto entity = registry->create();
+    registry->add<commons::terrain>(entity);
+    registry->get<commons::terrain>(entity.id)->streaming_enabled = true;
+    registry->add<commons::renderer>(entity, new commons::model());
+    sol::state lua;
+    lua.open_libraries(sol::lib::base);
+    commons::api::setNamespaces(lua);
+    commons::api::setUpApi(lua, registry, entity.id);
+    ASSERT_TRUE(lua.safe_script(R"(
+        gotTerrain = gameObject:GetComponent("Terrain")
+        gotRenderer = gameObject:GetComponent("Renderer")
+    )", sol::script_pass_on_error).valid());
+    EXPECT_TRUE(lua["gotTerrain"].valid());
+    EXPECT_TRUE(lua["gotRenderer"].valid());
 }
 
 TEST(LuaApi, ComponentPropertiesAreWritable) {
@@ -1301,7 +1371,8 @@ TEST(Hud, ButtonCallbacksRunDuringScriptUpdateAndReportErrors) {
     auto e=registry->get<commons::hud>(entity.id)->add("button","Use");
     commons::code script;
     script.reg=registry; script.my_object=entity.id;
-    script.estado_lua.open_libraries(sol::lib::base);
+    script.estado_lua.open_libraries(sol::lib::base,
+        sol::lib::string);
     script.estado_lua.script("calls=0; function use(id) calls=calls+1; last=id end; function broken() error('failed') end");
     e->callback="use"; e->clicked=true;
     EXPECT_EQ(script.estado_lua["calls"].get<int>(),0);
@@ -1523,6 +1594,37 @@ TEST(LuaApi, GlobalsShareValueSnapshotsAcrossIndependentStatesAndRejectUnsafeVal
     registry.reset();
     EXPECT_TRUE(writer.safe_script("assert(Globals.Get('large') == nil)", sol::script_pass_on_error).valid());
     EXPECT_FALSE(writer.safe_script("Globals.Set('orphan', true)", sol::script_pass_on_error).valid());
+}
+
+TEST(LuaApi, ModernStateScopesAndEventsShareSceneDataWithSafeCompatibility) {
+    auto registry = std::make_shared<commons::ecs>();
+    sol::state lua;
+    lua.open_libraries(sol::lib::base);
+    commons::api::setNamespaces(lua);
+    lua["bubble"]["input"] = lua.create_table();
+    commons::api::setUpApi(lua, registry, 7);
+    ASSERT_TRUE(lua["State"].is<sol::table>());
+    ASSERT_TRUE(lua["State"]["Scene"].is<sol::table>());
+    ASSERT_TRUE(lua["State"]["Entity"].is<sol::table>());
+    ASSERT_TRUE(lua["State"]["Session"].is<sol::table>());
+
+    sol::protected_function scene_set = lua["State"]["Scene"]["Set"];
+    sol::protected_function scene_get = lua["State"]["Scene"]["Get"];
+    scene_set("score", 12);
+    EXPECT_EQ(scene_get("score").get<int>(), 12);
+    sol::protected_function globals_get = lua["Globals"]["Get"];
+    EXPECT_EQ(globals_get("score").get<int>(), 12);
+
+    sol::protected_function entity_set = lua["State"]["Entity"]["Set"];
+    sol::protected_function entity_get = lua["State"]["Entity"]["Get"];
+    auto health = lua.create_table_with("current", 100);
+    entity_set("health", health);
+    EXPECT_EQ(entity_get("health").get<sol::table>()["current"].get<int>(), 100);
+
+    sol::protected_function session_set = lua["State"]["Session"]["Set"];
+    sol::protected_function session_get = lua["State"]["Session"]["Get"];
+    session_set("mode", "combat");
+    EXPECT_EQ(session_get("mode").get<std::string>(), "combat");
 }
 
 TEST(LuaApi, GlobalsAreResetBeforeStartingScriptsAndRemainAvailableAfterWriterDeletion) {

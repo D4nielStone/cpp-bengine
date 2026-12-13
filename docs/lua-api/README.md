@@ -29,6 +29,8 @@ que a contém. A implementação de referência está em
 | Entrada e tempo | `Input.GetKey`, `Input.GetAxis`, `Input.GetMouseDelta`, `Input.SetMouseCaptured`, `Time.deltaTime`, `Time.time`, `Time.Wait(secs)` |
 | Cenas | `SceneManager.SetLoadingScreen`, `LoadScene`, `DontDestroyOnLoad`, `ReloadScene`, `GetActiveScene`, `IsLoading`, `GetLastError` |
 | Dados compartilhados | `Globals.Set`, `Get`, `Has`, `Remove`, `Clear` |
+| Estado moderno | `State.Scene`, `State.Entity`, `State.Session`, `State.Local` |
+| Eventos | `Events.Subscribe`, `Emit`, `Unsubscribe`, `Clear` |
 | Shaders | `Shader.GetUniforms`, `Renderer:SetShader`, `SetUniform`, `RemoveUniform`, `Camera.postProcessShader`, `Camera:SetUniform`, `RemoveUniform` |
 | Diagnóstico | `Debug.Log`, `print` |
 | Compatibilidade | `bubble.log`, `bubble.input`, `bubble.entity`, `bubble.transform`, `bubble.meuID`, `bubble.delta_time` |

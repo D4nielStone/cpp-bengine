@@ -25,7 +25,7 @@ HUD; ele não precisa ser a câmera. Marque-o persistente e tente o fade-in no
 `setup()`:
 
 ```lua
-function setup()
+function onCreate()
     SceneManager.DontDestroyOnLoad(gameObject)
     fade_from_black(0.6) -- sem overlay, não faz nada (por exemplo, no primeiro boot)
 end

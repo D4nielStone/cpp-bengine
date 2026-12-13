@@ -43,6 +43,52 @@ sucesso para uma execução que não terminou.
 - Revise warnings, recursos GPU e estado de projetos após falhas.
 - Atualize a documentação e declare o que ficou sem validação.
 
+### Formas adicionais no pipeline de desenho do BGUI
+
+- `draw_list` agora gera arcos abertos/setoriais, retângulos arredondados,
+  retângulos com gradiente por vértice, contornos de polígonos e preenchimento
+  triangulado de polígonos simples côncavos. O recorte interpola cores de
+  gradiente nas novas arestas.
+- `draw_data::add_image` enfileira imagens texturizadas na ordem atual da
+  geometria e captura recorte, UVs e posição de desenho. O material é emprestado
+  e deve continuar vivo até a renderização.
+- Validação: `cmake --build build-native-decoration --target all_tests -j2`
+  compilou; `ctest --test-dir build-native-decoration -R '^DrawTests$'
+  --output-on-failure` passou (1/1). A API de imagem foi verificada quanto à
+  ordem/UVs via teste headless; validação visual em OpenGL/Vulkan permanece
+  pendente.
+
+### Transições visuais simplificadas no BGUI
+
+- Elementos podem configurar `set_transition(duration, easing)` para interpolar
+  mudanças de cor de fundo, borda e texto, além de raio e espessura da borda.
+  Isso permite transições de estado normais/hover/pressed no estilo CSS, sem
+  keyframes; layout, fonte e visibilidade mudam imediatamente.
+- A atualização ocorre no ciclo normal da BGUI e invalida o cache de desenho
+  enquanto a transição está ativa.
+- Validação: `cmake --build build-native-decoration --target all_tests -j2`
+  compilou; `ctest --test-dir build-native-decoration -R '^StyleTests$'
+  --output-on-failure` passou (1/1), incluindo a regressão de transição
+  linear para hover e conclusão no valor final. `DrawTests` também passou;
+  os 200 testes headless executaram, com 198 aprovados e duas falhas existentes
+  (`AuditTest.DefaultTextWrapUsesAvailableParentWidth` e
+  `GridTest.WrapsAndReflowsInsideScrollableParent`). Validação visual
+  interativa continua pendente.
+
+### Procedural terrain chunks and Survival template
+
+- Procedural chunks now use deterministic world-coordinate sampling, bounded
+  load/unload radii, cached generation and chunk-local vegetation positions.
+- The render loop rebuilds a combined triangle mesh from the resident chunks;
+  the Survival template no longer uses cube instances for terrain.
+- `procedural_terrain_streamer` was added for testable streaming behavior, and
+  the terrain component can preserve streaming settings through project
+  serialization.
+- The editor and MCP can create a `survival` project containing a first-person
+  survivor, procedural terrain script and portable project assets.
+- Validation: `commons_tests` and `editor_persistence_tests` build successfully.
+  CTest passed 11 terrain/foliage tests and 8 project creation regression tests.
+
 ### Project-wide Lua functions from `.bfunc` files (2026-12-11)
 
 - Runtime scripts now load project functions recursively from `funcs/`, with
@@ -1070,9 +1116,8 @@ Added regression coverage in `TextEditor.PageNavigationExtendsSelectionAndRespec
   grupo restante e preserva sua posição, peso e conexões de divisão. Controles
   de overflow ficam na camada das tabs, abaixo de qualquer janela flutuante.
 - Divisões verticais reservam apenas os cabeçalhos recolhidos e devolvem o
-  restante aos vizinhos. A última tentativa de recolher todos os grupos da
-  mesma região, quando há vários, mantém o último grupo expandido. Colunas
-  laterais totalmente recolhidas preservam espaço para as tabs compactas.
+  restante aos vizinhos. Todos os grupos em uma região externa podem ser
+  recolhidos juntos; a região conserva a faixa de tabs compactas.
 - Janelas mantêm uma geometria flutuante independente; a primeira retirada usa
   480 × 360 unidades de interface. Não há mudança do formato do workspace.
 - O editor de documentos usa a barra horizontal do `linear` para linhas sem
@@ -1462,6 +1507,7 @@ A regressão de cálculo de arraste foi compilada por
 `ctest --test-dir out -R 'WindowChromeTest' --output-on-failure`. A integração
 de reposicionamento nativo ainda não foi confirmada: no teste exploratório com
 janela oculta, `glfwSetWindowPos` não alterou a posição reportada.
+
 # Estabilização de textos da interface
 
 - Encontrado: a largura processada mínima de 15 px era usada como limite de
@@ -1507,3 +1553,32 @@ janela oculta, `glfwSetWindowPos` não alterou a posição reportada.
 - Limite: não foi feita inspeção manual de todos os modais no editor nem medição
   de FPS antes/depois; widgets com alteração de geometria direta ainda devem
   chamar `mark_layout_dirty()` ou `mark_style_dirty()` conforme o caso.
+
+## Expansão suave das janelas do BGUI
+
+`window::animate_open()` agora anima o retângulo renderizado desde uma fração
+central até a geometria calculada pelo layout. `dock::add_window()` ativa essa
+abertura de 180 ms com easing ease-out e escala inicial de 90%, sem
+interferir na geometria final usada pelo layout. A regressão
+`DockTest.NewlyCreatedWindowsExpandSmoothlyToTheirArrangedSize` verifica o
+crescimento intermediário e confirma que os limites lógicos permanecem estáveis.
+
+Validação headless: `cmake --build /tmp/cpp-bgui-window-animation --target
+all_tests -j2` compilou; `ctest --test-dir /tmp/cpp-bgui-window-animation -R
+'^(DockTests|StyleTests|ElementTests|LinearTests)$' --output-on-failure` passou
+(4/4). Não foi feita inspeção visual interativa do editor/OpenGL.
+
+## Recolhimento de tabs por clique
+
+`dock::set_collapsed()` não deve reabrir automaticamente o último grupo
+expandido de uma região. Essa proteção impedia que cliques nas tabs
+recolhessem todos os grupos, apesar de o layout já reservar a faixa compacta e
+devolver o espaço ao conteúdo vizinho. O teste
+`DockTest.VerticalSplitInTopDockCanCollapseAllGroupsToItsTabRail` agora verifica
+cliques reais nas duas tabs, o estado recolhido e o crescimento do painel
+central.
+
+Validação headless: `cmake --build /tmp/cpp-bgui-window-animation --target
+all_tests -j2` compilou; `ctest --test-dir /tmp/cpp-bgui-window-animation -R
+'^(DockTests|StyleTests|ElementTests|LinearTests)$' --output-on-failure` passou
+(4/4). Não foi feita inspeção visual interativa do editor/OpenGL.

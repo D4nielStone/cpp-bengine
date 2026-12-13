@@ -391,8 +391,11 @@ const std::vector<command>& commands() {
 const command* describe(const block& value) {
     if(value.type==kind::function) {
         const auto t=code_tokens(value.head);
-        if(t.size()==4 && t[0].text=="function" && (t[1].text=="setup" || t[1].text=="update"))
-            for(const auto& c:commands()) if(c.category=="Eventos" && c.source.starts_with("function "+t[1].text+"(")) return &c;
+        if(t.size()>=4 && t[0].text=="function" &&
+            (t[1].text=="onCreate" || t[1].text=="onCollide" || t[1].text=="onUpdate" ||
+                t[1].text=="setup" || t[1].text=="update"))
+            for(const auto& c:commands()) if(c.category=="Eventos" &&
+                c.source.starts_with("function "+t[1].text+"(")) return &c;
         return nullptr;
     }
     if(value.type!=kind::command && value.type!=kind::scene_load && value.type!=kind::assignment) return nullptr;
@@ -443,6 +446,8 @@ std::vector<slot> slots(const block& b) {
     if(b.type==kind::condition || (b.type==kind::branch && t[0].text=="elseif") || b.type==kind::loop || b.type==kind::while_loop)
         return {{(b.type==kind::loop || b.type==kind::while_loop)?"Limites / condição":"Condição",t.size()>2?t[1].begin:t[0].end,t.size()>2?t[t.size()-2].end:t.back().begin,false}};
     if(b.type==kind::function) {
+        if(const auto* c=describe(b); c && c->title=="Ao colidir com objeto" && t.size()>4)
+            return {{"Outro objeto",t[3].begin,t[3].end,false}};
         const auto start=t[0].text=="local" && t.size()>2?t[2].begin:(t.size()>1?t[1].begin:t[0].end);
         return {{"Nome e parâmetros",start,t.back().end,false}};
     }

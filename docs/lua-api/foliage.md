@@ -8,7 +8,7 @@ The field is centered on its entity's local XZ plane, at local Y=0, and follows 
 
 ```lua
 -- Attach to an entity that already has Renderer and Transform components.
-function setup()
+function onCreate()
     local renderer = gameObject:GetComponent("Renderer")
     assert(renderer ~= nil)
     renderer:ConfigureFoliage([=[{

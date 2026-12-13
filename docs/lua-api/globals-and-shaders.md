@@ -1,5 +1,35 @@
 # Variáveis compartilhadas e shaders GLSL
 
+## API moderna de estado e eventos
+
+`State` organiza dados compartilhados por responsabilidade e ciclo de vida:
+
+| Escopo | Compartilhamento | Ciclo de vida |
+|---|---|---|
+| `State.Local` / `LocalState` | Apenas o estado Lua atual | Duração da instância do script |
+| `State.Entity` | Scripts da mesma entidade | Enquanto a entidade estiver viva |
+| `State.Scene` | Todos os scripts da cena | Limpo ao iniciar/reiniciar o sistema de scripts |
+| `State.Session` | Todos os scripts da sessão | Preservado entre cenas até descarregar o registro |
+
+Todos os escopos oferecem `Set(nome, valor)`, `Get(nome)`, `Has(nome)`,
+`Remove(nome)` e `Clear()`. `nil` remove uma chave. `State.Entity.SetFor(id, nome, valor)`
+permite atualizar uma entidade viva por ID.
+
+`Events` fornece comunicação desacoplada. `Subscribe(nome, callback)` retorna um
+ID, `Emit(nome, payload)` notifica os ouvintes atuais e `Unsubscribe(id)` remove
+uma assinatura. `Clear(nome)` remove assinaturas de um evento; `Clear()` remove
+todas. Eventos e dados seguem os mesmos tipos seguros de valor do contrato
+descrito abaixo.
+
+```lua
+local subscription = Events.Subscribe("damaged", function(payload)
+    State.Entity.Set("last_damage", payload.amount)
+end)
+
+Events.Emit("damaged", {amount = 25})
+Events.Unsubscribe(subscription)
+```
+
 ## Valores entre arquivos Lua
 
 Cada componente de script mantém seu próprio estado Lua. Use `Globals` para
@@ -7,12 +37,12 @@ compartilhar dados entre scripts da mesma cena, inclusive em entidades distintas
 
 ```lua
 -- produtor.lua
-function setup()
+function onCreate()
     Globals.Set("partida", {pontos = 0, jogadores = {"Ana", "Bia"}})
 end
 
 -- consumidor.lua
-function update()
+function onUpdate()
     local partida = Globals.Get("partida")
     if partida then
         partida.pontos = partida.pontos + 1

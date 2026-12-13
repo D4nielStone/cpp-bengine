@@ -7,6 +7,7 @@
 #include "components/physics.hpp"
 
 #include <chrono>
+#include <set>
 #include <unordered_map>
 
 class MyContactCallback : public btCollisionWorld::ContactResultCallback {
@@ -57,6 +58,7 @@ namespace COMMONS_NS {
         bgui::vec3 m_gravity{0.f, -9.8f, 0.f};
         std::unordered_map<std::uint32_t, std::shared_ptr<physics>> m_bodies;
         std::unordered_map<std::uint32_t, std::uint64_t> m_collision_revisions;
+        std::set<std::pair<std::uint32_t, std::uint32_t>> m_active_contacts;
         std::chrono::steady_clock::time_point m_last_update{};
     };
 }

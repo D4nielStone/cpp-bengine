@@ -8,6 +8,8 @@
 #include "debugging/debug.hpp"
 #include "util/vertex.hpp"
 #include "systems/render_system.hpp"
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
 
 using namespace COMMONS_NS;
 
@@ -72,7 +74,7 @@ void mesh::update_bounds() {
 void mesh::set_vertices(const std::vector<vertex>& v) {
     m_vertices = v;
     update_bounds();
-    if (m_loaded) {
+    if (m_loaded && glfwGetCurrentContext()) {
         GLint previous = 0;
         glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &previous);
         glBindBuffer(GL_ARRAY_BUFFER, m_VBO);
@@ -110,6 +112,14 @@ bool mesh::set_instance_transform_component(std::size_t instance, instance_trans
 
 void mesh::set_indices(const std::vector<unsigned int>& i) {
     m_indices = i;
+    if (m_loaded && glfwGetCurrentContext()) {
+        GLint previous = 0;
+        glGetIntegerv(GL_ELEMENT_ARRAY_BUFFER_BINDING, &previous);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_EBO);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, m_indices.size() * sizeof(unsigned int),
+            m_indices.data(), GL_DYNAMIC_DRAW);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, previous);
+    }
 }
 
 void mesh::setMaterial(const material& m) {
@@ -133,7 +143,7 @@ void mesh::unload() {
  * @brief Carrega os dados do mesh para a GPU
  */
 void mesh::load() {
-    if(m_loaded) return;
+    if(m_loaded || !glad_glGenVertexArrays || !glfwGetCurrentContext()) return;
 
     glGenVertexArrays(1, &m_VAO);
     glGenBuffers(1, &m_VBO);

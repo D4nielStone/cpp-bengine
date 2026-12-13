@@ -65,5 +65,6 @@ namespace COMMONS_NS {
 		void setup();
         void setup(const std::weak_ptr<physics_system>& physics_world);
 		void update();
+		void on_collision(std::uint32_t other_id);
 	};
 }

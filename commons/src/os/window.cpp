@@ -98,9 +98,9 @@ namespace {
     }
 }
 
-window::window(const std::string& title, const int width, const int height, const bool custom_chrome)
+window::window(const std::string& title, const int width, const int height)
     : m_ecs(std::make_shared<ecs>()) {
-    m_window = bgui::set_up_glfw(width, height, title.c_str(), 0, nullptr, nullptr, !custom_chrome);
+    m_window = bgui::set_up_glfw(width, height, title.c_str(), 0, nullptr, nullptr, true);
     glfwSetWindowUserPointer(m_window, this);
     bgui::style_manager::get_instance().apply_theme(editor_theme());
 

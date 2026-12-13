@@ -20,14 +20,14 @@ Em `setup` e `update`, `Time.Wait(secs)` suspende o callback e retoma na próxim
 ```lua
 local move_speed = 5.0
 
-function setup()
+function onCreate()
     local body = gameObject:GetComponent("Rigidbody")
     if body then
         Debug.Log("Controlador pronto para " .. gameObject.id)
     end
 end
 
-function update()
+function onUpdate()
     local body = gameObject:GetComponent("Rigidbody")
     if not body then return end
 
@@ -35,6 +35,11 @@ function update()
     body.velocity = Vector3(0, body.velocity.y, forward * move_speed)
 end
 ```
+
+`onCollide(other)` é chamado uma vez quando dois colliders começam contato,
+com o outro `GameObject` como argumento; separação e novo contato geram nova
+chamada. `setup()` e `update()` seguem aceitos como aliases legados quando os
+novos callbacks correspondentes não existem. [Ciclo de vida completo](./lua-api/getting-started.md#funções-de-ciclo-de-vida).
 
 Consulte:
 
@@ -87,6 +92,10 @@ cena. `Renderer:SetShader/SetUniform/RemoveUniform`, `Camera.postProcessShader`,
 `Camera:SetUniform/RemoveUniform` e `Shader.GetUniforms` expõem parâmetros de
 materiais e filtros. Veja [contratos, exemplos, persistência e limites](lua-api/globals-and-shaders.md).
 
+A API moderna usa `State.Scene/Entity/Session/Local` para escopos explícitos e
+`Events.Subscribe/Emit/Unsubscribe/Clear` para comunicação desacoplada.
+`Globals` permanece compatível como alias legado do estado de cena.
+
 O [guia ilustrado de efeitos visuais](lua-api/visual-effects.md) mostra como
 configurar god rays, neblina volumétrica, flare radial, GTAO, bloom e pólen
 instanciado no Inspector e em Lua.
@@ -109,6 +118,15 @@ camadas maiores são desenhadas acima.
 ### GPU foliage
 
 `Renderer:ConfigureFoliage(json)` configures a GPU-instanced field on an existing model; `Renderer:ClearFoliage()` restores ordinary submission. Species indices in this JSON are zero-based. See [complete contract and example](lua-api/foliage.md).
+
+### Procedural terrain
+
+`gameObject:GetComponent("Terrain")` exposes `Update(worldX, worldZ, renderer)`,
+which refreshes the resident chunks and rebuilds the triangle mesh at the
+selected world position. Use the character camera transform in Lua to follow
+the player; do not rely on the editor camera. `LoadedChunkCount` reports the
+resident chunk count. The same settings are serialized with the terrain
+component and are deterministic for a seed.
 
 ## Tutoriais
 

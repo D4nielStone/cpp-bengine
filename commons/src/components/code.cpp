@@ -151,7 +151,8 @@ struct cursor_state {
 code::code(const std::string& file) : file(file) {
     arquivoCompleto = file;
 
-    estado_lua.open_libraries(sol::lib::base);
+    estado_lua.open_libraries(sol::lib::base,
+        sol::lib::string);
 
     api::setClasses(estado_lua);
     api::setNamespaces(estado_lua);
@@ -515,11 +516,15 @@ void code::setup(const std::weak_ptr<physics_system>& physics_world) {
         }
     }
 
-    f_setup = estado_lua["setup"];
-    f_update = estado_lua["update"];
+    const sol::object create_callback = estado_lua["onCreate"];
+    const sol::object update_callback = estado_lua["onUpdate"];
+    f_setup = create_callback.is<sol::function>()
+        ? create_callback.as<sol::function>() : estado_lua["setup"];
+    f_update = update_callback.is<sol::function>()
+        ? update_callback.as<sol::function>() : estado_lua["update"];
 
     auto advance_script = estado_lua.script(R"lua(
-        local start, tick = setup, update
+        local start, tick = onCreate or setup, onUpdate or update
         local create, resume, yield = coroutine.create, coroutine.resume, coroutine.yield
         local worker = create(function()
             if start then start() end
@@ -612,7 +617,8 @@ bool code::analyze(const rapidjson::Value& value) {
     file = value["directory"].GetString();
     arquivoCompleto = file;
 
-    estado_lua.open_libraries(sol::lib::base);
+    estado_lua.open_libraries(sol::lib::base,
+        sol::lib::string);
 
     api::setClasses(estado_lua);
     api::setNamespaces(estado_lua);
@@ -680,6 +686,21 @@ void code::update() {
         const auto result = advance_script(estado_lua["Time"]["deltaTime"].get<double>());
         if (!result.valid()) throw result.get<sol::error>();
     }
+}
+
+void code::on_collision(std::uint32_t other_id) {
+    const sol::object callback = estado_lua["onCollide"];
+    if (!callback.is<sol::function>()) return;
+
+    sol::protected_function find = estado_lua["GameObject"]["Find"];
+    const auto found = find(other_id);
+    if (!found.valid()) throw found.get<sol::error>();
+    auto other = found.get<sol::object>();
+    if (other == sol::nil) return;
+
+    sol::protected_function on_collide = callback.as<sol::protected_function>();
+    const auto result = on_collide(other);
+    if (!result.valid()) throw result.get<sol::error>();
 }
 
 code::~code() {

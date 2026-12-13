@@ -7,6 +7,8 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 #include "commons_namespace.hpp"
 #include "entities/entity.hpp"
 #include "core/scene_control.hpp"
@@ -28,6 +30,13 @@ namespace COMMONS_NS {
 	    std::shared_ptr<scene_control> scenes;
         // Value snapshots shared by independent Lua states; never retain Lua references.
         std::unordered_map<std::string, std::string> script_globals;
+        // Modern Lua state scopes. Scene values share the legacy script_globals storage.
+        std::unordered_map<uint32_t, std::unordered_map<std::string, std::string>> script_entity_states;
+        std::unordered_map<std::string, std::string> script_session_states;
+        std::vector<std::pair<uint32_t, uint32_t>> script_collision_events;
+        std::uint64_t next_script_event_subscription = 1;
+        std::unordered_map<std::string,
+            std::vector<std::pair<std::uint64_t, std::function<void(const std::string&)>>>> script_event_subscriptions;
 
         std::unordered_set<uint32_t> persistent_entities;
         std::unordered_set<uint32_t> live_entities;

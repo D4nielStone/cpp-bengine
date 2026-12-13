@@ -17,6 +17,8 @@
 #include "components/point_light.hpp"
 #include "components/spot_light.hpp"
 #include "components/renderer.hpp"
+#include "components/terrain.hpp"
+#include "components/physics.hpp"
 #include "components/transform.hpp"
 #include "debugging/debug.hpp"
 #include "glad.h"

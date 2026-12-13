@@ -5,12 +5,14 @@
 #include "components/code.hpp"
 #include "components/directional_light.hpp"
 #include "components/renderer.hpp"
+#include "components/terrain.hpp"
 #include "loaders/editable_model.hpp"
 #include "components/physics.hpp"
 #include "core/ecs.hpp"
 #include "project_persistence_system.hpp"
 
 #include <array>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -41,6 +43,84 @@ bool write_template_file(
 bool write_fpp_scripts(const std::filesystem::path& project_folder, std::string& error) {
     return write_template_file(project_folder / "scripts" / "fpp_controller.lua",
         script_template(lua_script_preset::fpp_controller).source, error);
+}
+
+bool write_survival_scripts(const std::filesystem::path& project_folder, std::string& error) {
+    static constexpr std::string_view controller = R"lua(--@property {"name":"player","type":"entity","default":null}
+--@property {"name":"camera","type":"entity","default":null}
+--@property {"name":"move_speed","type":"number","default":6}
+--@property {"name":"mouse_sensitivity","type":"number","default":0.12}
+
+local enabled = false
+
+local function targets()
+    if not properties.player or not properties.camera then return end
+    local player = GameObject.Find(properties.player)
+    local camera = GameObject.Find(properties.camera)
+    if not player or not camera then return end
+    return player, camera
+end
+
+function onCreate()
+    local player, camera = targets()
+    if not player or not camera or not camera:IsDescendantOf(player) then
+        Debug.Log("Survival: assign a valid player and camera.")
+        return
+    end
+    Input.SetMouseCaptured(true)
+    enabled = true
+end
+
+function onUpdate()
+    if not enabled then return end
+    local player, camera = targets()
+    if not player or not camera then return end
+    local mouse_x, mouse_y = Input.GetMouseDelta()
+    local camera_pose = camera.transform
+    if camera_pose then
+        local angles = camera_pose.localEulerAngles
+        angles.x = math.max(-89, math.min(89, angles.x - mouse_y * properties.mouse_sensitivity))
+        angles.y = (angles.y + mouse_x * properties.mouse_sensitivity) % 360
+        camera_pose.localEulerAngles = angles
+    end
+    local view = camera:GetComponent("Camera")
+    local body = player:GetComponent("Rigidbody")
+    if not view or not body then return end
+    local forward = view.forward
+    forward.y = 0
+    forward = forward:normalized()
+    local right = forward:cross(Vector3(0, 1, 0))
+    local direction = forward * Input.GetAxis("Vertical") + right * Input.GetAxis("Horizontal")
+    if direction:length() > 1 then direction = direction:normalized() end
+    local movement = direction * properties.move_speed
+    movement.y = body.velocity.y
+    body.velocity = movement
+end
+)lua";
+    static constexpr std::string_view terrain_script = R"lua(--@property {"name":"camera","type":"entity","default":null}
+--@property {"name":"seed","type":"number","default":138}
+--@property {"name":"chunk_size","type":"number","default":16}
+--@property {"name":"load_radius","type":"number","default":3}
+
+local function update_terrain()
+    local camera = properties.camera and GameObject.Find(properties.camera)
+    local terrain = gameObject:GetComponent("Terrain")
+    local renderer = gameObject:GetComponent("Renderer")
+    if not camera or not camera.transform or not terrain or not renderer then return end
+    local position = camera.transform.position
+    terrain:Update(position.x, position.z, renderer)
+end
+
+function onCreate()
+    update_terrain()
+end
+
+function onUpdate()
+    update_terrain()
+end
+)lua";
+    return write_template_file(project_folder / "scripts" / "survival_controller.lua", controller, error) &&
+        write_template_file(project_folder / "scripts" / "survival_terrain.lua", terrain_script, error);
 }
 
 bool add_fpp_scene(const std::shared_ptr<commons::ecs>& registry,
@@ -189,6 +269,113 @@ bool add_fpp_scene(const std::shared_ptr<commons::ecs>& registry,
     return true;
 }
 
+bool add_survival_scene(const std::shared_ptr<commons::ecs>& registry,
+    const std::filesystem::path& folder, std::string& error) {
+    const auto terrain_asset = folder / "assets" / "models" / "procedural-terrain.bmodel";
+    commons::editable_model_data terrain_data;
+    commons::editable_mesh_data terrain_mesh;
+    terrain_mesh.vertices = {
+        {{-1.f, 0.f, -1.f}, {0.f, 1.f, 0.f}, {0.f, 0.f}},
+        {{1.f, 0.f, -1.f}, {0.f, 1.f, 0.f}, {1.f, 0.f}},
+        {{1.f, 0.f, 1.f}, {0.f, 1.f, 0.f}, {1.f, 1.f}},
+        {{-1.f, 0.f, 1.f}, {0.f, 1.f, 0.f}, {0.f, 1.f}}
+    };
+    terrain_mesh.faces = {{0, 1, 2, 3}};
+    terrain_data.meshes.push_back(std::move(terrain_mesh));
+    if (!commons::save_editable_model(terrain_asset, terrain_data, error)) return false;
+
+    auto sun = registry->create();
+    registry->entity_names[sun.id] = "Sun";
+    registry->add<commons::directional_light>(sun, bgui::vec3{-.45f, -1.f, -.35f},
+        bgui::vec3{.20f, .24f, .29f}, bgui::vec3{1.f, .86f, .64f}, 2.5f);
+
+    auto terrain = registry->create();
+    registry->entity_names[terrain.id] = "Procedural Terrain";
+    auto terrain_model = std::make_unique<commons::model>(terrain_asset.string());
+    if (terrain_model->meshes.empty()) {
+        error = "Could not load the survival terrain geometry.";
+        return false;
+    }
+    for (auto& mesh : terrain_model->meshes) {
+        auto material = mesh.getMaterial();
+        material.set_uniform("material.albedo", commons::color{.28f, .42f, .20f, 1.f});
+        material.set_uniform("material.roughness", .92f);
+        material.set_uniform("material.metallic", 0.f);
+        mesh.setMaterial(material);
+    }
+    registry->add<commons::renderer>(terrain, terrain_model.release());
+    auto terrain_renderer = registry->get<commons::renderer>(terrain.id);
+    registry->add<commons::physics>(terrain, true, commons::physics::shapes::mesh_shape);
+    auto terrain_physics = registry->get<commons::physics>(terrain.id);
+    terrain_physics->set_model_collider_type(commons::physics::model_collider_type::concave);
+    terrain_physics->set_body_type(commons::physics::body_type::static_body);
+    terrain_physics->configure_collision(
+        commons::physics::shapes::mesh_shape,
+        {1.f, 1.f, 1.f},
+        {0.f, 0.f, 0.f},
+        true,
+        false
+    );
+    terrain_physics->setModelo(terrain_renderer->m_modelo);
+    registry->add<commons::terrain>(terrain);
+    auto procedural_terrain = registry->get<commons::terrain>(terrain.id);
+    procedural_terrain->streaming_enabled = true;
+    bubble::procedural_terrain_settings terrain_settings;
+    terrain_settings.seed = 138;
+    terrain_settings.chunk_size = 16;
+    terrain_settings.resolution = 16;
+    terrain_settings.load_radius = 3;
+    terrain_settings.unload_radius = 4;
+    procedural_terrain->streamer.configure(terrain_settings);
+
+    auto player = registry->create();
+    registry->entity_names[player.id] = "Survivor";
+    registry->get<commons::transform>(player.id)->set_position({0.f, 8.f, 0.f});
+    registry->add<commons::physics>(player, false, commons::physics::shapes::forma_capsula);
+    auto body = registry->get<commons::physics>(player.id);
+    body->configure_collision(
+        commons::physics::shapes::forma_capsula,
+        {.7f, .6f, .7f},
+        {0.f, .9f, 0.f},
+        true,
+        false
+    );
+    body->set_body_type(commons::physics::body_type::character);
+    body->setFriccao(.2f);
+
+    auto player_camera = registry->create();
+    registry->entity_names[player_camera.id] = "Survival Camera";
+    registry->add<commons::camera>(player_camera);
+    auto& config = registry->get<commons::camera>(player_camera.id)->config;
+    config.sky_solid_color = {.34f, .52f, .72f, 1.f};
+    config.atmosphere_zenith = {.25f, .42f, .68f};
+    config.fog_enabled = true;
+    config.fog_color = {.47f, .58f, .68f, 1.f};
+    config.fog_min_distance = 30.f;
+    config.fog_max_distance = 120.f;
+    auto camera_pose = registry->get<commons::transform>(player_camera.id);
+    camera_pose->set_position({0.f, 1.55f, 0.f});
+    camera_pose->set_rotation({-8.f, 0.f, 0.f});
+    registry->get<commons::transform>(player_camera.id)->set_parent(player.id, false);
+
+    registry->add<commons::code>(terrain, "scripts/survival_terrain.lua");
+    registry->get<commons::code>(terrain.id)->properties = {
+        {"camera", "entity", player_camera.id},
+        {"seed", "number", 138.f},
+        {"chunk_size", "number", 16.f},
+        {"load_radius", "number", 3.f}
+    };
+
+    registry->add<commons::code>(player, "scripts/survival_controller.lua");
+    registry->get<commons::code>(player.id)->properties = {
+        {"player", "entity", player.id},
+        {"camera", "entity", player_camera.id},
+        {"move_speed", "number", 6.f},
+        {"mouse_sensitivity", "number", .12f}
+    };
+    return true;
+}
+
 }
 
 std::filesystem::path project_file_path(
@@ -266,6 +453,9 @@ bool create_project_files(
     if (selected_template == project_template::fpp &&
         !write_fpp_scripts(absolute_folder, error))
         return false;
+    if (selected_template == project_template::survival &&
+        !write_survival_scripts(absolute_folder, error))
+        return false;
 
     auto registry = std::make_shared<commons::ecs>();
     auto camera_entity = registry->create();
@@ -275,6 +465,11 @@ bool create_project_files(
         auto editor_camera = registry->get<commons::transform>(camera_entity.id);
         editor_camera->set_position({12.f, 15.f, 22.f});
         editor_camera->set_rotation({-32.f, -115.f, 0.f});
+    } else if (selected_template == project_template::survival) {
+        if (!add_survival_scene(registry, absolute_folder, error)) return false;
+        auto editor_camera = registry->get<commons::transform>(camera_entity.id);
+        editor_camera->set_position({18.f, 20.f, 24.f});
+        editor_camera->set_rotation({-28.f, -145.f, 0.f});
     }
     project_persistence_system persistence(registry, camera_entity.id);
     return persistence.save(project_file_path(absolute_folder).string(), error);

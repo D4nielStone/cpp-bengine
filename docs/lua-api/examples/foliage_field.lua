@@ -1,5 +1,5 @@
 -- Attach to a root-centered complete plant model entity with Renderer + Transform.
-function setup()
+function onCreate()
     local renderer = gameObject:GetComponent("Renderer")
     assert(renderer ~= nil, "Foliage requires an existing model")
     renderer:ConfigureFoliage([[{

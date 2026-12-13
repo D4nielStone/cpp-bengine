@@ -4,13 +4,13 @@ Cutscenes are `.bcutscene` assets inside the open project's directory. Start and
 control one from a script with the global `Cutscene` API:
 
 ```lua
-function setup()
+function onCreate()
     if not Cutscene.Play("assets/cutscenes/intro.bcutscene") then
         Debug.Log(Cutscene.GetLastError())
     end
 end
 
-function update()
+function onUpdate()
     if Input.GetKey("P") then Cutscene.Pause() end
     if Input.GetKey("R") then Cutscene.Resume() end
 end

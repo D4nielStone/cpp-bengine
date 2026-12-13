@@ -1,6 +1,55 @@
 #include <gtest/gtest.h>
 #include "foliage/foliage.hpp"
 #include "components/renderer.hpp"
+#include "components/terrain.hpp"
+#include "procedural/terrain.hpp"
+
+TEST(ProceduralTerrain, ChunkBoundariesAndFoliageAreDeterministic) {
+    bubble::procedural_terrain_streamer a,b;
+    ASSERT_TRUE(a.update(0.f,0.f));
+    ASSERT_TRUE(b.update(0.f,0.f));
+    ASSERT_EQ(a.loaded_chunk_count(),b.loaded_chunk_count());
+    EXPECT_EQ(a.height_at(12.25f,-7.5f),b.height_at(12.25f,-7.5f));
+    EXPECT_EQ(a.foliage_allowed(12.25f,-7.5f),b.foliage_allowed(12.25f,-7.5f));
+    const auto c=a.chunk_at(31.9f,-0.1f,16);
+    EXPECT_EQ(c,(bubble::procedural_chunk_coordinate{1, -1}));
+    const float before=a.height_at(12.25f,-7.5f);
+    bubble::procedural_terrain_settings settings=a.settings();
+    settings.seed++;
+    ASSERT_TRUE(a.configure(settings));
+    ASSERT_TRUE(a.update(0.f,0.f));
+    EXPECT_NE(before,a.height_at(12.25f,-7.5f));
+}
+
+TEST(ProceduralTerrain, StreamingLoadsAroundPlayerAndUnloadsDistantChunks) {
+    bubble::procedural_terrain_streamer terrain;
+    ASSERT_TRUE(terrain.update(0.f,0.f));
+    const auto initial=terrain.loaded_chunk_count();
+    EXPECT_GE(initial,9u);
+    ASSERT_TRUE(terrain.update(0.f,0.f) == false);
+    ASSERT_TRUE(terrain.update(400.f,400.f));
+    EXPECT_EQ(terrain.loaded_chunk_count(),initial);
+    for(const auto& [coordinate,chunk]:terrain.chunks()) {
+        EXPECT_LE(std::abs(coordinate.x-25),5);
+        EXPECT_LE(std::abs(coordinate.z-25),5);
+    }
+}
+
+TEST(ProceduralTerrain, RebuildProducesIndexedTriangleMesh) {
+    bubble::procedural_terrain_streamer streamer;
+    ASSERT_TRUE(streamer.update(0.f, 0.f));
+    commons::model model;
+    commons::terrain terrain;
+    terrain.streaming_enabled = true;
+    terrain.chunk_size = streamer.settings().chunk_size;
+    terrain.chunk_resolution = streamer.settings().resolution;
+    terrain.streamer = streamer;
+    ASSERT_TRUE(terrain.rebuild_model(model));
+    ASSERT_EQ(model.meshes.size(), 1u);
+    EXPECT_GT(model.meshes.front().vertices().size(), 1u);
+    EXPECT_GT(model.meshes.front().indices().size(), 0u);
+    EXPECT_EQ(model.meshes.front().indices().size() % 3u, 0u);
+}
 
 TEST(Foliage, DeterministicBoundedDistributionAndPrefixRanks) {
     bubble::foliage_settings s; s.width=16; s.depth=16; s.species={0,2};

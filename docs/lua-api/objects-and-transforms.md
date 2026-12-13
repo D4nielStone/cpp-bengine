@@ -55,7 +55,7 @@ para detectar entrada e saída.
 --@property {"name":"area","type":"entity","default":null}
 local inside = false
 
-function update()
+function onUpdate()
     local area = properties.area and GameObject.Find(properties.area)
     local overlapping = area and gameObject:IsOverlappingTrigger(area) or false
     if overlapping and not inside then

@@ -59,7 +59,8 @@ public:
         std::string project_path,
         std::filesystem::path build_directory
     );
-
+    void select_build_target(const build_target target);
+    void set_build_controls_enabled(const bool enabled);
     void set_load_dispatcher(std::function<void(std::function<void()>)> dispatch) { m_load_dispatcher = std::move(dispatch); }
     void set_project_loaded_callback(
         std::function<void(const std::string&)> callback
@@ -164,7 +165,8 @@ private:
     std::function<void()> m_exit_callback;
     std::function<void()> m_project_manager_callback, m_animation_callback;
     std::vector<std::pair<std::string, std::function<void()>>> m_panel_actions;
-
+    build_target m_selected_build_target{build_target::linux};
+    
     void setup_menu(bgui::menu_bar& menu_bar, ui_persistence_system& ui_persistence);
     void setup_runtime_controls(bgui::linear& parent);
     void setup_sidebar(bgui::linear& side_bar);

@@ -37,14 +37,14 @@ não salva o estado do jogo e não altera a cena inicial no manifesto. Os mesmos
 caminhos funcionam nos recursos empacotados no executável.
 
 ```lua
-function setup()
+function onCreate()
     SceneManager.DontDestroyOnLoad(gameObject)
     if not SceneManager.SetLoadingScreen("assets/loading.png") then
         Debug.Log(SceneManager.GetLastError())
     end
 end
 
-function update()
+function onUpdate()
     if Input.GetKey("N") and not SceneManager.IsLoading() then
         if not SceneManager.LoadScene("assets/levels/arena.scene") then
             Debug.Log(SceneManager.GetLastError())
@@ -91,7 +91,7 @@ Este exemplo usa Rigidbody e recalcula periodicamente para acompanhar o jogador:
 ```lua
 local route, waypoint, elapsed = {}, 2, 1
 
-function update()
+function onUpdate()
     local player = GameObject.Find("Player")
     local path = gameObject:GetComponent("Pathfinder")
     local body = gameObject:GetComponent("Rigidbody")

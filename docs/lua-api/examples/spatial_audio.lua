@@ -2,11 +2,11 @@
 -- Stereo pan is edited in the Inspector; radius controls only distance attenuation.
 local elapsed = 0
 local started = false
-function setup()
+function onCreate()
     elapsed = 0
     started = false
 end
-function update()
+function onUpdate()
     elapsed = elapsed + Time.deltaTime
     if not started and elapsed >= 1 then
         local audio = gameObject:GetComponent("SoundPlayer")

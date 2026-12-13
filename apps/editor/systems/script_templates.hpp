@@ -23,9 +23,11 @@ inline constexpr std::array lua_script_templates{
 -- Renderer:ConfigureFoliage([[{"density":16,"seed":1,"species":[0]}]]) cria campo GPU (malhas base zero).
 -- Renderer:ClearFoliage() restaura renderização comum. Veja docs/lua-api/foliage.md.
 -- Renderer:SetInstances(1, {{position = Vector3(0, 0, 0)}}) cria instâncias na primeira malha.
-function setup() end
+function onCreate() end
 
-function update() end
+function onCollide(other) end
+
+function onUpdate() end
 )lua"},
     lua_script_template{"Controle FPP (jogador e câmera)", R"lua(--@property {"name":"player","type":"entity","default":null}
 --@property {"name":"camera","type":"entity","default":null}
@@ -50,7 +52,7 @@ local function targets()
     return player, camera
 end
 
-function setup()
+function onCreate()
     local player, camera = targets()
     if not player or player.id == camera.id or not player.transform or not camera.transform
         or not camera:GetComponent("Camera") or player:IsDescendantOf(camera) then
@@ -64,7 +66,7 @@ function setup()
     Input.SetMouseCaptured(true)
 end
 
-function update()
+function onUpdate()
     if not enabled then return end
     local player, camera = targets()
     if not player then return end

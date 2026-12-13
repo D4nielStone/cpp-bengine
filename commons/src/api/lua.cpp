@@ -14,6 +14,7 @@
 #include "systems/physics_system.hpp"
 #include "components/animation.hpp"
 #include "components/pathfinder.hpp"
+#include "components/terrain.hpp"
 
 #include <cmath>
 #include <limits>
@@ -93,6 +94,7 @@ rapidjson::Value copy_global(const sol::object& value, rapidjson::Document::Allo
 
 sol::object restore_global(const rapidjson::Value& value, sol::state_view lua) {
     if (!lua_checkstack(lua.lua_state(), 8)) throw std::runtime_error("Cannot grow the Lua value stack.");
+    if (value.IsNull()) return sol::make_object(lua, sol::nil);
     if (value.IsBool()) return sol::make_object(lua, value.GetBool());
     if (value.IsInt64()) return sol::make_object(lua, value.GetInt64());
     if (value.IsNumber()) return sol::make_object(lua, value.GetDouble());
@@ -238,6 +240,215 @@ void register_globals(sol::state& lua, const std::weak_ptr<ecs>& registry) {
         return owner && owner->script_globals.erase(name) != 0;
     });
     globals.set_function("Clear", [registry]() { if (auto owner = registry.lock()) owner->script_globals.clear(); });
+}
+
+std::string serialize_shared_value(const sol::object& value) {
+    rapidjson::Document document;
+    unsigned remaining = 10000;
+    auto copy = copy_global(value, document.GetAllocator(), 0, remaining);
+    rapidjson::StringBuffer buffer;
+    rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
+    copy.Accept(writer);
+    return std::string(buffer.GetString(), buffer.GetSize());
+}
+
+void register_state_and_events(sol::state& lua, const std::weak_ptr<ecs>& registry, std::uint32_t entity_id) {
+    auto state = lua.create_named_table("State");
+    auto scene = lua.create_table();
+    state["Scene"] = scene;
+    scene.set_function("Set", [registry](const std::string& name, sol::object value) {
+        validate_name(name);
+        auto owner = registry.lock();
+        if (!owner) throw std::runtime_error("The script scene is no longer available.");
+        if (value == sol::nil) { owner->script_globals.erase(name); return; }
+        owner->script_globals[name] = serialize_shared_value(value);
+    });
+    scene.set_function("Get", [registry](const std::string& name, sol::this_state call) -> sol::object {
+        validate_name(name);
+        auto owner = registry.lock();
+        if (!owner) return sol::make_object(call, sol::nil);
+        const auto found = owner->script_globals.find(name);
+        if (found == owner->script_globals.end()) return sol::make_object(call, sol::nil);
+        rapidjson::Document document;
+        document.Parse(found->second.c_str(), found->second.size());
+        return document.HasParseError() ? sol::make_object(call, sol::nil)
+                                        : restore_global(document, call);
+    });
+    scene.set_function("Has", [registry](const std::string& name) {
+        validate_name(name); auto owner = registry.lock();
+        return owner && owner->script_globals.contains(name);
+    });
+    scene.set_function("Remove", [registry](const std::string& name) {
+        validate_name(name); auto owner = registry.lock();
+        return owner && owner->script_globals.erase(name) != 0;
+    });
+    scene.set_function("Clear", [registry]() {
+        if (auto owner = registry.lock()) owner->script_globals.clear();
+    });
+
+    auto session = lua.create_table();
+    state["Session"] = session;
+    session.set_function("Set", [registry](const std::string& name, sol::object value) {
+        validate_name(name);
+        auto owner = registry.lock();
+        if (!owner) throw std::runtime_error("The script session is no longer available.");
+        if (value == sol::nil) { owner->script_session_states.erase(name); return; }
+        owner->script_session_states[name] = serialize_shared_value(value);
+    });
+    session.set_function("Get", [registry](const std::string& name, sol::this_state call) -> sol::object {
+        validate_name(name); auto owner = registry.lock();
+        if (!owner) return sol::make_object(call, sol::nil);
+        const auto found = owner->script_session_states.find(name);
+        if (found == owner->script_session_states.end()) return sol::make_object(call, sol::nil);
+        rapidjson::Document document;
+        document.Parse(found->second.c_str(), found->second.size());
+        return document.HasParseError() ? sol::make_object(call, sol::nil)
+                                        : restore_global(document, call);
+    });
+    session.set_function("Has", [registry](const std::string& name) {
+        validate_name(name); auto owner = registry.lock();
+        return owner && owner->script_session_states.contains(name);
+    });
+    session.set_function("Remove", [registry](const std::string& name) {
+        validate_name(name); auto owner = registry.lock();
+        return owner && owner->script_session_states.erase(name) != 0;
+    });
+    session.set_function("Clear", [registry]() {
+        if (auto owner = registry.lock()) owner->script_session_states.clear();
+    });
+
+    auto entity = lua.create_table();
+    state["Entity"] = entity;
+    entity.set_function("Set", [registry, entity_id](const std::string& name, sol::object value) {
+        validate_name(name); auto owner = registry.lock();
+        if (!owner) throw std::runtime_error("The script entity is no longer available.");
+        auto& store = owner->script_entity_states[entity_id];
+        if (value == sol::nil) { store.erase(name); if (store.empty()) owner->script_entity_states.erase(entity_id); return; }
+        store[name] = serialize_shared_value(value);
+    });
+    entity.set_function("Get", [registry, entity_id](const std::string& name, sol::this_state call) -> sol::object {
+        validate_name(name); auto owner = registry.lock();
+        if (!owner) return sol::make_object(call, sol::nil);
+        const auto entity_store = owner->script_entity_states.find(entity_id);
+        if (entity_store == owner->script_entity_states.end()) return sol::make_object(call, sol::nil);
+        const auto found = entity_store->second.find(name);
+        if (found == entity_store->second.end()) return sol::make_object(call, sol::nil);
+        rapidjson::Document document;
+        document.Parse(found->second.c_str(), found->second.size());
+        return document.HasParseError() ? sol::make_object(call, sol::nil)
+                                        : restore_global(document, call);
+    });
+    entity.set_function("Has", [registry, entity_id](const std::string& name) {
+        validate_name(name); auto owner = registry.lock();
+        if (!owner) return false;
+        const auto found = owner->script_entity_states.find(entity_id);
+        return found != owner->script_entity_states.end() && found->second.contains(name);
+    });
+    entity.set_function("Remove", [registry, entity_id](const std::string& name) {
+        validate_name(name); auto owner = registry.lock();
+        if (!owner) return false;
+        const auto found = owner->script_entity_states.find(entity_id);
+        if (found == owner->script_entity_states.end()) return false;
+        const bool removed = found->second.erase(name) != 0;
+        if (found->second.empty()) owner->script_entity_states.erase(found);
+        return removed;
+    });
+    entity.set_function("Clear", [registry, entity_id]() {
+        if (auto owner = registry.lock()) owner->script_entity_states.erase(entity_id);
+    });
+    entity.set_function("SetFor", [registry](std::uint32_t id, const std::string& name, sol::object value) {
+        validate_name(name); auto owner = registry.lock();
+        if (!owner || !owner->is_alive(id)) throw std::runtime_error("State.Entity.SetFor requires a live entity.");
+        auto& store = owner->script_entity_states[id];
+        if (value == sol::nil) { store.erase(name); if (store.empty()) owner->script_entity_states.erase(id); return; }
+        store[name] = serialize_shared_value(value);
+    });
+
+    auto local = lua.create_named_table("LocalState");
+    lua.registry()["bengine.local_state"] = lua.create_table();
+    lua["State"]["Local"] = local;
+    local.set_function("Set", [](sol::this_state call, const std::string& name, sol::object value) {
+        validate_name(name);
+        auto values = sol::state_view(call).registry()["bengine.local_state"].get<sol::table>();
+        if (value == sol::nil) { values[name] = sol::nil; return; }
+        values[name] = value;
+    });
+    local.set_function("Get", [](sol::this_state call, const std::string& name) -> sol::object {
+        validate_name(name);
+        auto values = sol::state_view(call).registry()["bengine.local_state"].get<sol::table>();
+        return values.raw_get<sol::object>(name);
+    });
+    local.set_function("Has", [](sol::this_state call, const std::string& name) {
+        validate_name(name);
+        auto values = sol::state_view(call).registry()["bengine.local_state"].get<sol::table>();
+        return values.raw_get<sol::object>(name).get_type() != sol::type::lua_nil;
+    });
+    local.set_function("Remove", [](sol::this_state call, const std::string& name) {
+        validate_name(name);
+        auto values = sol::state_view(call).registry()["bengine.local_state"].get<sol::table>();
+        const bool found = values.raw_get<sol::object>(name).get_type() != sol::type::lua_nil;
+        if (found) values[name] = sol::nil;
+        return found;
+    });
+    local.set_function("Clear", [](sol::this_state call) {
+        auto values = sol::state_view(call).registry()["bengine.local_state"].get<sol::table>();
+        std::vector<std::string> names;
+        for (const auto& entry : values) {
+            if (entry.first.get_type() == sol::type::string) names.push_back(entry.first.as<std::string>());
+        }
+        for (const auto& name : names) values[name] = sol::nil;
+    });
+
+    auto events = lua.create_named_table("Events");
+    events.set_function("Subscribe", [registry](const std::string& name, sol::protected_function callback) {
+        validate_name(name);
+        auto owner = registry.lock();
+        if (!owner) throw std::runtime_error("The script scene is no longer available.");
+        const auto id = owner->next_script_event_subscription++;
+        owner->script_event_subscriptions[name].emplace_back(id,
+            [callback](const std::string& payload) {
+                rapidjson::Document document;
+                document.Parse(payload.c_str(), payload.size());
+                if (document.HasParseError()) throw std::runtime_error("Invalid Lua event payload.");
+                sol::state_view view(callback.lua_state());
+                const auto result = callback(document.IsNull()
+                    ? sol::make_object(view, sol::nil)
+                    : restore_global(document, view));
+                if (!result.valid()) throw result.get<sol::error>();
+            });
+        return id;
+    });
+    events.set_function("Unsubscribe", [registry](std::uint64_t id) {
+        auto owner = registry.lock();
+        if (!owner) return false;
+        bool removed = false;
+        for (auto& [name, subscriptions] : owner->script_event_subscriptions) {
+            const auto old_size = subscriptions.size();
+            subscriptions.erase(std::remove_if(subscriptions.begin(), subscriptions.end(),
+                [id](const auto& subscription) { return subscription.first == id; }), subscriptions.end());
+            removed = removed || subscriptions.size() != old_size;
+        }
+        return removed;
+    });
+    events.set_function("Emit", [registry](const std::string& name, sol::object payload) {
+        validate_name(name);
+        auto owner = registry.lock();
+        if (!owner) throw std::runtime_error("The script scene is no longer available.");
+        std::string serialized = "null";
+        if (payload != sol::nil) serialized = serialize_shared_value(payload);
+        const auto found = owner->script_event_subscriptions.find(name);
+        if (found != owner->script_event_subscriptions.end()) {
+            auto listeners = found->second;
+            for (const auto& [id, listener] : listeners) listener(serialized);
+        }
+        return static_cast<std::size_t>(found == owner->script_event_subscriptions.end() ? 0 : found->second.size());
+    });
+    events.set_function("Clear", [registry](sol::optional<std::string> name) {
+        auto owner = registry.lock();
+        if (!owner) return;
+        if (name) owner->script_event_subscriptions.erase(*name);
+        else owner->script_event_subscriptions.clear();
+    });
 }
 
 std::shared_ptr<scene_control> script_scenes(sol::this_state state) {
@@ -506,6 +717,14 @@ void register_types(sol::state& lua) {
             mesh.setMaterial(material);
             return removed;
         });
+    lua.new_usertype<terrain>("Terrain", sol::no_constructor,
+        "Update", [](terrain& value, float world_x, float world_z, renderer& visual) {
+            require_live(visual);
+            return value.update_at(world_x, world_z, &visual);
+        },
+        "LoadedChunkCount", sol::property([](const terrain& value) {
+            return value.streamer.loaded_chunk_count();
+        }));
     lua.new_usertype<physics>("Rigidbody", sol::no_constructor,
         "mass", sol::property([](const physics& p) { return p.m_massa; }, &physics::setMass),
         "friction", sol::property([](const physics& p) { return p.friction; }, &physics::setFriccao),
@@ -675,6 +894,7 @@ void register_types(sol::state& lua) {
             if (name == "Animation") return sol::make_object(state, owner->get<animation>(object.id));
             if (name == "HUD") return sol::make_object(state, owner->get<hud>(object.id));
             if (name == "Renderer") return sol::make_object(state, owner->get<renderer>(object.id));
+            if (name == "Terrain") return sol::make_object(state, owner->get<terrain>(object.id));
             if (name == "Camera") return sol::make_object(state, owner->get<camera>(object.id));
             if (name == "DirectionalLight") return sol::make_object(state, owner->get<directional_light>(object.id));
             if (name == "PointLight") return sol::make_object(state, owner->get<point_light>(object.id));
@@ -696,6 +916,7 @@ void setUpApi(sol::state& lua, const std::shared_ptr<ecs>& registry, std::uint32
     const std::weak_ptr<physics_system>& physics_world) {
     register_types(lua);
     register_globals(lua, registry);
+    register_state_and_events(lua, registry, id);
     auto shader_api = lua.create_named_table("Shader");
     shader_api.set_function("GetUniforms", [](const std::string& vertex, const std::string& fragment, sol::this_state state) {
         if (!glad_glCreateProgram || !glGetString(GL_VERSION))

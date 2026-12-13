@@ -2,6 +2,18 @@
 
 ![Corte do terreno com raízes sobre os triângulos e três níveis de detalhe](../screenshots/terrain-lod.png)
 
+## Terreno procedural por chunks
+
+O streamer procedural usa uma seed fixa, tamanho de chunk, resolução e raios de
+carregamento configuráveis. A altura é calculada pelas coordenadas mundiais,
+não pelo índice da malha local, portanto bordas adjacentes continuam suaves e
+a mesma seed produz o mesmo relevo. Ao mover o centro de referência, chunks
+novos entram no cache e chunks distantes são removidos sem recriar áreas já
+residentes.
+
+Vegetação procedural segue as regras de altura mínima e inclinação máxima. Os
+pontos são determinísticos por seed/chunk e usam a altura calculada da superfície.
+
 1. Em **Files**, abra o menu de contexto da pasta do projeto e escolha **Gerar terreno procedural**. Comece com largura 32 e 32 células por eixo. A expressão Lua recebe a posição local `x, z` em unidades da cena.
 2. Para colinas suaves, use `3 * perlin(x / 12, z / 12)`. Para acrescentar ondulações menores, some `0.45 * perlin(x / 3, z / 3)`. Para um vale, experimente `math.abs(x) * 0.18 + perlin(x / 8, z / 8)`. A largura controla a extensão do terreno. O número de células controla a menor ondulação que a malha consegue representar.
 3. Clique em **Gerar**. Arraste o **terrain.obj** da nova pasta para a cena. Para a vegetação, use **Copiar exemplos de efeitos** na Referência da API. Arraste **assets/models/grass_clump.obj** para uma segunda entidade. Mantenha posição, rotação e escala iguais às do terreno.

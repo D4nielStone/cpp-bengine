@@ -25,7 +25,7 @@
  *  local Teste
  *
  *  -- Função default de inicialização
- *  function setup()
+ *  function onCreate()
  *      Teste = entity(1) -- Primeira entity (possui transformação)
  *      Teste:transform.position.x = 0 -- Altera o component.
  *  end

@@ -91,7 +91,7 @@ antes de executar. O trecho configura os passes GLSL. Use o Inspector para
 configurar a luz, as sombras e o modo de oclusão.
 
 ```lua
-function setup()
+function onCreate()
     local camera = gameObject:GetComponent("Camera")
     if not camera then return end
 

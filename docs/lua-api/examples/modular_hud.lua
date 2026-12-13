@@ -1,6 +1,6 @@
 local hud, health
 
-function setup()
+function onCreate()
     hud = gameObject:AddHUD()
     if not hud then return end
     health = hud:Find("health")
@@ -33,4 +33,4 @@ function inventory_clicked(id)
     hud:Get("health").text = "Inventário aberto"
 end
 
-function update() end
+function onUpdate() end

@@ -42,6 +42,9 @@ void code_system::setup(const std::shared_ptr<ecs>& registry) {
         return;
 
     registry->script_globals.clear();
+    registry->script_entity_states.clear();
+    registry->script_event_subscriptions.clear();
+    registry->script_collision_events.clear();
     registry->cada<code>([this, &registry](std::uint32_t id) {
         const auto component = registry->get<code>(id);
         if (!component)
@@ -133,6 +136,34 @@ void code_system::update(const std::shared_ptr<ecs>& registry) {
     if (now >= m_next_project_function_scan) {
         m_next_project_function_scan = now + std::chrono::milliseconds(250);
         refresh_project_functions();
+    }
+
+    auto collision_events = std::move(registry->script_collision_events);
+    registry->script_collision_events.clear();
+    for (const auto& [first, second] : collision_events) {
+        for (const auto [owner_id, other_id] : {std::pair{first, second}, std::pair{second, first}}) {
+            const auto host = registry->get<code>(owner_id);
+            if (!host) continue;
+            for (auto& [instance_key, state] : m_scripts) {
+                (void)instance_key;
+                if (state.failed) continue;
+                const auto script = state.instance.lock();
+                if (!script || registry->get<code>(owner_id) != host || script->my_object != owner_id ||
+                    (script != host && std::find(host->scripts.begin(), host->scripts.end(), script) == host->scripts.end()))
+                    continue;
+                try {
+                    script->on_collision(other_id);
+                } catch (const sol::error& error) {
+                    state.failed = true;
+                    state.initialization_failed = false;
+                    script_log::instance().write(
+                        owner_id,
+                        std::string("onCollide failed: ") + error.what(),
+                        script_log_level::error
+                    );
+                }
+            }
+        }
     }
 
     std::unordered_set<const code*> present;

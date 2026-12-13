@@ -46,11 +46,11 @@ O objeto global `properties` existe antes da execução de código de topo e de
 
 local observed_speed = properties.speed
 
-function setup()
+function onCreate()
     observed_speed = properties.speed
 end
 
-function update()
+function onUpdate()
     -- Leia a propriedade durante a atualização para usar o valor atual.
     transform:Translate(Vector3(properties.speed * Time.deltaTime, 0, 0))
 end

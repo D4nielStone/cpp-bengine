@@ -14,6 +14,7 @@
 #include "components/sound_listener.hpp"
 #include "components/sound_player.hpp"
 #include "components/renderer.hpp"
+#include "components/terrain.hpp"
 #include "components/transform.hpp"
 #include "debugging/script_log.hpp"
 #include "systems/code_system.hpp"
@@ -1354,6 +1355,58 @@ TEST(ProjectPersistenceTest, ManagesSceneFilesAndSwitchesWithoutLosingProjectSet
     EXPECT_EQ(scene_file_for_project(project), next);
     ASSERT_TRUE(persistence.load(project.string(), error)) << error;
     EXPECT_TRUE(registry->is_alive(72));
+}
+
+TEST(ProjectCreationTest, SurvivalTemplateCreatesPortableProceduralWorld) {
+    const auto unique = temporary_project_path();
+    const auto folder = unique.parent_path() / unique.stem();
+    const auto moved = folder.string() + "-moved";
+    struct cleanup {
+        std::filesystem::path original, moved;
+        ~cleanup() { std::error_code ec; std::filesystem::remove_all(original, ec); std::filesystem::remove_all(moved, ec); }
+    } cleanup{folder, moved};
+    std::string error;
+    ASSERT_TRUE(editor::ui::create_project_files(folder, error,
+        editor::ui::project_template::survival)) << error;
+    EXPECT_TRUE(std::filesystem::is_regular_file(folder / "scripts/survival_controller.lua"));
+    EXPECT_TRUE(std::filesystem::is_regular_file(folder / "scripts/survival_terrain.lua"));
+    EXPECT_TRUE(std::filesystem::is_regular_file(folder / "assets/models/procedural-terrain.bmodel"));
+    EXPECT_FALSE(std::filesystem::exists(folder / "assets/models/survival-block.bmodel"));
+    std::filesystem::rename(folder, moved);
+    auto registry = std::make_shared<commons::ecs>();
+    auto entity = registry->create();
+    registry->add<commons::camera>(entity);
+    editor::ui::project_persistence_system persistence(registry, entity.id);
+    ASSERT_TRUE(persistence.load(editor::ui::project_file_path(moved).string(), error)) << error;
+    int models = 0, cameras = 0, suns = 0, players = 0, terrains = 0, terrain_colliders = 0;
+    registry->cada<commons::renderer>([&](std::uint32_t id) {
+        ++models;
+        EXPECT_EQ(registry->entity_names[id], "Procedural Terrain");
+    });
+    registry->cada<commons::camera>([&](std::uint32_t id) {
+        if (id != entity.id) ++cameras;
+    });
+    registry->cada<commons::directional_light>([&](std::uint32_t id) { ++suns; });
+    registry->cada<commons::physics>([&](std::uint32_t id) {
+        if (registry->entity_names[id] == "Survivor") ++players;
+        if (registry->entity_names[id] == "Procedural Terrain") {
+            ++terrain_colliders;
+            const auto body = registry->get<commons::physics>(id);
+            EXPECT_EQ(body->type, commons::physics::body_type::static_body);
+            EXPECT_EQ(body->e_forma, commons::physics::shapes::mesh_shape);
+            EXPECT_EQ(body->model_collider, commons::physics::model_collider_type::concave);
+        }
+    });
+    registry->cada<commons::terrain>([&](std::uint32_t id) {
+        ++terrains;
+        EXPECT_TRUE(registry->get<commons::terrain>(id)->streaming_enabled);
+    });
+    EXPECT_EQ(models, 1);
+    EXPECT_EQ(cameras, 1);
+    EXPECT_EQ(suns, 1);
+    EXPECT_EQ(players, 1);
+    EXPECT_EQ(terrains, 1);
+    EXPECT_EQ(terrain_colliders, 1);
 }
 
 TEST(ProjectCreationTest, FppCourseHasPortableGeometryLightingAndPhysics) {

@@ -7,7 +7,8 @@ namespace editor::ui {
 
 enum class project_template {
     empty,
-    fpp
+    fpp,
+    survival
 };
 
 std::filesystem::path project_file_path(const std::filesystem::path& project_folder);

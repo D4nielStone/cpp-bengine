@@ -10,7 +10,7 @@ local collected = false
 local was_pressed = false
 local prompt
 
-function setup()
+function onCreate()
     local hud = gameObject:AddHUD()
     if not hud then return end
     prompt = hud:Add("text", "E", -1)
@@ -33,7 +33,7 @@ local function update_prompt(camera, camera_pose, pose)
     prompt.visible = prompt:SetScreenPosition(pixel)
 end
 
-function update()
+function onUpdate()
     if collected then return end
 
     local pressed = Input.GetKey("E")

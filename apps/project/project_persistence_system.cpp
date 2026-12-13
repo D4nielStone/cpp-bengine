@@ -17,6 +17,7 @@
 #include "components/sound_listener.hpp"
 #include "components/sound_player.hpp"
 #include "components/spot_light.hpp"
+#include "components/terrain.hpp"
 #include "components/transform.hpp"
 #include "entities/entity.hpp"
 #include "util/pbr_material.hpp"
@@ -99,6 +100,7 @@ bool validate_component(const std::string& name, const rapidjson::Value& value) 
 
     if (name == "pathfinder") { commons::pathfinder path; return path.analyze(value); }
     if (name == "animation") { commons::animation clip; return clip.analyze(value); }
+    if (name == "terrain") { commons::terrain terrain; return terrain.analyze(value); }
 
     if (name == "transform") {
         return value.HasMember("position") && is_vector3(value["position"]) &&
@@ -218,6 +220,8 @@ std::string component_name(const component_mask mask) {
         return "transform";
     case commons::component::COMPONENTE_RENDER:
         return "renderer";
+    case commons::component::COMPONENTE_TERRENO:
+        return "terrain";
     case commons::component::COMPONENTE_CAM:
         return "camera";
     case commons::component::COMPONENTE_CODIGO:
@@ -254,6 +258,8 @@ bool serialize_component(
         return std::static_pointer_cast<commons::transform>(component)->serialize(destination, allocator);
     case commons::component::COMPONENTE_RENDER:
         return std::static_pointer_cast<commons::renderer>(component)->serialize(destination, allocator);
+    case commons::component::COMPONENTE_TERRENO:
+        return std::static_pointer_cast<commons::terrain>(component)->serialize(destination, allocator);
     case commons::component::COMPONENTE_CAM:
         return std::static_pointer_cast<commons::camera>(component)->serialize(destination, allocator);
     case commons::component::COMPONENTE_CODIGO:
@@ -293,6 +299,11 @@ bool parse_component(
 
     if (name == "transform") {
         return registry.get<commons::transform>(entity.id)->analyze(data);
+    }
+
+    if (name == "terrain") {
+        registry.add<commons::terrain>(entity);
+        return registry.get<commons::terrain>(entity.id)->analyze(data);
     }
 
     if (name == "renderer") {

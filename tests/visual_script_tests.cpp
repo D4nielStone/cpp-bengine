@@ -115,6 +115,23 @@ TEST(VisualLua, CatalogCommandsHaveSafeEditableFieldsAndOneUndoableInsertion) {
     }
 }
 
+TEST(VisualLua, CollisionLifecycleEventExposesOtherObjectParameter) {
+    const auto& catalog = vl::commands();
+    const auto collision = std::find_if(catalog.begin(), catalog.end(),
+        [](const auto& command) { return command.title == "Ao colidir com objeto"; });
+    ASSERT_NE(collision, catalog.end());
+    vl::document document;
+    document.load("function onCreate()\nend\n");
+    ASSERT_TRUE(document.insert_command(document.blocks().front().id,
+        static_cast<std::size_t>(collision - catalog.begin())));
+    const auto& callback = document.blocks().front().children.front();
+    ASSERT_NE(vl::describe(callback), nullptr);
+    const auto fields = vl::slots(callback);
+    ASSERT_EQ(fields.size(), 1u);
+    EXPECT_EQ(fields.front().label, "Outro objeto");
+    EXPECT_EQ(callback.head.substr(fields.front().begin, fields.front().end - fields.front().begin), "other");
+}
+
 TEST(VisualLua, MathLerpCommandsExposeNumericAndVectorArguments) {
     const auto& catalog = vl::commands();
     const auto number = std::find_if(catalog.begin(), catalog.end(),
@@ -179,10 +196,15 @@ TEST(VisualLua, ArgumentsRespectNestedTablesLiteralsAndVectorExpressions) {
 }
 TEST(VisualLua, CatalogInsertionRejectsInvalidDestinationsWithoutChangingDocument) {
     vl::document doc;doc.load("Debug.Log(1)\n");const auto source=doc.source();
-    EXPECT_FALSE(doc.insert_command(0,vl::commands().size()));
+    const auto& catalog = vl::commands();
+    const auto move = std::find_if(catalog.begin(), catalog.end(),
+        [](const auto& command) { return command.title == "Mover"; });
+    ASSERT_NE(move, catalog.end());
+    const auto move_index = static_cast<std::size_t>(move - catalog.begin());
+    EXPECT_FALSE(doc.insert_command(0,catalog.size()));
     EXPECT_FALSE(doc.insert_command(doc.blocks()[0].id,0));
     EXPECT_FALSE(doc.insert_command(0,0,999));EXPECT_EQ(doc.source(),source);
-    EXPECT_TRUE(doc.insert_command(0,0,doc.blocks()[0].id));
+    EXPECT_TRUE(doc.insert_command(0,move_index,doc.blocks()[0].id));
     EXPECT_EQ(vl::title(doc.blocks()[0]),"Mover");
     EXPECT_TRUE(doc.undo());EXPECT_EQ(doc.source(),source);
 }
@@ -345,7 +367,7 @@ TEST(VisualLua, GlobalsAndShaderCommandsHaveEditableArguments) {
         std::string error;
         EXPECT_TRUE(vl::validate(vl::emit(blocks), error)) << error;
     }
-    EXPECT_EQ(count, 12u);
+    EXPECT_EQ(count, 14u);
 }
 
 TEST(VisualLua, AudioTransportCommandsKeepEditableReceiver) {

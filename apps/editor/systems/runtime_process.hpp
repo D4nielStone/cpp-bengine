@@ -45,6 +45,7 @@ private:
     std::string m_output_pending;
     bool m_is_paused{false};
     bool m_preserve_project{false};
+    bool m_preserve_runtime_output{false};
     int m_exit_code{-1};
 #ifdef _WIN32
     void* m_process_handle{nullptr};

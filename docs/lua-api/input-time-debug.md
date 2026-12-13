@@ -74,7 +74,7 @@ scripts. Uma nova execução de `update` começa somente após a anterior termin
 Use a chamada dentro desses callbacks ou de funções chamadas por eles.
 
 ```lua
-function setup()
+function onCreate()
     Debug.Log("Abrindo a estufa")
     Time.Wait(1.5)
     Debug.Log("Porta aberta")

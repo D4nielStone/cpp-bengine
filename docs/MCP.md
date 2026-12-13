@@ -95,9 +95,10 @@ edit or `save_live_project` to persist an accepted result.
 | Tool | Purpose |
 | --- | --- |
 | `authoring_guide` | Discover the workflow and usable entity, camera, model, animation and script examples. |
-| `create_project` | Create/select an `empty` or `fpp` project under workspace; existing folders are rejected. |
+| `create_project` | Create/select an `empty`, `fpp`, or `survival` project under workspace; existing folders are rejected. |
 | `open_project` | Select a saved `.bengine` under workspace. |
 | `project_info` | Inspect saved manifest/main scene metadata. |
+| `validate_project` | Validate the scene and report referenced assets that are missing, without modifying files. |
 | `list_entities` / `get_entity` | Inspect saved main-scene entities (100 per page). |
 | `list_files` / `read_file` | Discover project files and read text for editing. |
 | `create_model` | Create a unit `cube` or `plane` in `.bmodel` format. |
@@ -131,7 +132,8 @@ to the active project directory. Symlinks and `..` segments are rejected.
    scene starts empty; existing scene metadata and entities not mentioned are kept.
 6. `read_file` on `project.bengine`, then `set_main_scene` with `path:"island.scene"`
    and `expectedContents` equal to the exact returned manifest text.
-7. `run_test`, then poll `test_status`. Review the PNG against the specification,
+7. `validate_project` to check scene structure and referenced assets.
+8. `run_test`, then poll `test_status`. Review the PNG against the specification,
    inspect logs, edit and repeat.
 
 Every replacement requires `expectedContents`, the exact text last returned by

@@ -165,6 +165,7 @@ bool runtime_process::start(const std::filesystem::path& executable,
         return false;
 
     m_preserve_project = options.preserve_project;
+    m_preserve_runtime_output = !options.test_spec.empty();
     m_exit_code = -1;
     m_project_file = project;
     m_log_file = (options.test_spec.empty() ? project.string() : options.test_spec.string()) + ".lua-log";
@@ -486,16 +487,20 @@ void runtime_process::cleanup_project_file() {
         m_project_file.clear();
         m_log_file.clear();
         std::error_code ignored;
-        if (!m_output_file.empty()) std::filesystem::remove(m_output_file, ignored);
-        m_output_file.clear();
+        if (!m_preserve_runtime_output) {
+            if (!m_output_file.empty()) std::filesystem::remove(m_output_file, ignored);
+            m_output_file.clear();
+        }
         return;
     }
     std::error_code log_error;
     if (!m_log_file.empty()) std::filesystem::remove(m_log_file, log_error);
     m_log_file.clear();
     log_error.clear();
-    if (!m_output_file.empty()) std::filesystem::remove(m_output_file, log_error);
-    m_output_file.clear();
+    if (!m_preserve_runtime_output) {
+        if (!m_output_file.empty()) std::filesystem::remove(m_output_file, log_error);
+        m_output_file.clear();
+    }
     if (m_project_file.empty())
         return;
 

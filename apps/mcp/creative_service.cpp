@@ -102,6 +102,30 @@ void references(const Value& value, const fs::path& root) {
     }
     else if (value.IsArray()) for (const auto& item : value.GetArray()) references(item, root);
 }
+void collect_missing_assets(const Value& value, const fs::path& root, std::set<std::string>& missing) {
+    const auto check = [&](const Value& reference) {
+        if (!reference.IsString()) return;
+        const auto name = text(reference);
+        if (!name.empty() && !fs::is_regular_file(confined(root, name)))
+            missing.insert(name);
+    };
+    if (value.IsObject()) {
+        for (const auto& member : std::ranges::subrange(value.MemberBegin(), value.MemberEnd())) {
+            const auto key = text(member.name);
+            if (key == "model" || key == "file" || key == "clip" ||
+                key == "material" || key == "directory" || key == "fragment_shader" ||
+                key == "tex_albedo" || key == "tex_normal" || key == "tex_metallic" ||
+                key == "tex_roughness" || key == "tex_ao")
+                check(member.value);
+            else if (key == "fragment_shaders" && member.value.IsArray())
+                for (const auto& shader : member.value.GetArray()) check(shader);
+            collect_missing_assets(member.value, root, missing);
+        }
+    } else if (value.IsArray()) {
+        for (const auto& item : value.GetArray())
+            collect_missing_assets(item, root, missing);
+    }
+}
 }
 
 creative_service::creative_service(fs::path project, fs::path workspace, fs::path runtime, unsigned port)
@@ -191,18 +215,56 @@ Value creative_service::call(std::string_view name, const Value& args, Allocator
     }
     if (name == "authoring_guide") {
         auto guide = parse(R"json({
-            "workflow":["create_project or open_project", "create_model / write_asset", "read_file then compose_scene", "set_main_scene", "run_test then poll test_status and review PNG against specification"],
+            "workflow":["create_project or open_project", "create_model / write_asset", "read_file then compose_scene", "set_main_scene", "validate_project", "run_test then poll test_status and review PNG against specification"],
             "editing":"Saved files only. Close editor or reload after MCP changes. Existing file edits require exact expectedContents. Lua scripts execute only in runtime tests.",
             "entityExample":{"id":2,"name":"Animated cube","components":{"transform":{"position":[0,0,0],"rotation":[0,0,0],"scale":[1,1,1]},"renderer":{"model":"assets/models/cube.bmodel","materials":[{"albedo":[0.2,0.5,1,1]}]},"animation":{"clip":"assets/animations/spin.banim","autoplay":true,"speed":1},"code":{"directory":"scripts/example.lua"}}},
             "cameraExample":{"id":3,"name":"Camera","components":{"transform":{"position":[0,1,5],"rotation":[0,-90,0],"scale":[1,1,1]},"camera":{}}},
             "animationExample":{"format":"bubble-animation-clip","version":1,"duration":2,"loop":true,"tracks":[{"component":8,"property":"rotation.y","stepped":false,"keys":[[0,0],[2,360]]}]},
             "modelExample":{"format":"bengine-model","version":1,"meshes":[{"vertices":[[-0.5,0,-0.5,0,0],[0.5,0,-0.5,1,0],[0.5,0,0.5,1,1],[-0.5,0,0.5,0,1]],"faces":[[0,3,2,1]]}]},
-            "scriptExample":"function setup()\n    Debug.Log(\"Scene ready\")\nend\n\nfunction update()\nend\n",
-            "capture":"Camera framebuffer only; HUD excluded. width/height 64..2048, frames 1..3600. Real-time simulation, not deterministic. Reports do not automatically verify visual expectations. Artifacts persist in the project captures directory. PNG is also returned as MCP image content."
+            "scriptExample":"function onCreate()\n    Debug.Log(\"Scene ready\")\nend\n\nfunction onCollide(other)\nend\n\nfunction onUpdate()\nend\n",
+            "capture":"Camera framebuffer only; HUD excluded. width/height 64..2048, frames 1..3600. Real-time simulation, not deterministic. Reports do not automatically verify visual expectations. Artifacts persist in the project captures directory. PNG is also returned as MCP image content.",
+            "validation":"Call validate_project before run_test to check scene structure and report missing referenced assets."
         })json");
         if (connected())
             guide["workflow"][0].SetString("Open a project in the connected editor");
         return Value(guide, a);
+    } else if (name == "validate_project") {
+        if (m_project.empty()) throw std::runtime_error("Open a project first.");
+        Document manifest;
+        Document scene;
+        if (needs_live) {
+            manifest.CopyFrom(live["manifest"], manifest.GetAllocator());
+            if (live["scene"].IsObject())
+                scene.CopyFrom(live["scene"], scene.GetAllocator());
+        } else {
+            project_snapshot snapshot(m_project);
+            manifest.CopyFrom(snapshot.manifest, manifest.GetAllocator());
+            if (snapshot.scene.IsObject())
+                scene.CopyFrom(snapshot.scene, scene.GetAllocator());
+        }
+        if (scene.IsObject()) validate_scene(scene);
+        const auto& entities = scene.IsObject() ? scene["entities"] : manifest["entities"];
+        if (!entities.IsArray()) throw std::runtime_error("The project has no valid scene entity list.");
+
+        std::set<std::string> missing;
+        const auto root = m_project.parent_path();
+        collect_missing_assets(manifest, root, missing);
+        if (scene.IsObject()) collect_missing_assets(scene, root, missing);
+        const auto& scene_path = field(manifest, "scene");
+        if (scene_path.IsString()) {
+            const auto name = text(scene_path);
+            if (!name.empty() && !fs::is_regular_file(confined(root, name)))
+                missing.insert(name);
+        }
+
+        Value assets(rapidjson::kArrayType);
+        for (const auto& asset : missing) assets.PushBack(str(asset, a), a);
+        result.AddMember("valid", missing.empty(), a);
+        result.AddMember("entityCount", entities.Size(), a);
+        result.AddMember("missingAssets", assets, a);
+        result.AddMember("missingAssetCount", static_cast<unsigned>(missing.size()), a);
+        if (scene_path.IsString())
+            result.AddMember("scene", Value(scene_path, a), a);
     } else if (name == "create_model") {
         if (path(text(field(args, "path"))).extension() != ".bmodel") throw std::runtime_error("Expected .bmodel path.");
         auto model = parse(R"({"format":"bengine-model","version":1,"meshes":[{"vertices":[[-0.5,-0.5,-0.5,0,0],[0.5,-0.5,-0.5,1,0],[0.5,0.5,-0.5,1,1],[-0.5,0.5,-0.5,0,1],[-0.5,-0.5,0.5,0,0],[0.5,-0.5,0.5,1,0],[0.5,0.5,0.5,1,1],[-0.5,0.5,0.5,0,1]],"faces":[[0,3,2,1],[4,5,6,7],[0,4,7,3],[1,2,6,5],[0,1,5,4],[3,7,6,2]]}]})");
@@ -254,9 +316,12 @@ Value creative_service::call(std::string_view name, const Value& args, Allocator
         const auto target = confined(m_workspace, text(field(args, "path")));
         if (name == "create_project") {
             const auto preset = text(field(args, "template"));
-            if (preset != "empty" && preset != "fpp") throw std::runtime_error("Choose empty or fpp template.");
-            if (!editor::ui::create_project_files(target, error, preset == "fpp" ?
-                editor::ui::project_template::fpp : editor::ui::project_template::empty)) throw std::runtime_error(error);
+            if (preset != "empty" && preset != "fpp" && preset != "survival")
+                throw std::runtime_error("Choose empty, fpp or survival template.");
+            const auto selected = preset == "fpp" ? editor::ui::project_template::fpp :
+                preset == "survival" ? editor::ui::project_template::survival :
+                editor::ui::project_template::empty;
+            if (!editor::ui::create_project_files(target, error, selected)) throw std::runtime_error(error);
             m_project = target / "project.bengine";
         } else {
             if (target.extension() != ".bengine") throw std::runtime_error("Expected .bengine project.");

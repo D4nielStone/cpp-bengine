@@ -23,7 +23,7 @@ local function perlin(x, z, seed)
     return near + v * (far - near)
 end
 
-function setup()
+function onCreate()
     local renderer = gameObject:GetComponent("Renderer")
     if not renderer then return end
     local tiles = {}

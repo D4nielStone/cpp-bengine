@@ -274,14 +274,6 @@ void editor_ui::setup_menu(bgui::menu_bar& menu_bar, ui_persistence_system& ui_p
             );
         }
     );
-    menu_bar.add_menu(
-        tr("Panels"),
-        0.3f,
-        [this](bgui::context_menu& menu) {
-            for (const auto& [title, action] : m_panel_actions)
-                menu.add_button(tr(title), action);
-        }
-    );
 }
 
 void editor_ui::add_panel_action(std::string title, std::function<void()> action) {

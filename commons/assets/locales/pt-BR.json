@@ -207,7 +207,7 @@
     "Arquivos serão copiados para o projeto": "Arquivos serão copiados para o projeto",
     "Material .bmat": "Material .bmat",
     "Salvar .bmat": "Salvar .bmat",
-    "api.Lifecycle": "Defina setup() e update(). setup executa uma vez; update executa a cada quadro. Erros são registrados e desativam a instância.",
+    "api.Lifecycle": "Defina onCreate(), onCollide(other) e onUpdate(). onCreate executa uma vez; onCollide recebe o outro GameObject ao iniciar contato físico; onUpdate executa a cada quadro. setup/update continuam compatíveis como aliases.",
     "api.GameObject": "gameObject.id, gameObject.transform\nGameObject.Find(nomeOuId)\ngameObject:GetComponent(\"Transform\")\ngameObject:SetParent(pai), IsDescendantOf(pai), IsCollidingWith(outro), IsOverlappingTrigger(outro), AddHUD()\nGetComponent pode retornar nil. Destroy(rigidbody) remove a física.",
     "api.Transform": "transform.position, localPosition, eulerAngles, localEulerAngles, localScale\ntransform:Translate(Vector3(x,y,z)), transform:Rotate(Vector3(x,y,z))\nPropriedades globais e locais são diferentes; rotações usam graus.",
     "api.Vector3": "Vector3(x,y,z), x, y, z\nv:length(), v:normalized(), Vector3.distance(a,b), v:lerp(b,t), dot(a,b), cross(a,b). Suporta aritmética.",

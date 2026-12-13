@@ -5,6 +5,9 @@
     "Destroy",
     "GameObject",
     "Globals",
+    "State",
+    "Events",
+    "LocalState",
     "Shader",
     "Input",
     "math",
@@ -15,6 +18,9 @@
     "gameObject",
     "transform",
     "print",
+    "onCreate",
+    "onCollide",
+    "onUpdate",
     "setup",
     "update"
   ],
@@ -31,6 +37,47 @@
       "Has",
       "Remove",
       "Set"
+    ],
+    "State.": [
+      "Scene",
+      "Entity",
+      "Session",
+      "Local"
+    ],
+    "State.Scene.": [
+      "Clear",
+      "Get",
+      "Has",
+      "Remove",
+      "Set"
+    ],
+    "State.Entity.": [
+      "Clear",
+      "Get",
+      "Has",
+      "Remove",
+      "Set",
+      "SetFor"
+    ],
+    "State.Session.": [
+      "Clear",
+      "Get",
+      "Has",
+      "Remove",
+      "Set"
+    ],
+    "LocalState.": [
+      "Clear",
+      "Get",
+      "Has",
+      "Remove",
+      "Set"
+    ],
+    "Events.": [
+      "Clear",
+      "Emit",
+      "Subscribe",
+      "Unsubscribe"
     ],
     "Input.": [
       "GetAxis",
@@ -385,6 +432,51 @@
     ]
   },
   "details": {
+    "State.Scene.Set": {
+      "kind": "function",
+      "detail": "(name, value)",
+      "description": "Grava estado compartilhado pela cena."
+    },
+    "State.Scene.Get": {
+      "kind": "function",
+      "detail": "(name)",
+      "description": "Obtém uma cópia do estado da cena."
+    },
+    "State.Entity.Set": {
+      "kind": "function",
+      "detail": "(name, value)",
+      "description": "Grava estado compartilhado pelos scripts da entidade atual."
+    },
+    "State.Entity.SetFor": {
+      "kind": "function",
+      "detail": "(entityId, name, value)",
+      "description": "Grava estado em uma entidade viva por ID."
+    },
+    "State.Session.Set": {
+      "kind": "function",
+      "detail": "(name, value)",
+      "description": "Grava estado preservado durante a sessão."
+    },
+    "State.Local.Set": {
+      "kind": "function",
+      "detail": "(name, value)",
+      "description": "Grava estado local da instância Lua atual."
+    },
+    "Events.Subscribe": {
+      "kind": "function",
+      "detail": "(name, callback)",
+      "description": "Assina um evento e retorna o ID da assinatura."
+    },
+    "Events.Emit": {
+      "kind": "function",
+      "detail": "(name, payload)",
+      "description": "Emite um evento com uma cópia segura do payload."
+    },
+    "Events.Unsubscribe": {
+      "kind": "function",
+      "detail": "(subscriptionId)",
+      "description": "Remove uma assinatura de evento."
+    },
     "Time.Wait": {
       "kind": "function",
       "detail": "(secs)",
@@ -405,6 +497,21 @@
     "setup": {
       "kind": "function",
       "detail": "()"
+    },
+    "onCreate": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Executada uma vez ao criar/inicializar o script; substitui setup()."
+    },
+    "onUpdate": {
+      "kind": "function",
+      "detail": "()",
+      "description": "Executada em cada atualização; substitui update()."
+    },
+    "onCollide": {
+      "kind": "function",
+      "detail": "(other)",
+      "description": "Executada quando começa um contato físico; other é o GameObject atingido."
     },
     "Input.GetKey": {
       "kind": "function",
@@ -700,6 +807,7 @@
   "components": {
     "Transform": "transform",
     "Renderer": "renderer",
+    "Terrain": "terrain",
     "Rigidbody": "rigidbody",
     "DirectionalLight": "directionalLight",
     "PointLight": "pointLight",

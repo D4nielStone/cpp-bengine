@@ -31,8 +31,11 @@ SOFTWARE.
 #include "component.hpp"
 #include "util/mesh.hpp"
 #include "loaders/shader.hpp"
+#include "procedural/terrain.hpp"
 
 namespace COMMONS_NS {
+    class model;
+    class renderer;
     struct terrain : component {
         static constexpr mask mask = {COMPONENTE_TERRENO};
         terrain() = default;
@@ -46,5 +49,14 @@ namespace COMMONS_NS {
         std::string directory;
         std::vector<std::vector<float>> heightmap;
         int width{0}, height{0};
+            std::uint32_t seed{138};
+            int chunk_size{16};
+            int chunk_load_radius{3};
+            int chunk_resolution{16};
+            bool streaming_enabled{false};
+            bubble::procedural_terrain_streamer streamer;
+            bool update_stream(float world_x, float world_z);
+            bool rebuild_model(model& target);
+            bool update_at(float world_x, float world_z, renderer* visual);
     };
 }

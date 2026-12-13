@@ -101,6 +101,21 @@ inline lua_symbols declared_lua_symbols(std::string_view source, std::string_vie
                 }
             }
         }
+        if ((t == "State") && token(i + 1) == "." &&
+            (token(i + 2) == "Scene" || token(i + 2) == "Entity" || token(i + 2) == "Session") &&
+            token(i + 3) == "." && token(i + 4) == "Set" && token(i + 5) == "(") {
+            const auto open = source.find_first_not_of(" \t\r\n", offsets[i + 5] + 1);
+            if (open < code.size() && (source[open] == '\'' || source[open] == '"')) {
+                const auto close = source.find(source[open], open + 1);
+                if (close < code.size()) {
+                    const auto key = source.substr(open + 1, close - open - 1);
+                    if (!key.empty() && std::all_of(key.begin(), key.end(), lua_identifier)) {
+                        const auto qualified = "State." + std::string(token(i + 2)) + "." + std::string(key);
+                        globals[qualified] = {"global", {}, "State." + std::string(token(i + 2)) + ".Set / Get"};
+                    }
+                }
+            }
+        }
         if (t == "for") {
             for (auto n = i + 1; identifier(token(n)); n += 2) {
                 loop_names.emplace_back(token(n));

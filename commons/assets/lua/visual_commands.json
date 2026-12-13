@@ -2173,15 +2173,27 @@
     "arguments": []
   },
   {
-    "category": "Eventos",
-    "title": "Quando iniciar",
-    "source": "function setup()\nend",
+    "category": "Terreno",
+    "title": "Atualizar terreno pela câmera",
+    "source": "local camera = GameObject.Find(properties.camera)\nlocal terrain = gameObject:GetComponent(\"Terrain\")\nlocal renderer = gameObject:GetComponent(\"Renderer\")\nterrain:Update(camera.transform.position.x, camera.transform.position.z, renderer)",
     "arguments": []
   },
   {
     "category": "Eventos",
-    "title": "A cada quadro",
-    "source": "function update()\nend",
+    "title": "Ao criar objeto",
+    "source": "function onCreate()\nend",
+    "arguments": []
+  },
+  {
+    "category": "Eventos",
+    "title": "Ao colidir com objeto",
+    "source": "function onCollide(other)\nend",
+    "arguments": ["other"]
+  },
+  {
+    "category": "Eventos",
+    "title": "A cada atualização",
+    "source": "function onUpdate()\nend",
     "arguments": []
   }
 ]
