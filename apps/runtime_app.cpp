@@ -27,7 +27,9 @@
 #include <array>
 #include <iomanip>
 #include <iostream>
+#include <iterator>
 #include <memory>
+#include <rapidjson/document.h>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -44,6 +46,54 @@
 #include <thread>
 
 namespace {
+struct runtime_display_settings {
+  std::string title{"Bubble Engine - Runtime"};
+  int width{1200};
+  int height{600};
+  bool fullscreen{};
+};
+
+runtime_display_settings
+read_runtime_display_settings(const std::string &project_path) {
+  runtime_display_settings settings;
+  if (project_path.empty())
+    return settings;
+  auto input = bgui::resource_files::stream(project_path);
+  if (!input)
+    throw std::runtime_error("Could not read game startup settings.");
+  const std::string contents{std::istreambuf_iterator<char>(input), {}};
+  rapidjson::Document document;
+  document.Parse(contents.data(), contents.size());
+  if (input.bad() || document.HasParseError() || !document.IsObject())
+    throw std::runtime_error("Invalid game startup settings.");
+  if (!document.HasMember("settings"))
+    return settings;
+  const auto &saved = document["settings"];
+  if (!saved.IsObject())
+    throw std::runtime_error("Invalid game startup settings.");
+  if (saved.HasMember("window_title")) {
+    if (!saved["window_title"].IsString())
+      throw std::runtime_error("Invalid game window title.");
+    settings.title = saved["window_title"].GetString();
+  }
+  if (saved.HasMember("start_fullscreen")) {
+    if (!saved["start_fullscreen"].IsBool())
+      throw std::runtime_error("Invalid fullscreen setting.");
+    settings.fullscreen = saved["start_fullscreen"].GetBool();
+  }
+  const auto read_dimension = [&](const char *name, int minimum, int maximum,
+                                  int &value) {
+    if (!saved.HasMember(name))
+      return;
+    if (!saved[name].IsInt() || saved[name].GetInt() < minimum ||
+        saved[name].GetInt() > maximum)
+      throw std::runtime_error("Invalid game startup resolution.");
+    value = saved[name].GetInt();
+  };
+  read_dimension("startup_width", 320, 7680, settings.width);
+  read_dimension("startup_height", 200, 4320, settings.height);
+  return settings;
+}
 
 class runtime_preview_publisher final : public commons::system {
   std::filesystem::path m_path;
@@ -218,7 +268,15 @@ int main(const int argc, char **argv) {
   }
 
   try {
-    commons::window window("Bubble Engine - Runtime");
+    auto display_settings = read_runtime_display_settings(project_path);
+    if (!test_spec_path.empty()) {
+      display_settings.width = static_cast<int>(test_spec.width);
+      display_settings.height = static_cast<int>(test_spec.height);
+      display_settings.fullscreen = false;
+    }
+    commons::window window(display_settings.title, display_settings.width,
+                           display_settings.height,
+                           display_settings.fullscreen);
     if (!test_spec_path.empty() && std::getenv("BENGINE_PROFILE_HIDDEN"))
       glfwHideWindow(glfwGetCurrentContext());
     auto registry = window.get_ecs();
@@ -264,6 +322,7 @@ int main(const int argc, char **argv) {
         bgui::get_layout().add<bgui::linear>(bgui::orientation::vertical);
     root.style.layout.require_mode(bgui::mode::match_parent,
                                    bgui::mode::match_parent);
+    root.style.visual.border_size = 0.f;
 
     auto render_system = std::make_shared<commons::render_system>();
     render_system->set_profile_view("Runtime");
@@ -274,6 +333,7 @@ int main(const int argc, char **argv) {
     auto &game_view = root.add<bgui::image>();
     game_view.style.layout.require_mode(bgui::mode::match_parent,
                                         bgui::mode::stretch);
+    game_view.style.visual.border_size = 0.f;
     game_view.set_external_texture(
         game_camera->framebuffer_texture(),
         bgui::vec2{static_cast<float>(game_camera->viewportFBO.x),
@@ -402,17 +462,13 @@ int main(const int argc, char **argv) {
               scripts->setup(registry);
             } else
               commons::script_log::instance().write(
-                  0,
-                  "Scene load failed: " + control->last_error,
-                  commons::script_log_level::error
-              );
+                  0, "Scene load failed: " + control->last_error,
+                  commons::script_log_level::error);
           } catch (const std::exception &failure) {
             control->last_error = failure.what();
             commons::script_log::instance().write(
-                0,
-                "Scene load failed: " + control->last_error,
-                commons::script_log_level::error
-            );
+                0, "Scene load failed: " + control->last_error,
+                commons::script_log_level::error);
           }
           control->loading = false;
         });

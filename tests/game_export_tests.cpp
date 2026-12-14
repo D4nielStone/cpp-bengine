@@ -54,6 +54,14 @@ TEST_F(GameExportTest, CopiesProjectResourcesAndEngineAssetsWithoutBuildOrEditor
     EXPECT_FALSE(fs::exists(staging / "game/project.bengine.preview.png"));
 }
 
+TEST_F(GameExportTest, UsesConfiguredGameNameForExecutable) {
+    put(project / "project.bengine",
+        R"({"format":"bubble-engine-project","version":1,"scene":"main.scene","settings":{"game_name":"My Cool Game"}})");
+    game_package::prepare(repo, project / "project.bengine", staging, output);
+    const auto manifest = game_package::read_json(staging / "game.json");
+    EXPECT_STREQ(manifest["executable"].GetString(), "My_Cool_Game");
+}
+
 TEST_F(GameExportTest, RelocatesAbsoluteAssetPathsButPreservesOrdinaryTextProperties) {
     rapidjson::Document data;
     data.SetObject(); auto& a = data.GetAllocator();

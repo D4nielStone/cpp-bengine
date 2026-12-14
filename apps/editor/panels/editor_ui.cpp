@@ -216,6 +216,7 @@ editor_ui::editor_ui(
     : m_dock(editor_dock),
       m_model_dock(model_dock),
       m_management_dock(management_dock),
+    m_menu_bar(&menu_bar),
       m_scripting_dock((management_dock.get_parent()?*management_dock.get_parent():bgui::get_layout()).add<bgui::dock>()),
       m_panel_manager(editor_dock),
       m_model_panel_manager(model_dock),
@@ -446,6 +447,89 @@ void editor_ui::create_build_modal() {
         m_build_dialog.export_button = nullptr;
     });
     set_build_controls_enabled(!m_build_running);
+}
+
+void editor_ui::open_game_settings_modal() {
+    auto& modal = bgui::get_layout().add<bgui::modal, bgui::layer::overlay>();
+    auto& content = modal.content();
+    content.add<bgui::text>("Configure the exported game's identity and startup display.", .30f);
+    auto game_name_value = m_project_persistence.game_name();
+    if (game_name_value.empty())
+        game_name_value = std::filesystem::path(m_project_path).stem().string();
+    auto& game_name = content.add<bgui::inputbox>(
+        game_name_value, "Game name", .30f
+    );
+    auto& window_title = content.add<bgui::inputbox>(
+        m_project_persistence.window_title(), "Window title", .30f
+    );
+    auto& fullscreen = panel::add_checkbox(
+        content, "Start in fullscreen", .30f,
+        m_project_persistence.start_fullscreen()
+    );
+    auto& resolution = content.add<bgui::linear>(bgui::orientation::horizontal);
+    resolution.style.layout.require_mode(
+        bgui::mode::match_parent, bgui::mode::wrap_content
+    );
+    resolution.add<bgui::text>("Windowed resolution", .28f);
+    auto& width = resolution.add<bgui::inputbox>(
+        std::to_string(m_project_persistence.startup_width()),
+        "Width", .30f, nullptr, bgui::input_mode::number
+    );
+    auto& height = resolution.add<bgui::inputbox>(
+        std::to_string(m_project_persistence.startup_height()),
+        "Height", .30f, nullptr, bgui::input_mode::number
+    );
+    auto& status = content.add<bgui::text>("", .28f);
+    content.add<bgui::button>("Save settings", .30f,
+        [this, &modal, &game_name, &window_title, &fullscreen,
+         &width, &height, &status] {
+            const auto parse_dimension = [](const std::string& value, int minimum,
+                                            int maximum, int& result) {
+                const auto parsed = std::from_chars(
+                    value.data(), value.data() + value.size(), result
+                );
+                return parsed.ec == std::errc{} &&
+                    parsed.ptr == value.data() + value.size() &&
+                    result >= minimum && result <= maximum;
+            };
+            const auto name = game_name.get_buffer();
+            const auto title = window_title.get_buffer();
+            int startup_width{}, startup_height{};
+            if (name.empty() || title.empty()) {
+                status.set_buffer("Game name and window title cannot be empty.");
+                return;
+            }
+            if (!parse_dimension(width.get_buffer(), 320, 7680, startup_width) ||
+                !parse_dimension(height.get_buffer(), 200, 4320, startup_height)) {
+                status.set_buffer(
+                    "Resolution must be between 320x200 and 7680x4320."
+                );
+                return;
+            }
+
+            const auto previous_name = m_project_persistence.game_name();
+            const auto previous_title = m_project_persistence.window_title();
+            const auto previous_fullscreen = m_project_persistence.start_fullscreen();
+            const auto previous_width = m_project_persistence.startup_width();
+            const auto previous_height = m_project_persistence.startup_height();
+            m_project_persistence.set_game_name(name);
+            m_project_persistence.set_window_title(title);
+            m_project_persistence.set_start_fullscreen(fullscreen.checked());
+            m_project_persistence.set_startup_resolution(startup_width, startup_height);
+            std::string error;
+            if (!m_project_persistence.save(m_project_path, error)) {
+                m_project_persistence.set_game_name(previous_name);
+                m_project_persistence.set_window_title(previous_title);
+                m_project_persistence.set_start_fullscreen(previous_fullscreen);
+                m_project_persistence.set_startup_resolution(
+                    previous_width, previous_height
+                );
+                status.set_buffer("Could not save game settings: " + error);
+                return;
+            }
+            modal.set_enable(false);
+        });
+    modal.set_confirmation_text("Cancel");
 }
 
 void editor_ui::open_build_modal() {

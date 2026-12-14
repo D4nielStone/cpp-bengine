@@ -47,10 +47,18 @@ public:
     void set_global_gravity(const std::array<float, 3>& gravity) noexcept;
     const std::string& window_title() const noexcept { return m_window_title; }
     void set_window_title(std::string title) { m_window_title = std::move(title); }
+    const std::string& game_name() const noexcept { return m_game_name; }
+    void set_game_name(std::string name) { m_game_name = std::move(name); }
     const std::string& window_icon() const noexcept { return m_window_icon; }
     void set_window_icon(std::string icon) { m_window_icon = std::move(icon); }
     bool start_fullscreen() const noexcept { return m_start_fullscreen; }
     void set_start_fullscreen(bool fullscreen) noexcept { m_start_fullscreen = fullscreen; }
+    int startup_width() const noexcept { return m_startup_width; }
+    int startup_height() const noexcept { return m_startup_height; }
+    void set_startup_resolution(int width, int height) noexcept {
+        m_startup_width = width;
+        m_startup_height = height;
+    }
     bool show_default_loading() const noexcept { return m_show_default_loading; }
     void set_show_default_loading(bool show) noexcept { m_show_default_loading = show; }
     bool show_made_with_bubble() const noexcept { return m_show_made_with_bubble; }
@@ -115,9 +123,12 @@ private:
     mutable std::filesystem::path m_project_path;
     mutable std::filesystem::path m_scene_path;
     mutable std::array<float, 3> m_global_gravity{0.f, -9.8f, 0.f};
-    std::string m_window_title{"Bubble Engine - Runtime"};
+    mutable std::string m_game_name;
+    mutable std::string m_window_title{"Bubble Engine - Runtime"};
     std::string m_window_icon;
-    bool m_start_fullscreen{false};
+    mutable bool m_start_fullscreen{false};
+    mutable int m_startup_width{1200};
+    mutable int m_startup_height{600};
     bool m_show_default_loading{true};
     bool m_show_made_with_bubble{true};
 };

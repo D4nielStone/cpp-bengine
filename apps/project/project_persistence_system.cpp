@@ -656,12 +656,22 @@ bool validate_project(const rapidjson::Document& document, std::string& error) {
         (!document["settings"].IsObject() ||
          (document["settings"].HasMember("gravity") &&
           !is_vector3(document["settings"]["gravity"])) ||
+         (document["settings"].HasMember("game_name") &&
+          !document["settings"]["game_name"].IsString()) ||
          (document["settings"].HasMember("window_title") &&
           !document["settings"]["window_title"].IsString()) ||
          (document["settings"].HasMember("window_icon") &&
           !document["settings"]["window_icon"].IsString()) ||
          (document["settings"].HasMember("start_fullscreen") &&
           !document["settings"]["start_fullscreen"].IsBool()) ||
+         (document["settings"].HasMember("startup_width") &&
+          (!document["settings"]["startup_width"].IsInt() ||
+           document["settings"]["startup_width"].GetInt() < 320 ||
+           document["settings"]["startup_width"].GetInt() > 7680)) ||
+         (document["settings"].HasMember("startup_height") &&
+          (!document["settings"]["startup_height"].IsInt() ||
+           document["settings"]["startup_height"].GetInt() < 200 ||
+           document["settings"]["startup_height"].GetInt() > 4320)) ||
          (document["settings"].HasMember("show_default_loading") &&
           !document["settings"]["show_default_loading"].IsBool()) ||
          (document["settings"].HasMember("show_made_with_bubble") &&
@@ -1204,6 +1214,9 @@ bool project_persistence_system::serialize_project(
     for (const auto axis : m_global_gravity)
         gravity.PushBack(axis, project_allocator);
     settings.AddMember("gravity", gravity, project_allocator);
+    settings.AddMember("game_name",
+        rapidjson::Value(m_game_name.c_str(), project_allocator),
+        project_allocator);
     settings.AddMember("window_title",
         rapidjson::Value(m_window_title.c_str(), project_allocator),
         project_allocator);
@@ -1211,6 +1224,8 @@ bool project_persistence_system::serialize_project(
         rapidjson::Value(m_window_icon.c_str(), project_allocator),
         project_allocator);
     settings.AddMember("start_fullscreen", m_start_fullscreen, project_allocator);
+    settings.AddMember("startup_width", m_startup_width, project_allocator);
+    settings.AddMember("startup_height", m_startup_height, project_allocator);
     settings.AddMember("show_default_loading", m_show_default_loading, project_allocator);
     settings.AddMember("show_made_with_bubble", m_show_made_with_bubble, project_allocator);
     rapidjson::Value editor_camera_transform(rapidjson::kObjectType);
@@ -1467,6 +1482,26 @@ bool project_persistence_system::load_impl(
     }
 
     std::array<float, 3> staged_gravity{0.f, -9.8f, 0.f};
+    auto staged_game_name = is_project_document ? std::string{} : m_game_name;
+    auto staged_window_title = is_project_document
+        ? std::string{"Bubble Engine - Runtime"}
+        : m_window_title;
+    auto staged_start_fullscreen = is_project_document ? false : m_start_fullscreen;
+    auto staged_startup_width = is_project_document ? 1200 : m_startup_width;
+    auto staged_startup_height = is_project_document ? 600 : m_startup_height;
+    if (is_project_document && document.HasMember("settings")) {
+        const auto& settings = document["settings"];
+        if (settings.HasMember("game_name"))
+            staged_game_name = settings["game_name"].GetString();
+        if (settings.HasMember("window_title"))
+            staged_window_title = settings["window_title"].GetString();
+        if (settings.HasMember("start_fullscreen"))
+            staged_start_fullscreen = settings["start_fullscreen"].GetBool();
+        if (settings.HasMember("startup_width"))
+            staged_startup_width = settings["startup_width"].GetInt();
+        if (settings.HasMember("startup_height"))
+            staged_startup_height = settings["startup_height"].GetInt();
+    }
     std::optional<rapidjson::Value> staged_editor_camera_transform;
     if (document.HasMember("settings") &&
         document["settings"].HasMember("gravity")) {
@@ -1823,6 +1858,11 @@ bool project_persistence_system::load_impl(
     m_scene_path = staged_scene_path;
     if (live_scene) return true;
     m_global_gravity = staged_global_gravity;
+    m_game_name = std::move(staged_game_name);
+    m_window_title = std::move(staged_window_title);
+    m_start_fullscreen = staged_start_fullscreen;
+    m_startup_width = staged_startup_width;
+    m_startup_height = staged_startup_height;
 
     std::string snapshot, snapshot_error;
     m_saved_states.erase(saved_state_key(path));

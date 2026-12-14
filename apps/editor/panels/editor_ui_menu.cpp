@@ -61,6 +61,15 @@ void editor_ui::setup_menu(bgui::menu_bar& menu_bar, ui_persistence_system& ui_p
                 const bool success = m_project_persistence.save(m_project_path, error);
                 report_result("Saving project", success, error);
             });
+            menu.add_button(tr("Game Settings"), [this]() {
+                if (m_project_load_pending) return;
+                std::string error;
+                if (!stop_runtime_for_edit(error)) {
+                    report_result("Opening game settings", false, error);
+                    return;
+                }
+                open_game_settings_modal();
+            });
             menu.add_button(tr("Project Manager"), [this]() {
                 std::string error;
                 // First save the project

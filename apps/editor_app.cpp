@@ -54,6 +54,7 @@
 #include <elem/text.hpp>
 #include <lay/dock.hpp>
 #include <lay/linear.hpp>
+#include <panel_facade.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -149,13 +150,18 @@ show_project_manager(commons::window &window, bgui::linear *&manager_root,
   auto &header = root.add<bgui::linear>(bgui::orientation::vertical);
   header.style.layout.require_mode(bgui::mode::match_parent,
                                    bgui::mode::wrap_content);
-  header.style.layout.padding = bgui::vec4i{24, 16, 24, 12};
+  header.style.layout.padding = bgui::vec4i{22, 12, 22, 10};
   header.add_class("project-manager-header");
-  auto &title = header.add<bgui::text>(
-      "Bubble Engine " BUBBLE_VERSION_COMPLETA_STR, 0.68f);
-  title.style.layout.set_margin(0, 3);
-  header.add<editor::ui::release_indicator>(release_check);
-  header.add<bgui::button>("Configurações", .30f, [] {
+  auto &header_row = header.add<bgui::linear>(bgui::orientation::horizontal);
+  header_row.style.layout.require_mode(bgui::mode::match_parent,
+                                       bgui::mode::wrap_content);
+  auto &brand = header_row.add<bgui::linear>(bgui::orientation::vertical);
+  brand.style.layout.require_width(bgui::mode::stretch);
+  auto &title = brand.add<bgui::text>("Create a Project", 0.58f);
+  title.style.layout.set_margin(0, 2);
+  if (!allow_return)
+    brand.add<editor::ui::release_indicator>(release_check);
+  auto &settings_button = header_row.add<bgui::button>("Settings", .30f, [] {
     auto &modal = bgui::get_layout().add<bgui::modal, bgui::layer::overlay>();
     auto &content = modal.content();
     const auto features = editor::ui::read_editor_features();
@@ -179,31 +185,161 @@ show_project_manager(commons::window &window, bgui::linear *&manager_root,
         });
     modal.set_confirmation_text("Fechar");
   });
+  settings_button.style.layout.set_margin(6, 4);
 
-  if (allow_return)
-    header.add<bgui::button>("Voltar ao editor", .30f, [&] {
-      choice.resume = true;
-      window.close();
-    });
+  auto &open_project_button =
+      header_row.add<bgui::button>("Open Project", .30f, [&] {
+        auto &modal =
+            bgui::get_layout().add<bgui::modal, bgui::layer::overlay>();
+        auto &content = modal.content();
+        content.add<bgui::text>("Open an existing project", .42f);
+        auto &path_input =
+            content.add<bgui::inputbox>("", "Project file or folder", .34f);
+        path_input.style.layout.require_width(bgui::mode::match_parent);
+        auto &open_status = content.add<bgui::text>("", .28f);
+        auto &actions =
+            content.add<bgui::linear>(bgui::orientation::horizontal);
+        actions.style.layout.require_width(bgui::mode::match_parent);
+        auto &browse_button = actions.add<bgui::button>(
+            "Browse...", .30f, [&path_input, &open_status] {
+              std::string error;
+              const auto selected =
+                  editor::browse_native(path_input.get_buffer(), false, error);
+              if (!selected.empty())
+                path_input.set_buffer(selected.string());
+              if (!error.empty())
+                open_status.set_buffer(error);
+            });
+        browse_button.style.layout.set_margin(0, 6);
+        actions
+            .add<bgui::button>(
+                "Open Project", .30f,
+                [&window, &choice, &resolve_project_path, &path_input,
+                 &open_status, &modal] {
+                  if (path_input.get_buffer().empty()) {
+                    open_status.set_buffer("Choose a project file or folder.");
+                    return;
+                  }
+                  const auto selected =
+                      resolve_project_path(path_input.get_buffer());
+                  if (selected.empty()) {
+                    open_status.set_buffer(
+                        "No project file found in the selected folder.");
+                    return;
+                  }
+                  choice = {selected.string(), false};
+                  modal.set_enable(false);
+                  window.close();
+                })
+            .add_class("primary");
+        modal.set_confirmation_text("Cancel");
+      });
+  open_project_button.style.layout.set_margin(6, 4);
+  open_project_button.add_class("project-manager-secondary-action");
+
+  if (allow_return) {
+    auto &back_button =
+        header_row.add<bgui::button>("Back to Editor", .30f, [&] {
+          choice.resume = true;
+          window.close();
+        });
+    back_button.style.layout.set_margin(6, 4);
+  }
+
   auto &project_dock = root.add<bgui::dock>();
   project_dock.style.layout.require_mode(bgui::mode::match_parent,
                                          bgui::mode::stretch);
   bgui::dock::configuration dock_layout;
-  dock_layout.left_ratio = 0.27f;
-  dock_layout.right_ratio = 0.25f;
+  dock_layout.left_ratio = 0.30f;
+  dock_layout.right_ratio = 0.32f;
   project_dock.apply_configuration(dock_layout);
-  auto &recent =
-      project_dock.add_window("Recent Projects", bgui::dock_area::left, .3f);
-  auto &actions =
-      project_dock.add_window("Project Setup", bgui::dock_area::center, .3f);
-  recent.style.layout.padding = bgui::vec4i{16, 12, 16, 16};
-  auto &recent_title =
-      bgui::panel_content(recent).add<bgui::text>("Your workspaces", 0.42f);
-  recent_title.style.layout.set_margin(0, 8);
+
+  bgui::panel_facade recent_panel(project_dock, "Recent Projects",
+                                  bgui::dock_area::left, .30f);
+  auto recent = recent_panel.content();
+  recent.native().style.layout.padding = bgui::vec4i{14, 12, 14, 14};
+  recent.native().add_class("project-manager-sidebar");
+
+  bgui::panel_facade catalog_panel(project_dock, "Templates",
+                                   bgui::dock_area::center, .30f);
+  auto catalog = catalog_panel.content();
+  catalog.native().style.layout.padding = bgui::vec4i{22, 16, 22, 14};
+  catalog.native().add_class("project-manager-catalog");
+  auto &catalog_title = catalog.add<bgui::text>("Choose a template", .48f);
+  catalog_title.style.layout.set_margin(0, 4);
+  auto &catalog_hint =
+      catalog.add<bgui::text>("Start with a preset or a clean project.", .28f);
+  catalog_hint.add_class("project-manager-muted");
+  catalog_hint.style.layout.set_margin(0, 10);
+
+  bgui::panel_facade details_panel(project_dock, "Project Settings",
+                                   bgui::dock_area::right, .30f);
+  auto details = details_panel.content();
+  details.native().style.layout.padding = bgui::vec4i{18, 14, 18, 12};
+  details.native().add_class("project-manager-details");
 
   bgui::text *status = nullptr;
-  bgui::text *template_selection_label = nullptr;
   auto selected_template = editor::ui::project_template::empty;
+  bgui::text *preview_title = nullptr;
+  bgui::text *preview_description = nullptr;
+  bgui::text *preview_badge = nullptr;
+  bgui::button *preview_panel = nullptr;
+  auto &hero = details.add<bgui::button>("", .24f, [] {});
+  hero.get_label().set_enable(false);
+  hero.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::pixel);
+  hero.style.layout.require_height(bgui::mode::pixel, 132.f);
+  hero.add_class("project-manager-hero");
+  hero.receives_input(false);
+  preview_panel = &hero;
+  auto &hero_content = hero.add<bgui::linear>(bgui::orientation::vertical);
+  hero_content.style.layout.require_mode(bgui::mode::match_parent,
+                                         bgui::mode::match_parent);
+  hero_content.style.layout.padding = bgui::vec4i{16, 14, 16, 14};
+  preview_badge = &hero_content.add<bgui::text>("EMPTY PROJECT", .24f);
+  preview_badge->add_class("project-manager-section-title");
+  preview_title = &hero_content.add<bgui::text>("A clean start", .42f);
+  preview_title->style.layout.set_margin(0, 6);
+  preview_description = &hero_content.add<bgui::text>(
+      "Build your project from the ground up.", .27f);
+  preview_description->add_class("project-manager-muted");
+  preview_description->set_wrap(true);
+
+  auto &settings_heading = details.add<bgui::text>("PROJECT SETTINGS", .25f);
+  settings_heading.add_class("project-manager-section-title");
+  settings_heading.style.layout.set_margin(0, 12);
+  auto &name_label = details.add<bgui::text>("Project name", .27f);
+  name_label.style.layout.set_margin(0, 10);
+  auto &name_input =
+      details.add<bgui::inputbox>("New Project", "Project name", .32f);
+  name_input.style.layout.require_mode(bgui::mode::match_parent,
+                                       bgui::mode::wrap_content);
+  auto &location_label = details.add<bgui::text>("Location", .27f);
+  location_label.style.layout.set_margin(0, 10);
+  std::error_code current_path_error;
+  auto default_location = std::filesystem::absolute(
+      editor::distribution::user_path("."), current_path_error);
+  if (current_path_error)
+    default_location = std::filesystem::path(".");
+  auto &location_row = details.add<bgui::linear>(bgui::orientation::horizontal);
+  location_row.style.layout.require_mode(bgui::mode::match_parent,
+                                         bgui::mode::wrap_content);
+  auto &location_input = location_row.add<bgui::inputbox>(
+      default_location.string(), "Parent folder for new projects", .30f);
+  location_input.style.layout.require_width(bgui::mode::stretch);
+  location_input.style.layout.require_height(bgui::mode::wrap_content);
+  auto &location_browse_button =
+      location_row.add<bgui::button>("...", .30f, [&]() {
+        std::string error;
+        const auto selected =
+            editor::browse_native(location_input.get_buffer(), true, error);
+        if (!selected.empty())
+          location_input.set_buffer(selected.string());
+        if (!error.empty())
+          status->set_buffer(error);
+      });
+  location_browse_button.style.layout.require_width(bgui::mode::pixel, 42.f);
+  location_browse_button.style.layout.require_height(bgui::mode::wrap_content);
+
   std::vector<std::string> recent_projects;
   std::ifstream recent_file(
       editor::distribution::user_path("editor-recent-projects.cfg"));
@@ -212,19 +348,19 @@ show_project_manager(commons::window &window, bgui::linear *&manager_root,
       recent_projects.push_back(line);
   }
   if (recent_projects.empty())
-    bgui::panel_content(recent).add<bgui::text>("No recent projects", 0.32f);
+    recent.label("No recent projects", .30f)
+        .add_class("project-manager-muted");
   for (const auto &path : recent_projects) {
     const std::filesystem::path project_path(path);
     auto project_label = project_path.filename().string();
     const auto folder_name = project_path.parent_path().filename().string();
     if (!folder_name.empty())
       project_label += "  ·  " + folder_name;
-    auto &card =
-        bgui::panel_content(recent).add<editor::ui::context_action_button>(
-            "", .34f, [&, path]() {
-              choice = {path, false};
-              window.close();
-            });
+    auto &card = recent.add<editor::ui::context_action_button>(
+        "", .30f, [&, path]() {
+          choice = {path, false};
+          window.close();
+        });
     card.get_label().set_enable(false);
     card.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::pixel);
     card.style.layout.require_height(bgui::mode::pixel, 112.f);
@@ -233,37 +369,50 @@ show_project_manager(commons::window &window, bgui::linear *&manager_root,
     card.add_class("project-card");
     card.set_transition(std::chrono::milliseconds{180},
                         bgui::transition_easing::ease_out);
+    auto &row = card.add<bgui::linear>(bgui::orientation::horizontal);
+    row.style.layout.require_mode(bgui::mode::match_parent,
+                                  bgui::mode::match_parent);
+    row.set_input_passthrough(true);
 
     const auto preview_path = editor::ui::project_preview_path(path);
     std::error_code preview_error;
     if (std::filesystem::is_regular_file(preview_path, preview_error) &&
         !preview_error) {
-      auto &preview = card.add<bgui::image>(preview_path.string());
+      auto &preview = row.add<bgui::image>(preview_path.string());
       preview.set_size(144.f, 81.f);
       preview.add_class("project-preview");
       preview.set_transition(std::chrono::milliseconds{180},
                              bgui::transition_easing::ease_out);
     } else {
-      auto &placeholder = card.add<bgui::linear>(bgui::orientation::vertical);
+      auto &placeholder = row.add<bgui::linear>(bgui::orientation::vertical);
       placeholder.style.layout.require_size(144.f, 81.f);
       placeholder.style.layout.require_mode(bgui::mode::pixel,
                                             bgui::mode::pixel);
       placeholder.add_class("project-preview");
       placeholder.set_transition(std::chrono::milliseconds{180},
                                  bgui::transition_easing::ease_out);
-      placeholder.add<bgui::text>("No preview", 0.24f);
+      placeholder.add<bgui::text>("No preview", .24f)
+          .add_class("project-preview-label");
     }
 
-    auto &details = card.add<bgui::linear>(bgui::orientation::vertical);
-    details.style.layout.require_width(bgui::mode::stretch);
-    details.style.layout.require_height(bgui::mode::match_parent);
-    auto &button = details.add<bgui::button>(project_label, 0.34f, [&, path]() {
-      choice = {path, false};
-      window.close();
-    });
-    button.add_class("project-card-title");
-    button.set_transition(std::chrono::milliseconds{180},
-                          bgui::transition_easing::ease_out);
+    auto &project_details =
+        row.add<bgui::linear>(bgui::orientation::vertical);
+    project_details.style.layout.require_width(bgui::mode::stretch);
+    project_details.style.layout.require_height(bgui::mode::match_parent);
+    auto &recent_button = project_details.add<bgui::button>(
+        project_label, .34f, [&, path]() {
+          choice = {path, false};
+          window.close();
+        });
+    recent_button.add_class("project-card-title");
+    recent_button.style.layout.require_mode(bgui::mode::match_parent,
+                                            bgui::mode::wrap_content);
+    recent_button.style.layout.set_padding(5, 3);
+    recent_button.set_transition(std::chrono::milliseconds{180},
+                                 bgui::transition_easing::ease_out);
+    project_details
+        .add<bgui::text>(folder_name.empty() ? path : folder_name, .26f)
+        .add_class("project-card-meta");
     editor::ui::configure_project_context_menu(
         card, path, [&active_project]() { return active_project; },
         [&, path]() {
@@ -275,205 +424,135 @@ show_project_manager(commons::window &window, bgui::linear *&manager_root,
           if (status)
             status->set_buffer(error);
         });
-    button.style.layout.require_mode(bgui::mode::match_parent,
-                                     bgui::mode::wrap_content);
-    button.style.layout.set_padding(5, 3);
-    details.add<bgui::text>(folder_name.empty() ? path : folder_name, 0.26f)
-        .add_class("project-manager-muted");
   }
 
-  actions.style.layout.padding = bgui::vec4i{22, 16, 22, 18};
-  auto &actions_title =
-      bgui::panel_content(actions).add<bgui::text>("Start building", 0.48f);
-  actions_title.style.layout.set_margin(0, 8);
-  auto &open_label =
-      bgui::panel_content(actions).add<bgui::text>("Open a project", 0.32f);
-  open_label.style.layout.set_margin(0, 5);
-  auto &path_row = bgui::panel_content(actions).add<bgui::linear>(
-      bgui::orientation::horizontal);
-  path_row.style.layout.require_mode(bgui::mode::match_parent,
-                                     bgui::mode::wrap_content);
-  auto &path_input =
-      path_row.add<bgui::inputbox>("", "Project file or project folder", 0.36f);
-  path_input.style.layout.require_width(bgui::mode::stretch);
-  path_input.style.layout.require_height(bgui::mode::wrap_content);
-
-  auto &open_button = bgui::panel_content(actions).add<bgui::button>(
-      "Open Project", 0.36f, [&]() {
-        if (path_input.get_buffer().empty()) {
-          status->set_buffer(
-              "Select a recent project or enter a project path.");
-          return;
-        }
-        const auto selected = resolve_project_path(path_input.get_buffer());
-        if (selected.empty()) {
-          status->set_buffer("No project file found in the selected folder.");
-          return;
-        }
-        choice = {selected.string(), false};
-        window.close();
-      });
-  open_button.style.layout.require_mode(bgui::mode::match_parent,
-                                        bgui::mode::wrap_content);
-  open_button.style.layout.set_padding(6, 4);
-  open_button.add_class("primary");
-
-  auto &create_label = bgui::panel_content(actions).add<bgui::text>(
-      "Create a new project", 0.32f);
-  create_label.style.layout.set_margin(0, 8);
-  template_selection_label = &bgui::panel_content(actions).add<bgui::text>(
-      "Template: Empty Project", 0.28f);
-  template_selection_label->add_class("project-manager-muted");
-  auto &name_input = bgui::panel_content(actions).add<bgui::inputbox>(
-      "New Project", "Project name", 0.36f);
-  name_input.style.layout.require_mode(bgui::mode::match_parent,
-                                       bgui::mode::wrap_content);
-  std::error_code current_path_error;
-  auto default_location = std::filesystem::absolute(
-      editor::distribution::user_path("."), current_path_error);
-  if (current_path_error)
-    default_location = std::filesystem::path(".");
-  auto &location_label =
-      bgui::panel_content(actions).add<bgui::text>("Location", 0.28f);
-  location_label.style.layout.set_margin(0, 4);
-  auto &location_row = bgui::panel_content(actions).add<bgui::linear>(
-      bgui::orientation::horizontal);
-  location_row.style.layout.require_mode(bgui::mode::match_parent,
-                                         bgui::mode::wrap_content);
-  auto &location_input = location_row.add<bgui::inputbox>(
-      default_location.string(), "Parent folder for new projects", 0.34f);
-  location_input.style.layout.require_width(bgui::mode::stretch);
-  location_input.style.layout.require_height(bgui::mode::wrap_content);
-
-  auto &browse_button = path_row.add<bgui::button>("Browse...", 0.36f, [&]() {
-    std::string error;
-    const auto selected =
-        editor::browse_native(path_input.get_buffer(), false, error);
-    if (!selected.empty())
-      path_input.set_buffer(selected.string());
-    if (!error.empty())
-      status->set_buffer(error);
-  });
-  browse_button.style.layout.require_width(bgui::mode::pixel, 84.f);
-  browse_button.style.layout.require_height(bgui::mode::wrap_content);
-  auto &location_browse_button =
-      location_row.add<bgui::button>("Browse...", 0.34f, [&]() {
-        std::string error;
-        const auto selected =
-            editor::browse_native(location_input.get_buffer(), true, error);
-        if (!selected.empty())
-          location_input.set_buffer(selected.string());
-        if (!error.empty())
-          status->set_buffer(error);
-      });
-  location_browse_button.style.layout.require_width(bgui::mode::pixel, 84.f);
-  location_browse_button.style.layout.require_height(bgui::mode::wrap_content);
-  auto &create_button = bgui::panel_content(actions).add<bgui::button>(
-      "Create Project", 0.36f, [&]() {
-        const auto project_name = name_input.get_buffer();
-        const auto first_non_space = project_name.find_first_not_of(" \t\r\n");
-        if (first_non_space == std::string::npos ||
-            std::filesystem::path(project_name).has_parent_path() ||
-            project_name == "." || project_name == "..") {
-          status->set_buffer("Enter a project name without folder separators.");
-          return;
-        }
-        if (location_input.get_buffer().empty()) {
-          status->set_buffer("Choose a parent folder for the new project.");
-          return;
-        }
-        const auto project_folder =
-            std::filesystem::path(location_input.get_buffer()) / project_name;
-        std::string error;
-        if (!editor::ui::create_project_files(project_folder, error,
-                                              selected_template)) {
-          status->set_buffer(error);
-          return;
-        }
-        choice = {project_folder.string(), true};
-        window.close();
-      });
-  create_button.style.layout.require_mode(bgui::mode::match_parent,
-                                          bgui::mode::wrap_content);
-  create_button.style.layout.set_padding(6, 4);
-  create_button.add_class("primary");
-  status = &bgui::panel_content(actions).add<bgui::text>("", 0.28f);
-
-  auto &templates =
-      project_dock.add_window("Templates", bgui::dock_area::right);
-  templates.style.layout.padding = bgui::vec4i{16, 12, 16, 16};
-  auto presets = bgui::panel_content(templates);
-  presets.label("Project templates", 0.42f).style.layout.set_margin(0, 8);
-  const auto description = [&](const char *value) {
-    auto &label = presets.label(value, .28f);
-    label.add_class("project-manager-muted");
-    label.style.layout.require_mode(bgui::mode::match_parent,
-                                    bgui::mode::wrap_content);
-    label.set_wrap(true);
+  auto add_template_card =
+      [&](const char *name, const char *description,
+          const char *badge) -> editor::ui::context_action_button & {
+    auto &card =
+        catalog.add<editor::ui::context_action_button>("", .30f, [] {});
+    card.get_label().set_enable(false);
+    card.style.layout.require_mode(bgui::mode::match_parent, bgui::mode::pixel);
+    card.style.layout.require_height(bgui::mode::pixel, 78.f);
+    card.style.layout.set_padding(10, 8);
+    card.style.layout.set_margin(0, 6);
+    card.add_class("project-template-card");
+    card.set_transition(std::chrono::milliseconds{100},
+                        bgui::transition_easing::ease_out);
+    auto &row = card.add<bgui::linear>(bgui::orientation::horizontal);
+    row.style.layout.require_mode(bgui::mode::match_parent,
+                                  bgui::mode::match_parent);
+    row.set_input_passthrough(true);
+    auto &icon = row.add<bgui::linear>(bgui::orientation::vertical);
+    icon.style.layout.require_size(48.f, 48.f);
+    icon.style.layout.require_mode(bgui::mode::pixel, bgui::mode::pixel);
+    icon.add_class("project-template-icon");
+    auto &icon_label = icon.add<bgui::text>(badge, .25f);
+    icon_label.add_class("project-template-icon-label");
+    auto &copy = row.add<bgui::linear>(bgui::orientation::vertical);
+    copy.style.layout.require_width(bgui::mode::stretch);
+    copy.style.layout.set_padding(12, 2);
+    auto &name_label = copy.add<bgui::text>(name, .34f);
+    name_label.add_class("project-template-name");
+    auto &description_label = copy.add<bgui::text>(description, .26f);
+    description_label.add_class("project-manager-muted");
+    description_label.set_wrap(true);
+    return card;
   };
-  presets.label("Empty Project", .34f);
-  description("A clean scene with standard asset folders.");
-  auto &empty_button =
-      presets.add<bgui::button>("Use Empty Project", .32f, [] {});
-  empty_button.style.layout.require_mode(bgui::mode::match_parent,
-                                         bgui::mode::wrap_content);
-  empty_button.style.layout.set_margin(0, 6);
-  empty_button.add_class("project-template-card");
-  empty_button.set_transition(std::chrono::milliseconds{180},
-                              bgui::transition_easing::ease_out);
-  empty_button.add_class("primary");
+  auto &empty_card = add_template_card(
+      "Empty Project", "A clean scene with standard asset folders.", "BE");
+  auto &fpp_card = add_template_card("FPP · Obstacle Course",
+                                     "First-person slalom course.", "FP");
+  auto &survival_card =
+      add_template_card("Survival · Procedural Terrain",
+                        "Procedural world with streamed terrain.", "3D");
+  empty_card.add_class("project-template-card-selected");
 
-  presets.label("FPP · Obstacle Course", .34f).style.layout.set_margin(0, 12);
-  description("A lit slalom course. Move with WASD and look with the mouse.");
-  auto &fpp_button = presets.add<bgui::button>("Use FPP Template", .32f, [] {});
-  fpp_button.style.layout.require_mode(bgui::mode::match_parent,
-                                       bgui::mode::wrap_content);
-  fpp_button.style.layout.set_margin(0, 6);
-  fpp_button.add_class("project-template-card");
-  fpp_button.set_transition(std::chrono::milliseconds{180},
-                            bgui::transition_easing::ease_out);
-  presets.label("Survival · Procedural Terrain", .34f).style.layout.set_margin(0, 12);
-  description("A reproducible procedural world with terrain chunks and a first-person survivor.");
-  auto &survival_button =
-      presets.add<bgui::button>("Use Survival Template", .32f, [] {});
-  survival_button.style.layout.require_mode(bgui::mode::match_parent,
-                                            bgui::mode::wrap_content);
-  survival_button.style.layout.set_margin(0, 6);
-  survival_button.add_class("project-template-card");
-  survival_button.set_transition(std::chrono::milliseconds{180},
-                                 bgui::transition_easing::ease_out);
+  auto &footer = root.add<bgui::linear>(bgui::orientation::horizontal);
+  footer.style.layout.require_mode(bgui::mode::match_parent,
+                                   bgui::mode::wrap_content);
+  footer.style.layout.padding = bgui::vec4i{16, 10, 18, 10};
+  footer.add_class("project-manager-footer");
+  status = &footer.add<bgui::text>("", .27f);
+  status->style.layout.require_width(bgui::mode::stretch);
+  status->style.layout.set_padding(8, 0);
+  auto &cancel_button =
+      footer.add<bgui::button>(allow_return ? "Cancel" : "Quit", .30f, [&]() {
+        if (allow_return)
+          choice.resume = true;
+        window.close();
+      });
+  cancel_button.style.layout.set_margin(0, 4);
+  auto &create_button = footer.add<bgui::button>("Create Project", .32f, [&]() {
+    const auto project_name = name_input.get_buffer();
+    const auto first_non_space = project_name.find_first_not_of(" \t\r\n");
+    if (first_non_space == std::string::npos ||
+        std::filesystem::path(project_name).has_parent_path() ||
+        project_name == "." || project_name == "..") {
+      status->set_buffer("Enter a project name without folder separators.");
+      return;
+    }
+    if (location_input.get_buffer().empty()) {
+      status->set_buffer("Choose a parent folder for the new project.");
+      return;
+    }
+    const auto project_folder =
+        std::filesystem::path(location_input.get_buffer()) / project_name;
+    std::string error;
+    if (!editor::ui::create_project_files(project_folder, error,
+                                          selected_template)) {
+      status->set_buffer(error);
+      return;
+    }
+    choice = {project_folder.string(), true};
+    window.close();
+  });
+  create_button.add_class("primary");
+  create_button.add_class("project-manager-create-action");
+
   const auto select_template = [&](editor::ui::project_template chosen) {
     selected_template = chosen;
     const bool fpp = chosen == editor::ui::project_template::fpp;
     const bool survival = chosen == editor::ui::project_template::survival;
-    template_selection_label->set_buffer(
-        fpp ? "Template: FPP · Obstacle Course"
-            : survival ? "Template: Survival · Procedural Terrain"
-                       : "Template: Empty Project");
+    preview_badge->set_buffer(fpp        ? "FPP TEMPLATE"
+                              : survival ? "SURVIVAL TEMPLATE"
+                                         : "EMPTY TEMPLATE");
+    preview_title->set_buffer(fpp        ? "Obstacle Course"
+                              : survival ? "Procedural Terrain"
+                                         : "A clean start");
+    preview_description->set_buffer(
+        fpp ? "A first-person project with a ready-made obstacle course."
+        : survival
+            ? "Explore a reproducible world with streamed terrain chunks."
+            : "Build your project from the ground up with standard folders.");
+    preview_panel->remove_class("project-manager-hero-empty");
+    preview_panel->remove_class("project-manager-hero-fpp");
+    preview_panel->remove_class("project-manager-hero-survival");
+    preview_panel->add_class(fpp        ? "project-manager-hero-fpp"
+                             : survival ? "project-manager-hero-survival"
+                                        : "project-manager-hero-empty");
+    empty_card.remove_class("project-template-card-selected");
+    fpp_card.remove_class("project-template-card-selected");
+    survival_card.remove_class("project-template-card-selected");
     if (fpp) {
-      fpp_button.add_class("primary");
-      empty_button.remove_class("primary");
-      survival_button.remove_class("primary");
+      fpp_card.add_class("project-template-card-selected");
     } else if (survival) {
-      survival_button.add_class("primary");
-      empty_button.remove_class("primary");
-      fpp_button.remove_class("primary");
+      survival_card.add_class("project-template-card-selected");
     } else {
-      empty_button.add_class("primary");
-      fpp_button.remove_class("primary");
-      survival_button.remove_class("primary");
+      empty_card.add_class("project-template-card-selected");
     }
     status->set_buffer("");
   };
-  empty_button.set_function([select_template] {
+  empty_card.set_function([select_template] {
     select_template(editor::ui::project_template::empty);
   });
-  fpp_button.set_function([select_template] {
+  fpp_card.set_function([select_template] {
     select_template(editor::ui::project_template::fpp);
   });
-  survival_button.set_function([select_template] {
+  survival_card.set_function([select_template] {
     select_template(editor::ui::project_template::survival);
   });
+  select_template(selected_template);
 
   if (on_ready)
     on_ready();
@@ -581,11 +660,13 @@ public:
 
   project_choice select_recovery_project() {
     m_root->set_enable(false);
+    m_menu_bar->set_enable(false);
     m_window.set_close_request_callback({});
     bgui::linear *manager_root = nullptr;
     const auto choice =
         show_project_manager(m_window, manager_root, m_release_check);
     m_root->set_enable(true);
+    m_menu_bar->set_enable(true);
     m_window.set_close_request_callback([this] { m_editor->confirm_exit(); });
     return choice;
   }
@@ -1022,12 +1103,14 @@ public:
         break;
       m_show_manager = false;
       m_root->set_enable(false);
+      m_menu_bar->set_enable(false);
       m_window.set_close_request_callback({});
       m_window.reopen();
       bgui::linear *manager = nullptr;
       const auto choice = show_project_manager(
           m_window, manager, m_release_check, true, m_project_path);
       m_root->set_enable(true);
+      m_menu_bar->set_enable(true);
       m_editor->refresh_feature_settings();
       m_window.set_close_request_callback([this] { m_editor->confirm_exit(); });
       if (choice.path.empty() && !choice.resume)

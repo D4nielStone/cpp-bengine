@@ -50,6 +50,8 @@ TEST_F(ExecutableArchiveTest, LooseFilesCannotOverrideEmbeddedResources){
     EXPECT_EQ(bgui::resource_files::text(output.parent_path()/"game/scripts/main.lua"),"print('packed')");
     EXPECT_FALSE(bgui::resource_files::exists("../../etc/passwd"));
     EXPECT_THROW(bgui::resource_files::read("../../etc/passwd"),std::runtime_error);
+    const auto outside = output.parent_path() / "../../etc";
+    EXPECT_THROW(bgui::resource_files::list(outside), std::runtime_error);
 }
 TEST_F(ExecutableArchiveTest, RejectsCorruptionAndTruncatedIndex){
     pack();auto archive=executable_archive::reader::open(output);ASSERT_NE(archive,nullptr);

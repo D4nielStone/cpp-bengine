@@ -110,6 +110,41 @@ sucesso para uma execução que não terminou.
   `DockTest.TabWidthsReserveEachTabsMinimumWidth` failed. Editor application
   build and interactive fade/rendering validation remain unverified.
 
+### BGUI resource listing and visual transitions (2026-12-13)
+
+- A build exposed that the checked-out BGUI revision did not declare
+  `resource_files::list` or `element::set_transition`, although the runtime,
+  project-function loader, project manager and regression tests depend on them.
+- Restored recursive local resource enumeration and an optional mounted-provider
+  listing callback. Embedded listing rejects paths outside the package root.
+- Added eased BGUI visual transitions for background, border, text, radius and
+  border width; project-manager cards use this API for hover feedback.
+- Organized the startup project manager into dockable Recent Projects,
+  Templates and Project Settings panels. Recent projects use a scrollable panel
+  with preview cards; template selection, project setup and footer actions
+  remain available.
+- Template-card transitions are shorter, and their visual contents pass clicks
+  through to the full card target. Existing-project opening is in the header;
+  the editor menu bar is hidden while the manager is open and restored on return.
+- Regression coverage includes style interpolation, loose `.bfunc` discovery
+  and embedded archive listing.
+- Earlier validation, before the dock-panel adjustment: `cmake --build out
+  --target editor_app -j2` and
+  `cmake --build out --target all_tests executable_archive_tests -j2` passed.
+  `ctest --test-dir out -R '^(StyleTests|ExecutableArchiveTest\..*)$'
+  --output-on-failure` passed (13/13), as did
+  `out/tests/editor_menu_tests --gtest_filter='EditorProjectTransition.*'`
+  (1/1). BGUI API syntax checking, a local/embedded resource-list smoke test and
+  `git diff --check` passed. Manual 1200x600 checks on that layout confirmed
+  clicking the blank area of a template card selects it, Open Project opens its
+  dialog, and the editor menu bar disappears/reappears across manager entry and
+  return.
+- The dock-panel adjustment is currently blocked from build validation:
+  `cmake --build out --target editor_app -j2` fails while compiling the
+  unmodified BGUI submodule because `core/include/elem/element.hpp:294`
+  declares `commit_geometry()` with duplicate `virtual`. The BGUI worktree is
+  clean, and the updated layout has not had interactive display validation.
+
 ### HUD text renaming (2026-12-11)
 
 - The HUD text/button Title field used BGUI multiline input. In that mode,
@@ -132,6 +167,17 @@ sucesso para uma execução que não terminou.
 - Remaining validation: integrated build/CTest and interactive frame-time
   comparison. A manual average below 13 ms and no layout invalidation
   regressions are still needed to confirm the improvement.
+
+### BGUI idle layout/style traversal (2026-12-13)
+
+- Follow-up investigation showed clean frames still traversed every nested
+  layout in `cascade_style()` just to discover there were no dirty descendants.
+- Layouts now propagate a style-subtree dirty bit to ancestors. Clean cascades
+  return immediately; dirty cascades visit only branches containing invalid
+  styles. Geometry commit likewise skips clean branches and elements.
+- Regression coverage checks clean cascade/geometry fast paths and selective
+  invalidation. Build and CTest results are pending; interactive frame-time
+  comparison remains unverified.
 
 ### Clipboard shortcuts in every input mode (2026-12-11)
 

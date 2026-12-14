@@ -24,6 +24,7 @@ namespace commons { class renderer; class model; }
 
 namespace bgui {
 class linear;
+class menu_bar;
 class modal;
 class inputbox;
 class text;
@@ -123,6 +124,7 @@ private:
     bgui::dock& m_dock;
     bgui::dock& m_model_dock;
     bgui::dock& m_management_dock;
+    bgui::menu_bar* m_menu_bar{};
     bgui::dock& m_scripting_dock;
     panel_manager m_panel_manager;
     panel_manager m_model_panel_manager;
@@ -192,6 +194,7 @@ private:
     void update_build_process();
     void create_build_modal();
     void create_build_directory_modal();
+    void open_game_settings_modal();
 };
 
 }

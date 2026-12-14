@@ -98,9 +98,22 @@ namespace {
     }
 }
 
-window::window(const std::string& title, const int width, const int height)
+window::window(const std::string& title, int width, int height, const bool fullscreen)
     : m_ecs(std::make_shared<ecs>()) {
-    m_window = bgui::set_up_glfw(width, height, title.c_str(), 0, nullptr, nullptr, true);
+    GLFWmonitor* monitor = nullptr;
+    if (fullscreen) {
+        if (!glfwInit())
+            throw std::runtime_error("Failed to initialize GLFW.");
+        monitor = glfwGetPrimaryMonitor();
+        const auto* mode = monitor ? glfwGetVideoMode(monitor) : nullptr;
+        if (!mode) {
+            glfwTerminate();
+            throw std::runtime_error("Could not determine the primary display mode.");
+        }
+        width = mode->width;
+        height = mode->height;
+    }
+    m_window = bgui::set_up_glfw(width, height, title.c_str(), 0, monitor, nullptr, true);
     glfwSetWindowUserPointer(m_window, this);
     bgui::style_manager::get_instance().apply_theme(editor_theme());
 

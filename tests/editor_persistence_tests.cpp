@@ -21,6 +21,8 @@
 
 #include <gtest/gtest.h>
 #include <rapidjson/document.h>
+#include <rapidjson/stringbuffer.h>
+#include <rapidjson/writer.h>
 
 #include <chrono>
 #include <filesystem>
@@ -116,6 +118,74 @@ TEST(ProjectPersistenceTest, ReloadsSceneInstancesAndRendererFlags) {
     EXPECT_EQ(restored->foliage->instances().size(),32u);
     ASSERT_EQ(restored->m_modelo->meshes[0].instances().size(), 2u);
     EXPECT_EQ(restored->m_modelo->meshes[0].instances()[1].get_position(), (bgui::vec3{1, 2, 3}));
+}
+
+TEST(ProjectPersistenceTest, RoundTripsGameStartupSettings) {
+    const auto path = temporary_project_path();
+    const auto folder = path.parent_path() / path.stem();
+    std::filesystem::create_directories(folder);
+    const auto project = folder / path.filename();
+    struct cleanup {
+        std::filesystem::path folder;
+        ~cleanup() { std::filesystem::remove_all(folder); }
+    } remove{folder};
+
+    auto registry = std::make_shared<commons::ecs>();
+    auto editor_camera = registry->create();
+    registry->add<commons::camera>(editor_camera);
+    editor::ui::project_persistence_system persistence(registry, editor_camera.id);
+    persistence.set_game_name("A Game");
+    persistence.set_window_title("A Game Window");
+    persistence.set_start_fullscreen(true);
+    persistence.set_startup_resolution(1600, 900);
+    std::string error;
+
+    ASSERT_TRUE(persistence.save(project.string(), error)) << error;
+    const auto saved = read_file(project);
+    rapidjson::Document document;
+    document.Parse(saved.data(), saved.size());
+    ASSERT_FALSE(document.HasParseError());
+    EXPECT_STREQ(document["settings"]["game_name"].GetString(), "A Game");
+    EXPECT_EQ(document["settings"]["startup_width"].GetInt(), 1600);
+
+    persistence.set_game_name("Changed");
+    persistence.set_window_title("Changed");
+    persistence.set_start_fullscreen(false);
+    persistence.set_startup_resolution(800, 600);
+    ASSERT_TRUE(persistence.load(project.string(), error)) << error;
+    EXPECT_EQ(persistence.game_name(), "A Game");
+    EXPECT_EQ(persistence.window_title(), "A Game Window");
+    EXPECT_TRUE(persistence.start_fullscreen());
+    EXPECT_EQ(persistence.startup_width(), 1600);
+    EXPECT_EQ(persistence.startup_height(), 900);
+
+    auto legacy_path = folder / "legacy.bengine";
+    document["settings"].RemoveMember("game_name");
+    document["settings"].RemoveMember("window_title");
+    document["settings"].RemoveMember("start_fullscreen");
+    document["settings"].RemoveMember("startup_width");
+    document["settings"].RemoveMember("startup_height");
+    rapidjson::StringBuffer legacy_buffer;
+    rapidjson::Writer<rapidjson::StringBuffer> legacy_writer(legacy_buffer);
+    document.Accept(legacy_writer);
+    std::ofstream(legacy_path) << legacy_buffer.GetString();
+    ASSERT_TRUE(persistence.load(legacy_path.string(), error)) << error;
+    EXPECT_TRUE(persistence.game_name().empty());
+    EXPECT_EQ(persistence.window_title(), "Bubble Engine - Runtime");
+    EXPECT_FALSE(persistence.start_fullscreen());
+    EXPECT_EQ(persistence.startup_width(), 1200);
+    EXPECT_EQ(persistence.startup_height(), 600);
+
+    const auto current = read_file(project);
+    rapidjson::Document invalid_document;
+    invalid_document.Parse(current.data(), current.size());
+    ASSERT_FALSE(invalid_document.HasParseError());
+    invalid_document["settings"]["startup_width"].SetInt(100);
+    rapidjson::StringBuffer buffer;
+    rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
+    invalid_document.Accept(writer);
+    std::ofstream(project) << buffer.GetString();
+    EXPECT_FALSE(persistence.load(project.string(), error));
 }
 
 TEST(ProjectPersistenceTest, KeepsEditorCameraOutOfSceneAndRoundTripsSceneCameras) {

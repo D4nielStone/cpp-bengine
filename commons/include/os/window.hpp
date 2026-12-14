@@ -21,7 +21,8 @@ namespace COMMONS_NS {
     namespace detail { class file_drop_bridge; }
     class window final {
     public:
-        window(const std::string& title, int width = 1200, int height = 600);
+        window(const std::string& title, int width = 1200, int height = 600,
+            bool fullscreen = false);
         ~window();
 
         window(const window&) = delete;

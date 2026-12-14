@@ -270,6 +270,12 @@ inline void prepare(const fs::path& repository, const fs::path& project_file,
         read_json(root / scene);
         main["scene"].SetString(scene.c_str(), static_cast<rapidjson::SizeType>(scene.size()), main.GetAllocator());
     }
+    std::string name = root.filename().string();
+    if (main.HasMember("settings") && main["settings"].IsObject() &&
+        main["settings"].HasMember("game_name") &&
+        main["settings"]["game_name"].IsString() &&
+        main["settings"]["game_name"].GetStringLength() > 0)
+        name = main["settings"]["game_name"].GetString();
     fs::remove_all(staging);
     fs::create_directories(staging / "game");
     for (fs::recursive_directory_iterator it(root), end; it != end; ++it) {
@@ -303,7 +309,6 @@ inline void prepare(const fs::path& repository, const fs::path& project_file,
         fs::copy(repository / "external/cpp-bgui/assets", staging / "assets", fs::copy_options::recursive);
     fs::copy(bundled_assets.empty() ? repository / "commons/assets" : bundled_assets, staging / "assets",
              fs::copy_options::recursive | fs::copy_options::overwrite_existing);
-    std::string name = root.filename().string();
     for (char& c : name)
         if (!std::isalnum(static_cast<unsigned char>(c)) && c != '-' && c != '_') c = '_';
     if (name.empty()) name = "Game";

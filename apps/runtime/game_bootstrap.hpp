@@ -88,6 +88,14 @@ inline bool mount_executable(const fs::path &executable) {
                                    [archive, root](const fs::path &directory) {
                                      std::vector<fs::path> result;
                                      const auto prefix = key(directory, root);
+                                     const auto normalized_directory =
+                                         directory.is_absolute()
+                                             ? directory.lexically_normal()
+                                             : (root / directory).lexically_normal();
+                                     if (prefix.empty() &&
+                                         normalized_directory != root)
+                                       throw std::runtime_error(
+                                           "Resource directory is outside the executable package.");
 
                                      for (const auto &path :
                                           archive->list(prefix))

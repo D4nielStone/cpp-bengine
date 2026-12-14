@@ -68,7 +68,7 @@ void editor_ui::setup_runtime_controls(bgui::linear& parent) {
         };
     };
 
-    m_runtime_controls.play_button = &parent.add<runtime_play_button>(
+    m_runtime_controls.play_button = &m_menu_bar->add<runtime_play_button>(
         [this]() {
             if (m_project_load_pending) return;
             m_runtime_controls.play_button->set_enable(false);
